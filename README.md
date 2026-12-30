@@ -365,6 +365,26 @@ GitHub の「Download ZIP」や「Source code」も中身は同じだが、`clau
 3. ループが終わると、作業ブランチ上にコミットができ、最終報告が出る。
 4. 人間が `git diff main...HEAD` 等で確認し、問題なければ自分でプッシュする。
 
+#### 確認画面の読み方
+
+許可していないコマンドを実行するときは、確認画面で止まる。選択肢は Claude Code 本体の文言なので、
+英語のまま変えられない（2.1.358 で確認）。
+
+| 表示 | 意味 |
+|---|---|
+| `Do you want to proceed?` | 実行してよいですか |
+| `Yes` | **今回だけ許可する（普段はこれを選ぶ）** |
+| `Yes, and don't ask again for: …` | 表示された形のコマンドを、今後は確認なしで許可する |
+| `Yes, and switch to auto mode` | 今後の確認を、自動の判断に任せる |
+| `No` | 許可しない |
+| `esc to cancel` | Esc キーで取りやめる |
+
+- 「今後は確認なし」は、`uv run *` のように範囲が広いことがある。`uv run` で始まるものは何でも通るようになるので、
+  選ぶ前に表示された形を確かめる。選んだ内容は `.claude/settings.local.json` に残る。
+- コマンドと一緒に出る1行の説明は、日本語で書くよう `CLAUDE.md` と各担当に指示してある。
+  指示なので、付かないことや、内容が正確でないこともある。**判断はコマンドそのものを見て行う。**
+  説明がない場合は `Run shell command` と表示される。
+
 ### 無人モード（ヘッドレス）
 
 ```sh
@@ -553,6 +573,7 @@ OS のレベルで防ぎたい場合は、Claude Code のサンドボックス�
 
 | 日付 | 詰まったこと | 直した内容 | 対象ファイル |
 |---|---|---|---|
+| 2026-12-31 | 確認画面が英語で、許可してよいかを判断しにくかった。記録を見ると、レビュー担当と照合担当はコマンドに説明を付けておらず、他の担当の説明は英語だった | コマンドの説明を日本語で必ず付けるよう指示し、確認画面の選択肢の意味を README に追加（選択肢の文言は変えられない） | CLAUDE.md, .claude/agents/, tests/, README.md |
 | 2026-12-31 | python で `/dev-loop` を1回流したところ、最初の要件が依存を限定しすぎていてビルドバックエンドを入れられず、作ったパッケージをテスト以外から読み込めなかった。また、`ruff format` が Markdown の中の Python コードも書き換えることが分かった | 最初の要件で `uv_build` を認め、パッケージとして読み込めることを受け入れ条件に追加（Django を除く）。Markdown をフォーマットの対象から外すよう指定 | create-new.sh, tests/, README.md |
 | 2026-12-30 | Python は「その他」を選んで、コマンドを全て手で入力する必要があった | 種別 `python`（uv + pytest + ruff + mypy）を追加し、質問でも Python と FastAPI / Django を選べるようにした。hook は `uv run git push` も止める | create-new.sh, .claude/hooks/guard-push.sh, tests/, README.md |
 | 2026-12-30 | レビューで、次の問題が見つかった。導入手順の `rsync` が配布元の `.git` までコピーし、対象リポジトリの履歴を置き換える。Git の初期化中に中断すると、完成したプロジェクトまで削除する。その場での初期化が、同名の既存ファイルを上書きする。読み取り専用の担当が git の状態を変えられる。Git の alias などでプッシュの検査をすり抜ける。無人モードが、ループの失敗でも成功として終わる。GUI が、読み込んだ要件の一部を知らせずに落とす | それぞれを修正し、機械的に防げる範囲を README に明記。ハーネス自体の自動テストと GitHub Actions を追加 | create-new.sh, scripts/run-loop.sh, gui.html, .claude/, docs/harness-loop.md, tests/, .github/, .gitignore, .gitattributes, README.md |
