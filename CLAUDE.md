@@ -24,6 +24,11 @@
 | lint / 型検査 | `{{例: cargo clippy / npm run lint / npx tsc --noEmit}}` |
 | フォーマット | `{{例: cargo fmt / npm run format}}` |
 
+コマンドを実行するときは、許可済みのものも含めて、説明（Bash ツールの `description`）を必ず日本語で付ける。
+実行してよいかを人間が判断するための、確認画面に出る唯一の説明になる。
+何をするかと、ファイルの書き換え・インストール・外部との通信があるかを、1行で書く。
+例: `uv.lock が pyproject.toml と合っているか調べる（書き換えなし）`
+
 ## 開発ループの進め方
 
 要件ファイルを指定されたら、`docs/harness-loop.md` の手順に従うこと。要点:
