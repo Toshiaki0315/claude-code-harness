@@ -45,7 +45,9 @@ PROMPT="要件ファイル ${REQ} について、docs/harness-loop.md の手順�
 実装は implementer、テストは tester、レビューは reviewer、要件照合は requirements-verifier
 サブエージェントに委譲すること。最大5反復、同じ失敗が3回続いたら停止して報告すること。
 成功したらローカルコミットまで行い、git push は絶対にしないこと。
-最後に CLAUDE.md の報告フォーマットで最終報告を出すこと。"
+最後に CLAUDE.md の報告フォーマットで最終報告を出すこと。
+最終報告の最後の行には、手順書の「成功終了」の条件を全て満たしてコミットまで終えた場合だけ
+HARNESS_RESULT=success と書き、それ以外は HARNESS_RESULT=failure と書くこと。"
 
 echo "要件: ${REQ}"
 echo "ログ: ${LOG}"
@@ -84,6 +86,21 @@ print(": ".join(x for x in ("" if kind == "success" else kind, text) if x))
   if [ "$RC" -eq 0 ]; then RC=1; fi
   exit "$RC"
 fi
+
+# A normal exit only means that the session ended: the loop itself may have given up.
+RESULT=$(grep -oE 'HARNESS_RESULT=(success|failure)' "$LOG" | tail -n 1 || true)
+case "$RESULT" in
+  HARNESS_RESULT=success) ;;
+  HARNESS_RESULT=failure)
+    echo "エラー: 開発ループは、要件を満たせないまま終わりました。" >&2
+    echo "ログ: ${LOG}（最終報告は result の項目）" >&2
+    echo "途中までの変更が残っている場合があります。git status と git branch で確認してください。" >&2
+    exit 2 ;;
+  *)
+    echo "エラー: 開発ループが成功したかどうかを判定できませんでした（最終報告に結果の行がありません）。" >&2
+    echo "ログ: ${LOG}（最終報告は result の項目）" >&2
+    exit 3 ;;
+esac
 
 echo "完了。結果: ${LOG}"
 echo "確認: git log --oneline -5 / git diff HEAD~1 --stat"
