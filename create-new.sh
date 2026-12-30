@@ -117,6 +117,9 @@ for f in CLAUDE.md README.md gui.html \
   fi
 done
 
+TODAY=$(date +%Y-%m-%d)
+SETUP_REQ="requirements/$TODAY-setup.md"
+
 valid_folder_name() {
   case "$1" in
     ""|.|..|*/*|-*)
@@ -137,6 +140,19 @@ check_in_place() {
     echo "  既存プロジェクトへ入れる場合は、ハーネスの README「導入手順」を参照してください。" >&2
     return 1
   fi
+  # These get written too, so a file of the user's by the same name stops it here.
+  if ! grep -q 'guard-push\.sh' "$DEST/.claude/settings.json" 2>/dev/null; then
+    echo "エラー: .claude/settings.json がハーネスのものではないため、初期化しません" >&2
+    echo "  今の設定を別の場所に移し、zip の .claude/settings.json を展開してから実行してください。" >&2
+    return 1
+  fi
+  for f in docs/harness-readme.md "$SETUP_REQ"; do
+    if [ -e "$DEST/$f" ]; then
+      echo "エラー: 同じ名前のファイルが既にあるため、初期化しません: $f" >&2
+      echo "  上書きはしません。別の名前に変えるか、別の場所に移してから実行してください。" >&2
+      return 1
+    fi
+  done
 }
 
 # Resolve PARENT_DIR and FOLDER into DEST, or explain why it cannot be created.
@@ -467,9 +483,6 @@ else
   fi
   set_type_defaults
 fi
-
-TODAY=$(date +%Y-%m-%d)
-SETUP_REQ="requirements/$TODAY-setup.md"
 
 # sed の置換文字列として安全にする（区切りは |）
 esc() {
@@ -903,6 +916,7 @@ if [ "$rc" -ne 0 ]; then
 fi
 
 if [ "$IN_PLACE" -eq 1 ]; then
+  trap 'echo "中断されました。配置の途中なので、zip を展開し直してから、もう一度実行してください" >&2; rm -rf "$STAGE"; exit 130' INT TERM
   set +e
   ( set -e; apply_stage )
   rc=$?
@@ -915,6 +929,18 @@ if [ "$IN_PLACE" -eq 1 ]; then
   # Safe while running: the shell keeps reading the already opened file.
   rm -f "$DEST/create-new.sh"
 fi
+
+# Every file is in place now. An interrupt during git init or the first commit (a
+# hook or a signing prompt can take long) must not delete the finished project.
+placed_interrupt() {
+  if [ "$IN_PLACE" -eq 1 ]; then rm -rf "$STAGE"; fi
+  echo "中断されました。ファイルの配置は終わっているので、残してあります: $DEST" >&2
+  if [ "$DO_GIT" -eq 1 ]; then
+    echo "  Git の初期化か最初のコミットが済んでいない可能性があります。git status で確認してください。" >&2
+  fi
+  exit 130
+}
+trap placed_interrupt INT TERM
 
 # --- git 初期化 -------------------------------------------------------------
 # Stage only what this script wrote. In place, the folder may hold the user's own files.

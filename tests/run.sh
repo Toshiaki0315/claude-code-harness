@@ -1,0 +1,23 @@
+#!/bin/bash
+# Build the zip, then run every check in parallel. Nothing outside a temp folder and dist/ is
+# written, and Claude Code is never called. Usage: tests/run.sh
+cd "$(dirname "$0")/.." || exit 1
+WORK=$(cd "$(mktemp -d)" && pwd -P); export WORK
+trap 'chmod -R u+rwX "$WORK"; rm -rf "$WORK"' EXIT
+# Personal git settings (signing, hooks, templates) must not influence the result.
+printf '[user]\n\tname = Test\n\temail = test@example.com\n' > "$WORK/gitconfig"
+export GIT_CONFIG_GLOBAL=$WORK/gitconfig GIT_CONFIG_SYSTEM=/dev/null
+./make-zip.sh || exit 1
+
+mkdir "$WORK/log"; pids=()
+start() { local name=$1; shift; "$@" > "$WORK/log/$name" 2>&1 & pids+=($!); }
+for s in A-rust A-typescript A-tauri A-godot A-generic B C D E F G H I J K; do start "zip-$s" bash tests/check_zip.sh "$s"; done
+start questions python3 -I tests/test_questions.py
+start hook python3 -I tests/test_hook.py
+start run-loop bash tests/test_run_loop.sh
+rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done
+
+grep -hE '^NG|^skipped|line [0-9]+:|Traceback|Error:' "$WORK"/log/*
+for f in "$WORK"/log/*; do tail -n 1 "$f"; done
+if [ $rc -eq 0 ]; then echo "全て合格"; else echo "失敗あり"; fi
+exit $rc

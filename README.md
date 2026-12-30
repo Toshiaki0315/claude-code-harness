@@ -22,8 +22,8 @@
 │   ├── agents/
 │   │   ├── implementer.md           # 実装担当サブエージェント
 │   │   ├── tester.md                # テスト担当サブエージェント
-│   │   ├── reviewer.md              # レビュー担当（読み取り専用）
-│   │   └── requirements-verifier.md # 要件照合担当（読み取り専用）
+│   │   ├── reviewer.md              # レビュー担当（編集ツールなし。範囲は「安全設計」を参照）
+│   │   └── requirements-verifier.md # 要件照合担当（同上）
 │   ├── commands/
 │   │   ├── dev-loop.md              # /dev-loop <要件ファイル> でループ開始
 │   │   └── verify-only.md           # /verify-only <要件ファイル> で照合だけ実行
@@ -33,6 +33,8 @@
 │   └── run-loop.sh                  # ヘッドレス（無人）実行用スクリプト
 ├── create-new.sh                    # プロジェクトの初期化・新規作成コマンド
 ├── make-zip.sh                      # 配布用 zip の作成（配布元だけにある）
+├── tests/                           # ハーネス自体の自動テスト（配布元だけにある）
+├── .github/workflows/test.yml       # GitHub 上で tests/ を実行する設定（配布元だけにある）
 ├── .gitignore / .gitattributes      # ハーネス自体を Git で管理する設定（配布元だけにある）
 ├── LICENSE                          # ハーネスのライセンス（配布元だけにある）
 └── gui.html                         # 仕組みの図解＋各種フォーム生成（単一HTML）
@@ -106,8 +108,12 @@ unzip /path/to/claude-code-harness.zip
   その場合は、フォルダ名をプロジェクト名に変えてから、その中で実行する。
 - 初期化が終わると `create-new.sh` 自身は削除される（プロジェクトには不要なため）。
   やり直す場合は zip を展開し直す。
-- フォルダに元からあったファイルは変更せず、初回コミットにも含めない（一覧で知らせる）。
+- 書き換えるのは、zip から展開した `CLAUDE.md`、`README.md`、`.claude/settings.json` だけ。
   `.gitignore` があれば、足りない行だけを追記する。
+- それ以外の、フォルダに元からあったファイルは変更せず、初回コミットにも含めない（一覧で知らせる）。
+  新しく作るファイル（`docs/harness-readme.md`、`requirements/<日付>-setup.md`）と同じ名前のものがある場合や、
+  `.claude/settings.json` がハーネスのものでない場合は、何も変更せずに止まる。
+- 途中で中断した場合（Ctrl-C）、ファイルの配置が終わっていればプロジェクトは消さずに残す。
 - 既に git リポジトリならそのまま使う。コミット履歴がある場合、自動コミットはしない。
 
 ### 方法2: ハーネスを1か所に置き、名前を付けて作る
@@ -241,12 +247,21 @@ git push -u origin main
 ```sh
 git switch -c <ブランチ名>    # main では作業しない
 # ファイルを直し、「改善履歴」に1行追記する
-./make-zip.sh                 # 展開と初期化ができることを確かめる
+tests/run.sh                  # zip を作り直し、全ての確認を実行する
 git add -A
 git commit -m "<変更の内容>"
 git push -u origin <ブランチ名>
 gh pr create                  # 内容を確認し、GitHub で main にマージする
 ```
+
+### 自動テスト
+
+```sh
+tests/run.sh    # zip を作り直してから、全ての確認を並行して実行する（1分以内）
+```
+
+`main` へのプッシュとプルリクエストでは、GitHub Actions が同じものを Linux と macOS で実行する。
+Claude Code 自体は呼び出さないので、利用枠は消費しない。
 
 ### 配布するとき
 
@@ -274,16 +289,23 @@ GitHub の「Download ZIP」や「Source code」も中身は同じだが、`clau
 
 ## 導入手順（既存リポジトリへ入れる場合）
 
-1. このフォルダの中身を、対象リポジトリのルートにコピーする。
+1. **配布用 zip を空のフォルダに展開し**、その中身を対象リポジトリのルートにコピーする。
 
    ```sh
-   rsync -av --exclude README.md --exclude create-new.sh --exclude make-zip.sh \
-     --exclude dist --exclude settings.local.json \
+   unzip claude-code-harness.zip -d claude-code-harness
+   rsync -av --ignore-existing --exclude .git --exclude /.gitignore --exclude /.gitattributes \
+     --exclude /.github --exclude /tests --exclude /LICENSE --exclude /README.md \
+     --exclude /create-new.sh --exclude /make-zip.sh --exclude /dist \
+     --exclude settings.local.json --exclude .harness-logs --exclude .DS_Store \
      claude-code-harness/ /path/to/your-repo/
    ```
 
-   - 既に `CLAUDE.md` や `.claude/settings.json` がある場合は上書きせず、
-     必要なセクション（特に「絶対禁止事項」と権限設定）をマージすること。
+   - `--ignore-existing` を付けているので、対象リポジトリに既にあるファイルは上書きされない。
+     `CLAUDE.md` や `.claude/settings.json` が既にある場合は、
+     必要なセクション（特に「絶対禁止事項」と権限設定）を手でマージすること。
+   - **`--exclude .git` を外さないこと。** `git clone` したフォルダからコピーすると、
+     対象リポジトリの履歴が配布元のものに置き換わる。
+   - 対象リポジトリの `.gitignore` に `.harness-logs/` と `.claude/settings.local.json` を追加する。
    - `README.md`（このファイル）はコピーしなくてよい。残す場合は名前を変えること。
 
 2. `CLAUDE.md` の `{{...}}` プレースホルダを埋める。
@@ -339,8 +361,17 @@ scripts/run-loop.sh requirements/2026-12-30-foo.md
 `cargo test` などの許可済みコマンドも拒否される。
 
 確認（ask）が必要なコマンドは無人では実行できないため、最初の土台作りは対話モードで行うこと。
-ログは `.harness-logs/` に残る。最後まで実行できなかった場合は、理由とログの場所を表示して
-0 以外の終了コードで終わる。終わったら結果JSONと `git log` / `git diff` を確認すること。
+ログは `.harness-logs/` に残る。終わったら結果JSONと `git log` / `git diff` を確認すること。
+
+| 終了コード | 意味 |
+|---|---|
+| 0 | ループが成功し、ローカルコミットまで終わった |
+| 2 | 最後まで動いたが、要件を満たせずに終わった |
+| 3 | 最後まで動いたが、成功したかを判定できなかった（最終報告に結果の行がない） |
+| それ以外 | 途中で止まった（ログイン切れ、ターン数や予算の上限など）。理由が表示される |
+
+成功かどうかは、Claude が最終報告の最後に書く `HARNESS_RESULT=success` / `failure` で見分けている。
+自己申告なので、0 で終わっても内容は人間が確認すること。
 
 ### 使用量の上限に達したとき（Pro などのプランで使う場合）
 
@@ -410,9 +441,31 @@ hook はコマンドを単語に分けて調べるので、`bash -c 'git push'` 
 コミットメッセージに「git push」と書いただけなら止めない。`python3`（3.8 以上）が無い環境では
 単純な文字列検査になり、メッセージに書いただけでも止まることがある（安全側に倒している）。
 
+Git の alias（設定済みのもの、`-c alias.x=push`）や、`bash <<< 'git push'` も止める。
+
 ただし完全ではない。例えばスクリプトファイルや変数を経由した間接実行はすり抜け得る。
 **最終防衛線は人間の確認**であり、プッシュ前に必ず diff を見ること。
 より強くしたい場合は、GitHub 側のブランチ保護や、push 権限のないトークンでの運用を検討する。
+
+### 「読み取り専用」の担当の範囲
+
+レビュー担当と照合担当は、次の3つで変更を防いでいる。
+
+| 手段 | 防げるもの |
+|---|---|
+| `tools` / `disallowedTools` | Edit / Write ツールでの編集 |
+| `guard-push.sh` | git の状態を変える操作（add / commit / switch / checkout / stash など） |
+| 担当への指示 | それ以外のファイルの変更（**機械的には止めていない**） |
+
+テストを実行するために Bash は必要なので、`cp` や `mv`、テストやフォーマットのコマンドによる
+ファイルの変更は起こり得る。`/verify-only` も、フォーマットのコマンドがファイルを書き換えることがある。
+変わったファイルは報告に書かれるが、気になる場合は実行の前後に `git status` で確認すること。
+
+### `.env` などの秘密情報
+
+`Read(./.env)` の deny は、Read ツールと、`cat` や `head` のような Claude Code が認識できるコマンドに効く。
+`grep -r` やスクリプトの中からの読み取りには効かない。本物の秘密情報は、開発フォルダに置かないのが確実。
+OS のレベルで防ぎたい場合は、Claude Code のサンドボックス機能を使う。
 
 ## 注意点
 
@@ -421,7 +474,8 @@ hook はコマンドを単語に分けて調べるので、`bash -c 'git push'` 
   副作用のあるコマンドなので `disable-model-invocation: true` を付け、
   モデルが勝手に起動できないようにしてある。
 - サブエージェント定義の `tools` は許可リスト。省略すると全ツールを継承するので、
-  レビュー／照合担当には読み取り専用のツールを明示し、`disallowedTools` でも編集を塞いである。
+  レビュー／照合担当には編集ツールを含めず、`disallowedTools` でも塞いである。
+  Bash は使えるので、防げる範囲は「安全設計」の「読み取り専用の担当の範囲」を参照。
 - `model:` は各エージェントで変更可能。コストを抑えたい場合は tester / verifier を
   `haiku` や `sonnet` に落とす。ただし照合の厳密さはモデル性能に依存する。
 - settings.json の権限ルールは deny → ask → allow の順で評価され、最初に一致したものが勝つ。
@@ -475,6 +529,7 @@ hook はコマンドを単語に分けて調べるので、`bash -c 'git push'` 
 
 | 日付 | 詰まったこと | 直した内容 | 対象ファイル |
 |---|---|---|---|
+| 2026-12-30 | レビューで、次の問題が見つかった。導入手順の `rsync` が配布元の `.git` までコピーし、対象リポジトリの履歴を置き換える。Git の初期化中に中断すると、完成したプロジェクトまで削除する。その場での初期化が、同名の既存ファイルを上書きする。読み取り専用の担当が git の状態を変えられる。Git の alias などでプッシュの検査をすり抜ける。無人モードが、ループの失敗でも成功として終わる。GUI が、読み込んだ要件の一部を知らせずに落とす | それぞれを修正し、機械的に防げる範囲を README に明記。ハーネス自体の自動テストと GitHub Actions を追加 | create-new.sh, scripts/run-loop.sh, gui.html, .claude/, docs/harness-loop.md, tests/, .github/, .gitignore, .gitattributes, README.md |
 | 2026-12-30 | GitHub で公開したが、ライセンスがなく、受け取った人が使ったり直したりしてよいかが分からなかった。Anthropic の公式なものと誤解されるおそれもあった | MIT-0 の `LICENSE` を追加し、非公式であることとライセンスの対象を README に明記。作ったプロジェクトのライセンスと混同しないよう、`LICENSE` は配布用 zip に入れない | LICENSE, .gitattributes, README.md |
 | 2026-12-30 | 無人の `/verify-only` で、フォーマットの条件が「判定不能」になった。照合担当がファイルを書き換えるコマンドを避け、代わりに試したコピーや `prettier --check` が許可されていないため拒否された | `CLAUDE.md` のコマンド表にあるものは、ファイルを書き換えるコマンドでも実行し、変化があれば報告するよう照合担当に指示。許可するコマンドの範囲は変えていない | .claude/agents/requirements-verifier.md, README.md |
 | 2026-12-30 | ハーネス自体の変更履歴が残らず、別のPCとの共有や、配布した版の区別ができなかった | GitHub で管理できるように、Git に入れないものと改行コードの設定を追加し、変更と配布の手順を README に記載。GitHub からダウンロードした ZIP の中身も、配布用 zip と同じになるようにした | .gitignore, .gitattributes, README.md |

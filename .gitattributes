@@ -6,6 +6,8 @@
 .gitattributes export-ignore
 .gitignore     export-ignore
 make-zip.sh    export-ignore
+/tests         export-ignore
+/.github       export-ignore
 
 # Covers the harness itself. In a project folder it would look like the
 # license of that project.

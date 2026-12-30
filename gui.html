@@ -92,6 +92,7 @@
           font-size:13px;white-space:pre}
   .msg{color:var(--ok);font-size:14px;align-self:center}
   #copyMsg{color:var(--ok);font-size:14px;align-self:center}
+  .msg.warn,#copyMsg.warn{color:var(--warn);white-space:pre-wrap}
   footer{color:var(--muted);font-size:13px;max-width:1080px;margin:0 auto;padding:0 24px 40px}
 </style>
 </head>
@@ -210,6 +211,7 @@
 
     <label>ID <span class="hint">ブランチ名に使う英数字。例: 2026-12-30-add-pause</span></label>
     <input type="text" id="fId" placeholder="2026-12-30-add-pause">
+    <span class="msg warn" id="idMsg"></span>
 
     <div class="two-col">
       <div>
@@ -509,13 +511,17 @@ var preservedSections = "";
 /* ---------- 共通: コピー / ダウンロード ---------- */
 function copyText(text, outputId, msgId){
   var msg = document.getElementById(msgId);
-  function done(){ msg.textContent = "コピーしました";
+  function done(){ msg.classList.remove("warn"); msg.textContent = "コピーしました";
     setTimeout(function(){ msg.textContent = ""; }, 2500); }
   function fallback(){
     var el = document.getElementById(outputId);
+    var copied = false;
     el.removeAttribute("readonly"); el.select();
-    try { document.execCommand("copy"); } catch (e) { /* 手動コピーに任せる */ }
-    el.setAttribute("readonly", "readonly"); done();
+    try { copied = document.execCommand("copy"); } catch (e) { /* 下で知らせる */ }
+    el.setAttribute("readonly", "readonly");
+    if (copied){ done(); return; }
+    msg.classList.add("warn");
+    msg.textContent = "コピーできませんでした。出力欄を選択して、手動でコピーしてください。";
   }
   if (navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(done, fallback);
@@ -530,9 +536,16 @@ function downloadText(filename, text, mime){
   setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
 }
 
+/* ID はブランチ名 harness/<ID> とファイル名になるため、どちらでも使える形に限る */
+function validId(id){
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) && !/\.\.|\.$|\.lock$/.test(id);
+}
+
 function generate(){
   var title = val("fTitle") || "（タイトル未記入）";
   var id = val("fId") || "（ID未記入）";
+  document.getElementById("idMsg").textContent = !val("fId") || validId(val("fId")) ? "" :
+    "この ID はブランチ名に使えません。英数字で始め、英数字・ハイフン・アンダースコア・ドットだけにしてください。";
   var date = val("fDate") || todayStr();
   var status = document.getElementById("fStatus").value || "未着手";
 
@@ -614,10 +627,31 @@ var BULLET_SECTIONS = {fScope:1, fNonScope:1, fConstraints:1, fDone:1, fQuestion
 function stripComments(text){
   return text.replace(/<!--[\s\S]*?-->/g, "").replace(/\n{3,}/g, "\n\n").trim();
 }
+/* 折り返された行をつなぐ。英数字どうしの間だけ空白を入れる */
+function joinWrapped(a, b){
+  return a + (/[\x21-\x7e]$/.test(a) && /^[\x21-\x7e]/.test(b) ? " " : "") + b;
+}
 function sectionToLines(text){
-  return stripComments(text).split("\n").map(function(line){
-    return line.replace(/^\s*[-*]\s+/, "").trim();
-  }).filter(Boolean);
+  var out = [];
+  stripComments(text).split("\n").forEach(function(line){
+    if (!line.trim()) return;
+    if (out.length && /^\s+/.test(line) && !/^\s*[-*]\s+/.test(line)){
+      out[out.length - 1] = joinWrapped(out[out.length - 1], line.trim());
+    } else {
+      out.push(line.replace(/^\s*[-*]\s+/, "").trim());
+    }
+  });
+  return out;
+}
+/* 元の要件にあって、再生成した要件に無い行（フォームに入らず失われるもの） */
+function lostLines(before, after){
+  function squeeze(s){ return s.replace(/\s+/g, ""); }
+  var kept = squeeze(after);
+  return stripComments(before.replace(/\r\n?/g, "\n")).split("\n").filter(function(line){
+    if (/^##?\s/.test(line)) return false;
+    var body = squeeze(line.replace(/^\s*[-*]\s+/, ""));
+    return body && kept.indexOf(body) < 0;
+  });
 }
 
 function parseRequirement(md){
@@ -665,9 +699,9 @@ function parseRequirement(md){
         } else if (vm && last){
           last.verify = vm[1].trim();
           critList.lastChild.querySelector(".crit-verify").value = last.verify;
-        } else if (line.trim() && last && !last.verify){
-          var el = critList.lastChild.querySelector(".crit-cond");
-          el.value = (el.value + " " + line.trim()).trim();
+        } else if (line.trim() && last && !/^\s*[-*]\s/.test(line)){
+          var el = critList.lastChild.querySelector(last.verify ? ".crit-verify" : ".crit-cond");
+          el.value = joinWrapped(el.value, line.trim());
         }
       });
     } else if (KNOWN_SECTIONS[sec.name]){
@@ -696,10 +730,14 @@ function applyLoadedRequirement(md, sourceLabel){
     return;
   }
   var r = parseRequirement(md);
-  generate();
+  var lost = lostLines(md, generate());
+  msg.classList.toggle("warn", lost.length > 0);
   msg.textContent = sourceLabel + "を反映しました（セクション" + r.sections +
     "件・受け入れ条件" + r.crits + "件" +
-    (r.unknown ? "・フォーム外セクション" + r.unknown + "件は再生成時に末尾へ保持" : "") + "）";
+    (r.unknown ? "・フォーム外セクション" + r.unknown + "件は再生成時に末尾へ保持" : "") + "）" +
+    (lost.length ? "\n注意: 次の" + lost.length + "行はフォームに入らず、再生成した要件には残りません。" +
+      "必要なら出力に手で書き足してください。\n" + lost.slice(0, 10).join("\n") +
+      (lost.length > 10 ? "\n…ほか" + (lost.length - 10) + "行" : "") : "");
 }
 
 document.getElementById("reqFile").addEventListener("change", function(ev){
@@ -732,6 +770,8 @@ document.getElementById("clearReqBtn").addEventListener("click", function(){
   addCrit("", "");
   addCrit("既存のテストが全て通る", "テストコマンドが終了コード0");
   preservedSections = "";
+  document.getElementById("idMsg").textContent = "";
+  document.getElementById("loadMsg").classList.remove("warn");
   document.getElementById("loadMsg").textContent = "初期化しました";
 });
 
