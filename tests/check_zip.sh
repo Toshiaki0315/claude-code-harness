@@ -143,9 +143,15 @@ fresh "$W/py-app"; cd "$W/py-app"; ./create-new.sh --type python >/dev/null 2>&1
 { uv init --package --name py-app . && uv add --dev pytest ruff mypy; } > "$W/l.out" 2>&1 || { echo "skipped: uv could not install the tools (offline?)"; echo "[$1] passed=$pass failed=$fail"; exit $((fail > 0)); }
 printf 'def double(n: int) -> int:\n    return n * 2\n' > src/py_app/core.py
 printf 'from py_app.core import double\n\n\ndef test_double() -> None:\n    assert double(2) == 4\n' > tests/test_core.py
+# The two settings that the setup requirement asks for, and a document they protect.
+R=requirements/$D-setup.md; ok "requirement: packaging" "grep -q 'uv_build' $R && grep -qF '[build-system]' $R"
+X=$(sed -n 's/.*`\(exclude = [^`]*\)`.*/\1/p' "$R"); ok "requirement: markdown" "[ -n '$X' ]"
+printf '\n[tool.ruff.format]\n%s\n' "$X" >> pyproject.toml; printf '```python\nx = {  "a":1 }\n```\n' > docs/note.md; cp docs/note.md "$W/note"
 sed -n 's/^| .* | `\(uv [^`]*\)` |$/\1/p' CLAUDE.md > "$W/cmds"; ok "four commands" "[ \$(wc -l < '$W/cmds') -eq 4 ]"
 while IFS= read -r c; do $c > "$W/l.out" 2>&1 < /dev/null; rc=$?; ok "$c" "[ $rc -eq 0 ]"; done < "$W/cmds"
 ok "uv keeps the project's files" "cmp -s .gitignore '$W/ignore' && cmp -s README.md '$W/readme'"
+ok "documents not reformatted" "cmp -s docs/note.md '$W/note'"
+ok "importable outside the tests" "grep -q uv_build pyproject.toml && ! grep -q pythonpath pyproject.toml && uv run python -c 'import py_app.core'"
 ok "caches ignored" "! git status --porcelain --untracked-files=all | grep -qE 'cache|venv|pyc'"
 
 ;;

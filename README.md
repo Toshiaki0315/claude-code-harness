@@ -173,6 +173,10 @@ unzip /path/to/claude-code-harness.zip
   実行前に確認が出る（無人モードでは拒否される）。依存の追加（`uv add`）は ask。
 - `pyproject.toml` を直接書き換えて依存を足すと、次の `uv run` が確認なしでインストールする。
   最初の要件では、追加してよい依存を限定している。
+- 最初の要件では、ソースを `uv_build` でパッケージにする（Django を除く）。
+  パッケージにしないと、テスト以外（`uv run <コマンド名>` など）から読み込めないため。
+- `ruff format` は Markdown の中の Python コードも書き換える。要件や文書が変わらないよう、
+  最初の要件で対象から外す設定を入れる。
 - uv を使わない場合は、質問の「開発言語」で「その他」を選び、自分のコマンドを入力する。
 
 #### `--type tauri`（TypeScript + Rust + Tauri v2）の場合
@@ -549,6 +553,7 @@ OS のレベルで防ぎたい場合は、Claude Code のサンドボックス�
 
 | 日付 | 詰まったこと | 直した内容 | 対象ファイル |
 |---|---|---|---|
+| 2026-12-31 | python で `/dev-loop` を1回流したところ、最初の要件が依存を限定しすぎていてビルドバックエンドを入れられず、作ったパッケージをテスト以外から読み込めなかった。また、`ruff format` が Markdown の中の Python コードも書き換えることが分かった | 最初の要件で `uv_build` を認め、パッケージとして読み込めることを受け入れ条件に追加（Django を除く）。Markdown をフォーマットの対象から外すよう指定 | create-new.sh, tests/, README.md |
 | 2026-12-30 | Python は「その他」を選んで、コマンドを全て手で入力する必要があった | 種別 `python`（uv + pytest + ruff + mypy）を追加し、質問でも Python と FastAPI / Django を選べるようにした。hook は `uv run git push` も止める | create-new.sh, .claude/hooks/guard-push.sh, tests/, README.md |
 | 2026-12-30 | レビューで、次の問題が見つかった。導入手順の `rsync` が配布元の `.git` までコピーし、対象リポジトリの履歴を置き換える。Git の初期化中に中断すると、完成したプロジェクトまで削除する。その場での初期化が、同名の既存ファイルを上書きする。読み取り専用の担当が git の状態を変えられる。Git の alias などでプッシュの検査をすり抜ける。無人モードが、ループの失敗でも成功として終わる。GUI が、読み込んだ要件の一部を知らせずに落とす | それぞれを修正し、機械的に防げる範囲を README に明記。ハーネス自体の自動テストと GitHub Actions を追加 | create-new.sh, scripts/run-loop.sh, gui.html, .claude/, docs/harness-loop.md, tests/, .github/, .gitignore, .gitattributes, README.md |
 | 2026-12-30 | GitHub で公開したが、ライセンスがなく、受け取った人が使ったり直したりしてよいかが分からなかった。Anthropic の公式なものと誤解されるおそれもあった | MIT-0 の `LICENSE` を追加し、非公式であることとライセンスの対象を README に明記。作ったプロジェクトのライセンスと混同しないよう、`LICENSE` は配布用 zip に入れない | LICENSE, .gitattributes, README.md |

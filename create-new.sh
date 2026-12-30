@@ -670,15 +670,29 @@ write_setup_requirement() {
     python)
       SETUP_SCOPE='- `uv` で管理するプロジェクト（`pyproject.toml`、`uv.lock`、`.python-version`）と、
   最小のソース（`src/<パッケージ名>/`）を作る
-- pytest / ruff / mypy の設定は `pyproject.toml` にまとめる'
-      SETUP_DEPS='- 追加してよい依存は、開発用の `pytest`、`ruff`、`mypy` のみ'
-      if [ -n "$FRAMEWORK" ]; then
-        SETUP_DEPS="- 追加してよい依存は、${FRAMEWORK} とその動作・テストに必要なもの（型定義を含む）と、
-  開発用の \`pytest\`、\`ruff\`、\`mypy\` のみ"
-      fi
+- pytest / ruff / mypy の設定は `pyproject.toml` にまとめる
+- `ruff format` は文書の中の Python コードも書き換えるため、Markdown を対象から外す
+  （`[tool.ruff.format]` の `exclude = ["*.md"]`）'
+      SETUP_TOOLS='開発用の `pytest`、`ruff`、`mypy`'
       SETUP_EXTRA_CHECKS='- [ ] 型検査が通る
       - 検証: `uv run mypy .` が終了コード0
 '
+      # A Django project runs from manage.py. Everything else has to be installable, or
+      # only the tests could import it. The check gets by with an allowed command.
+      if [ "$FRAMEWORK" != "Django" ]; then
+        SETUP_SCOPE="$SETUP_SCOPE
+- ソースは、テスト以外からも読み込めるパッケージにする（ビルドバックエンドは \`uv_build\`）"
+        SETUP_TOOLS="${SETUP_TOOLS}と、ビルドバックエンドの \`uv_build\`"
+        SETUP_EXTRA_CHECKS="$SETUP_EXTRA_CHECKS- [ ] ソースがパッケージとして読み込める
+      - 検証: \`pyproject.toml\` に \`[build-system]\` があり、pytest の \`pythonpath\` を設定せずに
+        \`uv run pytest\` が終了コード0
+"
+      fi
+      SETUP_DEPS="- 追加してよい依存は、${SETUP_TOOLS} のみ"
+      if [ -n "$FRAMEWORK" ]; then
+        SETUP_DEPS="- 追加してよい依存は、${FRAMEWORK} とその動作・テストに必要なもの（型定義を含む）と、
+  ${SETUP_TOOLS} のみ"
+      fi
       ;;
     godot)
       SETUP_SCOPE='- `project.godot` と、起動できる最小のシーンを作る

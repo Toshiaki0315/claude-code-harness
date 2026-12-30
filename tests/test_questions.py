@@ -80,12 +80,12 @@ def python_fastapi(b):
     d = harness(b / "api"); rc, o, left = run(d, ["1", "4", "2", "", "予約API", "y"])
     a = allow(d); c = (d / "CLAUDE.md").read_text(); s = setup(d)
     return [rc == 0, not left, "技術スタック: Python + FastAPI\n" in c, "| テスト | `uv run pytest` |" in c, "| lint | `uv run ruff check` |" in c, "| 型検査 | `uv run mypy .` |" in c, "- [ ] lint が通る" in s,
-            "FastAPI とその動作・テストに必要なもの" in s, "`uv run mypy .` が終了コード0" in s, "ビルドが通る" not in s, "{{" not in c + s,
+            "FastAPI とその動作・テストに必要なもの" in s, "ビルドバックエンドの `uv_build` のみ" in s, "ソースがパッケージとして読み込める" in s, "テスト以外からも読み込める" in s, "`uv run mypy .` が終了コード0" in s, "ビルドが通る" not in s, "{{" not in c + s,
             {x for x in a if "uv" in x} == {f"Bash(uv run {t}:*)" for t in ("pytest", "ruff check", "ruff format", "mypy")},
             not any("cargo" in x or "npm" in x for x in a), "db.sqlite3" not in (d / ".gitignore").read_text(), clean(d)], o
 @case
 def python_django_ignore(b):
-    d = harness(b / "web"); rc, o, _ = run(d, ["1", "4", "3", "", "x", "y"]); i = (d / ".gitignore").read_text().split(); return [rc == 0, "db.sqlite3" in i, ".venv/" in i, "Python + Django" in (d / "CLAUDE.md").read_text()], o
+    d = harness(b / "web"); rc, o, _ = run(d, ["1", "4", "3", "", "x", "y"]); i = (d / ".gitignore").read_text().split(); s = setup(d); return [rc == 0, "uv_build" not in s, "build-system" not in s, 'exclude = ["*.md"]' in s, "db.sqlite3" in i, ".venv/" in i, "Python + Django" in (d / "CLAUDE.md").read_text()], o
 @case
 def python_typed_framework(b):
     d = harness(b / "web"); rc, o, _ = run(d, ["1", "4", "4", "Flask", "", "x", "y"]); return [rc == 0, "Python + Flask" in (d / "CLAUDE.md").read_text(), "Flask とその動作" in setup(d)], o
