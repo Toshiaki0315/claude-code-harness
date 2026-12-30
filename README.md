@@ -80,8 +80,8 @@ unzip /path/to/claude-code-harness.zip
 | 質問 | 答え方 |
 |---|---|
 | 作業フォルダ | 展開したこのフォルダをそのまま使う（既定）か、別の場所のパスを入力する |
-| 開発言語 | TypeScript / Rust / GDScript（Godot）/ その他（言語名を入力） |
-| フレームワーク | TypeScript: 使わない / React + Vite / Next.js / Tauri v2 / その他（入力）<br>Rust: 使わない / Axum / Tauri v2 / その他（入力） |
+| 開発言語 | TypeScript / Rust / GDScript（Godot）/ Python / その他（言語名を入力） |
+| フレームワーク | TypeScript: 使わない / React + Vite / Next.js / Tauri v2 / その他（入力）<br>Rust: 使わない / Axum / Tauri v2 / その他（入力）<br>Python: 使わない / FastAPI / Django / その他（入力） |
 | コマンド | 開発言語が「その他」のときだけ。テスト（必須）、ビルド、lint、フォーマット |
 | プロジェクト名 | 既定はフォルダ名 |
 | 概要 | 1行。後で書く場合は Enter |
@@ -133,7 +133,7 @@ unzip /path/to/claude-code-harness.zip
    未コミットの変更が残っていると開発ループは止まる。
 2. Claude Code で `/dev-loop requirements/<日付>-setup.md` を実行する。
    これは自動で作られる最初の要件で、ビルドとテストが動く最小構成
-   （`package.json`、`Cargo.toml`、`Makefile` など）を作る。
+   （`package.json`、`Cargo.toml`、`pyproject.toml`、`Makefile` など）を作る。
    追加してよい依存も書いてあるので、変えたい場合は実行前に書き換える。
    依存の追加などで確認が出るため、対話モードで実行する。
    - Claude Code を初めて起動すると、フォルダを信頼するか聞かれる。
@@ -143,8 +143,8 @@ unzip /path/to/claude-code-harness.zip
 
 ### 共通の動作
 
-- `--type` は `rust` / `typescript` / `tauri` / `godot` / `generic`（既定 `generic`）。
-  `tauri` は TypeScript + Rust + Tauri v2 構成（下記）。
+- `--type` は `rust` / `typescript` / `python` / `tauri` / `godot` / `generic`（既定 `generic`）。
+  `python` は uv + pytest + ruff + mypy 構成、`tauri` は TypeScript + Rust + Tauri v2 構成（どちらも下記）。
   `CLAUDE.md` の技術スタック・主要ディレクトリ・コマンド表、
   `.claude/settings.json` の許可コマンド（allow / ask）、最初の要件を種別に合わせて調整する。
   プッシュ禁止などの deny は種別によらず固定。
@@ -155,6 +155,25 @@ unzip /path/to/claude-code-harness.zip
   git の `user.name` / `user.email` が未設定の場合は、警告を出して初回コミットだけ省く。
 - この README は、プロジェクトの `README.md`（雛形）と衝突しないよう
   `docs/harness-readme.md` として配置される。改善履歴はそちらに追記していく。
+
+#### `--type python`（uv + pytest + ruff + mypy）の場合
+
+[uv](https://docs.astral.sh/uv/getting-started/installation/) が必要。入っていない場合は、初期化の最後に知らせる。
+仮想環境（`.venv/`）の作成と依存のインストールは uv が行うので、有効化（activate）は要らない。
+
+| 用途 | コマンド |
+|---|---|
+| ビルド | なし（配布用のパッケージを作る場合は、`uv build` を `CLAUDE.md` と allow に追加する） |
+| テスト | `uv run pytest` |
+| lint | `uv run ruff check` |
+| 型検査 | `uv run mypy .` |
+| フォーマット | `uv run ruff format` |
+
+- `.claude/settings.json` の allow に入る Python 用のコマンドは、上の4つだけ。`uv run python` や `uv sync` などは、
+  実行前に確認が出る（無人モードでは拒否される）。依存の追加（`uv add`）は ask。
+- `pyproject.toml` を直接書き換えて依存を足すと、次の `uv run` が確認なしでインストールする。
+  最初の要件では、追加してよい依存を限定している。
+- uv を使わない場合は、質問の「開発言語」で「その他」を選び、自分のコマンドを入力する。
 
 #### `--type tauri`（TypeScript + Rust + Tauri v2）の場合
 
@@ -205,7 +224,7 @@ create() {
     shift
     ~/claude-code-harness/create-new.sh "$@"
   else
-    echo "使い方: create new <プロジェクト名> [--type rust|typescript|tauri|godot|generic]" >&2
+    echo "使い方: create new <プロジェクト名> [--type rust|typescript|python|tauri|godot|generic]" >&2
     return 1
   fi
 }
@@ -262,6 +281,7 @@ tests/run.sh    # zip を作り直してから、全ての確認を並行して�
 
 `main` へのプッシュとプルリクエストでは、GitHub Actions が同じものを Linux と macOS で実行する。
 Claude Code 自体は呼び出さないので、利用枠は消費しない。
+Python のコマンドの確認には uv とネットワーク接続が必要で、使えない環境では省略する（`skipped` と表示する）。
 
 ### 配布するとき
 
@@ -529,6 +549,7 @@ OS のレベルで防ぎたい場合は、Claude Code のサンドボックス�
 
 | 日付 | 詰まったこと | 直した内容 | 対象ファイル |
 |---|---|---|---|
+| 2026-12-30 | Python は「その他」を選んで、コマンドを全て手で入力する必要があった | 種別 `python`（uv + pytest + ruff + mypy）を追加し、質問でも Python と FastAPI / Django を選べるようにした。hook は `uv run git push` も止める | create-new.sh, .claude/hooks/guard-push.sh, tests/, README.md |
 | 2026-12-30 | レビューで、次の問題が見つかった。導入手順の `rsync` が配布元の `.git` までコピーし、対象リポジトリの履歴を置き換える。Git の初期化中に中断すると、完成したプロジェクトまで削除する。その場での初期化が、同名の既存ファイルを上書きする。読み取り専用の担当が git の状態を変えられる。Git の alias などでプッシュの検査をすり抜ける。無人モードが、ループの失敗でも成功として終わる。GUI が、読み込んだ要件の一部を知らせずに落とす | それぞれを修正し、機械的に防げる範囲を README に明記。ハーネス自体の自動テストと GitHub Actions を追加 | create-new.sh, scripts/run-loop.sh, gui.html, .claude/, docs/harness-loop.md, tests/, .github/, .gitignore, .gitattributes, README.md |
 | 2026-12-30 | GitHub で公開したが、ライセンスがなく、受け取った人が使ったり直したりしてよいかが分からなかった。Anthropic の公式なものと誤解されるおそれもあった | MIT-0 の `LICENSE` を追加し、非公式であることとライセンスの対象を README に明記。作ったプロジェクトのライセンスと混同しないよう、`LICENSE` は配布用 zip に入れない | LICENSE, .gitattributes, README.md |
 | 2026-12-30 | 無人の `/verify-only` で、フォーマットの条件が「判定不能」になった。照合担当がファイルを書き換えるコマンドを避け、代わりに試したコピーや `prettier --check` が許可されていないため拒否された | `CLAUDE.md` のコマンド表にあるものは、ファイルを書き換えるコマンドでも実行し、変化があれば報告するよう照合担当に指示。許可するコマンドの範囲は変えていない | .claude/agents/requirements-verifier.md, README.md |

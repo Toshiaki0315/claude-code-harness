@@ -4,7 +4,7 @@
 # 使い方:
 #   ./create-new.sh
 #       作業フォルダ、開発言語、フレームワークなどを質問し、答えに合わせて作る。
-#   ./create-new.sh --type rust|typescript|tauri|godot|generic [--no-git] [--no-commit]
+#   ./create-new.sh --type rust|typescript|python|tauri|godot|generic [--no-git] [--no-commit]
 #       zip を展開したフォルダを、質問なしでそのままプロジェクトとして初期化する。
 #   ./create-new.sh <プロジェクト名> [--type ...] [--dir <親ディレクトリ>] [--no-git] [--no-commit]
 #       ハーネスは残したまま、別の場所に新規プロジェクトを作る。
@@ -26,7 +26,8 @@ usage() {
       （作成先はカレントディレクトリの直下。--dir で変更できる）
 
 オプション:
-  --type <種別>   rust / typescript / tauri / godot / generic（既定: generic）
+  --type <種別>   rust / typescript / python / tauri / godot / generic（既定: generic）
+                  python は uv + pytest + ruff + mypy 構成
                   tauri は TypeScript + Rust + Tauri v2 構成
                   CLAUDE.md のコマンド表と .claude/settings.json の
                   許可コマンドを種別に合わせて調整する
@@ -216,6 +217,16 @@ set_type_defaults() {
       CMD_FMT="npm run format"
       RULE="既存コードのスタイルに合わせる。any を安易に使わない。"
       ;;
+    python)
+      STACK="Python"
+      DIR1="src/"; DIR1_ROLE="ソースコード"
+      DIR2="tests/"; DIR2_ROLE="テスト"
+      CMD_BUILD="なし"
+      CMD_TEST="uv run pytest"
+      CMD_LINT="uv run ruff check"
+      CMD_FMT="uv run ruff format"
+      RULE='既存コードのスタイルに合わせる。関数には型ヒントを付け、`# type: ignore` や `# noqa` を安易に使わない。'
+      ;;
     tauri)
       STACK="TypeScript + Rust + Tauri v2"
       DIR1="src/"; DIR1_ROLE="フロントエンド（TypeScript）"
@@ -364,12 +375,13 @@ interview() {
 
   echo
   echo "■ 開発言語"
-  choose "" "TypeScript" "Rust" "GDScript（Godot）" "その他（自分で入力）"
+  choose "" "TypeScript" "Rust" "GDScript（Godot）" "Python" "その他（自分で入力）"
   case "$PICK" in
     1) TYPE="typescript" ;;
     2) TYPE="rust" ;;
     3) TYPE="godot" ;;
-    4) TYPE="generic"; ask_required "言語名（例: Python）"; CUSTOM_LANG="$ANS" ;;
+    4) TYPE="python" ;;
+    5) TYPE="generic"; ask_required "言語名（例: Go）"; CUSTOM_LANG="$ANS" ;;
   esac
 
   echo
@@ -394,11 +406,18 @@ interview() {
       esac ;;
     godot)
       echo "  Godot 4.x を使います。" ;;
+    python)
+      choose 1 "使わない" "FastAPI（Web API）" "Django" "その他（自分で入力）"
+      case "$PICK" in
+        2) FRAMEWORK="FastAPI" ;;
+        3) FRAMEWORK="Django" ;;
+        4) ask_required "フレームワーク名"; FRAMEWORK="$ANS" ;;
+      esac ;;
     generic)
       ask "フレームワーク名（使わない場合は Enter）" ""; FRAMEWORK="$ANS"
       echo
       echo "■ コマンド（開発ループが確認なしで実行します）"
-      ask_command "テスト（例: pytest）" 1; CUSTOM_TEST="$ANS"
+      ask_command "テスト（例: go test ./...）" 1; CUSTOM_TEST="$ANS"
       ask_command "ビルド（無ければ Enter）" 0; CUSTOM_BUILD="$ANS"
       ask_command "lint / 型検査（無ければ Enter）" 0; CUSTOM_LINT="$ANS"
       ask_command "フォーマット（無ければ Enter）" 0; CUSTOM_FMT="$ANS" ;;
@@ -470,9 +489,9 @@ else
   valid_folder_name "$FOLDER" || exit 1
 
   case "$TYPE" in
-    rust|typescript|tauri|godot|generic) ;;
+    rust|typescript|python|tauri|godot|generic) ;;
     *)
-      echo "エラー: --type は rust / typescript / tauri / godot / generic のいずれかです: $TYPE" >&2
+      echo "エラー: --type は rust / typescript / python / tauri / godot / generic のいずれかです: $TYPE" >&2
       exit 1 ;;
   esac
 
@@ -566,6 +585,19 @@ generate() {
     ' CLAUDE.md > CLAUDE.md.tmp && mv CLAUDE.md.tmp CLAUDE.md
   fi
 
+  # python: the type checker is a command of its own, next to the linter.
+  if [ "$TYPE" = "python" ]; then
+    awk '
+      /^\| lint \/ 型検査 \|/ {
+        sub(/lint \/ 型検査/, "lint")
+        print
+        print "| 型検査 | `uv run mypy .` |"
+        next
+      }
+      { print }
+    ' CLAUDE.md > CLAUDE.md.tmp && mv CLAUDE.md.tmp CLAUDE.md
+  fi
+
   # プロジェクトの README（雛形）
   {
     printf '# %s\n\n' "$PROJECT_NAME"
@@ -593,6 +625,9 @@ generate() {
         if [ "$FRAMEWORK" = "Next.js" ]; then printf '.next/\nnext-env.d.ts\n*.tsbuildinfo\n'; fi ;;
       tauri) printf 'node_modules/\ndist/\ndist-ssr/\n*.local\ntarget/\nsrc-tauri/target/\nsrc-tauri/gen/schemas/\n' ;;
       godot) printf '.godot/\n' ;;
+      python)
+        printf '.venv/\n__pycache__/\n*.py[cod]\n.pytest_cache/\n.mypy_cache/\n.ruff_cache/\ndist/\nbuild/\n*.egg-info/\n'
+        if [ "$FRAMEWORK" = "Django" ]; then printf 'db.sqlite3\n'; fi ;;
     esac
   } > .gitignore
 
@@ -632,6 +667,19 @@ write_setup_requirement() {
       - 検証: `cargo test --manifest-path src-tauri/Cargo.toml` と `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings` が終了コード0
 '
       ;;
+    python)
+      SETUP_SCOPE='- `uv` で管理するプロジェクト（`pyproject.toml`、`uv.lock`、`.python-version`）と、
+  最小のソース（`src/<パッケージ名>/`）を作る
+- pytest / ruff / mypy の設定は `pyproject.toml` にまとめる'
+      SETUP_DEPS='- 追加してよい依存は、開発用の `pytest`、`ruff`、`mypy` のみ'
+      if [ -n "$FRAMEWORK" ]; then
+        SETUP_DEPS="- 追加してよい依存は、${FRAMEWORK} とその動作・テストに必要なもの（型定義を含む）と、
+  開発用の \`pytest\`、\`ruff\`、\`mypy\` のみ"
+      fi
+      SETUP_EXTRA_CHECKS='- [ ] 型検査が通る
+      - 検証: `uv run mypy .` が終了コード0
+'
+      ;;
     godot)
       SETUP_SCOPE='- `project.godot` と、起動できる最小のシーンを作る
 - `Makefile` に build / test を定義する。どちらも画面を開かない headless 実行にする
@@ -666,8 +714,10 @@ write_setup_requirement() {
   fi
   # godot has no default lint/format command, so there is nothing to check yet.
   SETUP_STYLE_CHECKS=""
+  LINT_LABEL="lint / 型検査"
+  if [ "$TYPE" = "python" ]; then LINT_LABEL="lint "; fi
   if [ "$TYPE" != "godot" ] && [ "$CMD_LINT" != "なし" ]; then
-    SETUP_STYLE_CHECKS="- [ ] lint / 型検査が通る
+    SETUP_STYLE_CHECKS="- [ ] ${LINT_LABEL}が通る
       - 検証: \`$CMD_LINT\` が終了コード0
 "
   fi
@@ -791,6 +841,15 @@ write_settings() {
       "Bash(npm run tauri:*)",
       "Bash(npx tauri:*)",
       "Bash(cargo tauri:*)",
+'
+      ;;
+    python)
+      ALLOW_EXTRA='      "Bash(uv run pytest:*)",
+      "Bash(uv run ruff check:*)",
+      "Bash(uv run ruff format:*)",
+      "Bash(uv run mypy:*)",
+'
+      ASK_EXTRA='      "Bash(uv add:*)",
 '
       ;;
     godot)
@@ -1039,6 +1098,15 @@ if [ "$TYPE" = "tauri" ]; then
   CLAUDE.md / .claude/ / requirements/ 等のハーネス側ファイルは上書きしないこと。
   Rust ワークスペース構成（ルート Cargo.toml + crates/）にする場合は、
   CLAUDE.md の cargo コマンドを --workspace 形式に直してください。
+
+EOF
+fi
+
+if [ "$TYPE" = "python" ] && ! command -v uv >/dev/null 2>&1; then
+  cat <<'EOF'
+注意（python 種別）:
+  uv が見つかりません。テストや lint のコマンドは uv を使うので、先に入れてください。
+    https://docs.astral.sh/uv/getting-started/installation/
 
 EOF
 fi
