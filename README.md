@@ -1,0 +1,475 @@
+# Claude Code 開発ハーネス（テンプレート）
+
+人間が要件を書き、AI（Claude Code）が **実装 → テスト → レビュー → 要件照合 → 修正** のループを回し、
+**プッシュの手前まで**（作業ブランチ作成・ローカルコミットまで）を自動で進めるためのファイル一式です。
+プッシュとマージは人間が最終確認して行います。
+
+## 構成
+
+```
+.
+├── CLAUDE.md                        # プロジェクトのルール・禁止事項（要カスタマイズ）
+├── requirements/
+│   ├── _template.md                 # 要件ファイルのテンプレート
+│   └── example.md                   # 記入例
+├── docs/
+│   └── harness-loop.md              # 開発ループの手順書（終了条件・失敗時対応）
+├── .claude/
+│   ├── settings.json                # 権限設定（許可コマンド／禁止操作）＋hook登録
+│   ├── agents/
+│   │   ├── implementer.md           # 実装担当サブエージェント
+│   │   ├── tester.md                # テスト担当サブエージェント
+│   │   ├── reviewer.md              # レビュー担当（読み取り専用）
+│   │   └── requirements-verifier.md # 要件照合担当（読み取り専用）
+│   ├── commands/
+│   │   ├── dev-loop.md              # /dev-loop <要件ファイル> でループ開始
+│   │   └── verify-only.md           # /verify-only <要件ファイル> で照合だけ実行
+│   └── hooks/
+│       └── guard-push.sh            # git push 等を機械的にブロックするhook
+├── scripts/
+│   └── run-loop.sh                  # ヘッドレス（無人）実行用スクリプト
+├── create-new.sh                    # プロジェクトの初期化・新規作成コマンド
+├── make-zip.sh                      # 配布用 zip の作成（配布元だけにある）
+├── .gitignore / .gitattributes      # ハーネス自体を Git で管理する設定（配布元だけにある）
+└── gui.html                         # 仕組みの図解＋各種フォーム生成（単一HTML）
+```
+
+まず `gui.html` をブラウザで開くと、流れ・役割分担・権限設定が図解で分かり、
+フォームから次のものを生成・コピー・ダウンロードできる。
+
+- 要件ファイル（Markdown）の新規作成。既存ファイルの読み込み（ファイル選択／貼り付け）→
+  編集→再生成もできる（フォームに無いセクションは末尾に保持される）
+- `CLAUDE.md` への追記用ルール断片（カテゴリ別。既存セクションへの追記と新規セクション追加）
+- README「改善履歴」の表に追記する1行
+- `.claude/settings.json` の `permissions`（allow / ask / deny）へマージする権限ルールとJSON断片
+
+GUIは説明と断片生成のみで、Claude Code の実行も実ファイルへの直接書き込み・自動反映も行わない。
+生成結果をコピー／ダウンロードして、対象ファイルの該当箇所へ自分で貼り付けること。
+権限の `allow` を広げる断片は、貼り付ける前に必ず内容を確認すること。
+
+## Claude Code のバージョン
+
+ターミナル版の Claude Code 2.1.358 で動作を確認している。使う前に最新版へ更新しておくこと。
+
+```sh
+claude update      # 最新版に更新する
+claude --version   # 今のバージョンを確認する
+```
+
+使用量の上限に達したときの自動再開（後述）には 2.1.234 以降が必要。
+
+## 新規プロジェクトの始め方
+
+### 方法1: zip を展開して、そのフォルダで始める（基本）
+
+```sh
+mkdir my-app && cd my-app
+unzip /path/to/claude-code-harness.zip
+./create-new.sh
+```
+
+引数を付けずに実行すると、次の内容を順に質問し、答えに合わせてプロジェクトを作る。
+最後に確認の画面が出て、`y` と答えるまでは何も作成しない（Ctrl-C でいつでも中止できる）。
+
+| 質問 | 答え方 |
+|---|---|
+| 作業フォルダ | 展開したこのフォルダをそのまま使う（既定）か、別の場所のパスを入力する |
+| 開発言語 | TypeScript / Rust / GDScript（Godot）/ その他（言語名を入力） |
+| フレームワーク | TypeScript: 使わない / React + Vite / Next.js / Tauri v2 / その他（入力）<br>Rust: 使わない / Axum / Tauri v2 / その他（入力） |
+| コマンド | 開発言語が「その他」のときだけ。テスト（必須）、ビルド、lint、フォーマット |
+| プロジェクト名 | 既定はフォルダ名 |
+| 概要 | 1行。後で書く場合は Enter |
+
+- 選んだフレームワークは、`CLAUDE.md` の技術スタックと、最初の要件（作るもの、追加してよい依存）に反映される。
+  フレームワーク本体は、この段階ではインストールされない。
+- 「その他」で入力したコマンドは、`.claude/settings.json` の allow に追加され、開発ループが確認なしで実行する。
+  `git`、`rm`、`curl` などのコマンドと、`&&` や `|` を使うものは登録できない。
+- 別の場所を選ぶ場合、親フォルダは先に作っておく。中身のあるフォルダは選べない（空のフォルダは選べる）。
+
+質問なしで初期化する場合は、種別を指定する。
+
+```sh
+./create-new.sh --type typescript
+```
+
+- `--type` などのオプションを付けて名前を付けずに実行すると、展開したフォルダをそのまま初期化する。
+  プロジェクト名はフォルダ名になる。フレームワークの指定はできない。
+- 端末以外（スクリプトなど）から引数なしで実行した場合は、質問せずに `generic` で初期化する。
+
+質問に答える場合も、種別を指定する場合も、次のように動く。
+
+- Finder で zip をダブルクリックすると `claude-code-harness` フォルダに展開される。
+  その場合は、フォルダ名をプロジェクト名に変えてから、その中で実行する。
+- 初期化が終わると `create-new.sh` 自身は削除される（プロジェクトには不要なため）。
+  やり直す場合は zip を展開し直す。
+- フォルダに元からあったファイルは変更せず、初回コミットにも含めない（一覧で知らせる）。
+  `.gitignore` があれば、足りない行だけを追記する。
+- 既に git リポジトリならそのまま使う。コミット履歴がある場合、自動コミットはしない。
+
+### 方法2: ハーネスを1か所に置き、名前を付けて作る
+
+```sh
+~/claude-code-harness/create-new.sh my-tool --type rust --dir ~/projects
+```
+
+- 作成先は `--dir` で指定したフォルダの直下（この例では `~/projects/my-tool`）。
+  `--dir` を省くと、コマンドを実行したときのカレントディレクトリの直下。
+- ハーネスのフォルダの中で `--dir` を付けずに実行すると、フォルダが二重になるため止まる。
+- 作成先に同名のファイル／フォルダがある場合は、上書きせずエラーで止まる（`--force` は無い）。
+
+### 初期化した後にやること
+
+1. `CLAUDE.md` と `README.md` に要記入項目（`{{...}}`。概要など）が残っていれば、埋めてコミットする。
+   未コミットの変更が残っていると開発ループは止まる。
+2. Claude Code で `/dev-loop requirements/<日付>-setup.md` を実行する。
+   これは自動で作られる最初の要件で、ビルドとテストが動く最小構成
+   （`package.json`、`Cargo.toml`、`Makefile` など）を作る。
+   追加してよい依存も書いてあるので、変えたい場合は実行前に書き換える。
+   依存の追加などで確認が出るため、対話モードで実行する。
+   - Claude Code を初めて起動すると、フォルダを信頼するか聞かれる。
+     **最初は「No, exit」が選ばれている**ので、↓キーで「Yes, I trust this folder」に合わせてから Enter を押す。
+     そのまま Enter を押すと、何も実行せずに終了する。その場合は、もう一度起動すればよい。
+3. 以降は要件を書いて `/dev-loop requirements/<要件ファイル>.md` を実行する。
+
+### 共通の動作
+
+- `--type` は `rust` / `typescript` / `tauri` / `godot` / `generic`（既定 `generic`）。
+  `tauri` は TypeScript + Rust + Tauri v2 構成（下記）。
+  `CLAUDE.md` の技術スタック・主要ディレクトリ・コマンド表、
+  `.claude/settings.json` の許可コマンド（allow / ask）、最初の要件を種別に合わせて調整する。
+  プッシュ禁止などの deny は種別によらず固定。
+- プロジェクト名は `CLAUDE.md` / `README.md` に自動で入る。
+  置換できなかった `{{...}}` は「要記入」として一覧表示される。
+- `git init`（ブランチ `main`）と初回コミットまで既定で行う。プッシュはしない。
+  `--no-git` で git 初期化なし、`--no-commit` で初回コミットなしにできる。
+  git の `user.name` / `user.email` が未設定の場合は、警告を出して初回コミットだけ省く。
+- この README は、プロジェクトの `README.md`（雛形）と衝突しないよう
+  `docs/harness-readme.md` として配置される。改善履歴はそちらに追記していく。
+
+#### `--type tauri`（TypeScript + Rust + Tauri v2）の場合
+
+```sh
+./create-new.sh --type tauri
+# または zsh 関数設定後: create new my-app --type tauri
+```
+
+- `CLAUDE.md` の技術スタック・主要ディレクトリ（`src/`＝フロントエンド、
+  `src-tauri/`＝Tauri バックエンド、`crates/`＝Rust コア、`tests/`）と
+  コマンド表（`npm run build` / `npm test` / `npm run typecheck` / `npm run format`、
+  `cargo test|clippy|fmt --manifest-path src-tauri/Cargo.toml`、
+  `npm run tauri dev` / `npm run tauri build`）が Tauri 構成で生成される。
+  コーディング規約にはフロントと Rust の境界（invoke / Channel、serde の型）と
+  Tauri 権限（capabilities）変更時の注意も入る。
+- `.claude/settings.json` の allow は cargo 系＋npm 系。依存追加
+  （`npm install` / `cargo add`）と、GUI・開発サーバーを起動して止まらない
+  コマンド（`npm run dev` / `npm run tauri` / `npx tauri` / `cargo tauri`）は
+  ask（実行前に確認）。プッシュ禁止などの deny は他種別と同じく固定。
+- `.gitignore` は `node_modules/`、`dist/`、`target/`、`src-tauri/target/`、
+  `src-tauri/gen/schemas/` 等を含む Tauri 向け。
+- **Tauri アプリ本体の雛形は `create-new.sh` では生成しない。** `package.json`、
+  `src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` 等は、最初の要件
+  （`requirements/<日付>-setup.md`）で作る。自分で公式雛形を使う場合は、
+  別フォルダに生成してから取り込む。
+
+  ```sh
+  npm create tauri-app@latest   # 別フォルダに生成される
+  ```
+
+  生成された `src/`・`src-tauri/`・`package.json` 等をプロジェクトへ移し、
+  `CLAUDE.md` / `.claude/` / `requirements/` 等のハーネス側ファイルは
+  上書きしないこと。既存プロジェクト（Rust コア＋TypeScript＋Tauri v2）の
+  構成を持ち込む場合も同様で、ハーネス側を残してアプリ側を合わせる。
+- Rust ワークスペース構成（ルート `Cargo.toml` ＋ `crates/`）にする場合は、
+  `CLAUDE.md` の cargo コマンドを `--manifest-path src-tauri/Cargo.toml` から
+  `--workspace` 形式に直すこと。`crates/` を使わない場合は削除してよい。
+
+### `create new <プロジェクト名>` で呼べるようにする（zsh）
+
+ハーネス一式を例えば `~/claude-code-harness` に置いた場合、`~/.zshrc` に次を書くと
+どこからでも `create new my-game --type godot` と呼べる。
+`create new` だけなら、作業フォルダから順に質問する。
+
+```sh
+create() {
+  if [ "$1" = "new" ]; then
+    shift
+    ~/claude-code-harness/create-new.sh "$@"
+  else
+    echo "使い方: create new <プロジェクト名> [--type rust|typescript|tauri|godot|generic]" >&2
+    return 1
+  fi
+}
+```
+
+置き場所が違う場合はパスを合わせること。単に別名でよければ
+`alias create-new='~/claude-code-harness/create-new.sh'` でもよい。
+
+## 配布用 zip の作成（make-zip.sh）
+
+```sh
+./make-zip.sh    # dist/claude-code-harness.zip ができる
+```
+
+- 配布に必要なファイルだけを入れる。`.claude/settings.local.json`（個人用の許可設定）などは入らない。
+- 手作業で `zip -r x.zip *` とすると `.claude/` が抜けるため、必ずこのスクリプトで作る。
+- 作った zip は、一時フォルダで展開と初期化を試してから `dist/` に置く。失敗したら置き換えない。
+- `make-zip.sh` 自体は zip に入らない。`create-new.sh` はこのファイルの有無で配布元を見分け、
+  配布元のフォルダを誤って初期化しないようにしている。
+- ハーネスにファイルを増やしたら、`make-zip.sh` の `FILES` と `create-new.sh` の両方に追加する。
+  配布しないファイルなら、`.gitattributes` に `export-ignore` を付けて加える。
+
+## GitHub での管理（配布元）
+
+ハーネス自体は、配布元のフォルダを1つの Git リポジトリとして管理する。
+プッシュや公開は Claude Code には任せず、人間がターミナルで実行する。
+
+### 最初の1回: GitHub にリポジトリを作る
+
+```sh
+gh repo create claude-code-harness --private --source . --remote origin
+git push -u origin main
+```
+
+`--private` は自分と招待した人だけが見られる設定。公開する場合は `--public` にする。
+
+### 変更するとき
+
+```sh
+git switch -c <ブランチ名>    # main では作業しない
+# ファイルを直し、「改善履歴」に1行追記する
+./make-zip.sh                 # 展開と初期化ができることを確かめる
+git add -A
+git commit -m "<変更の内容>"
+git push -u origin <ブランチ名>
+gh pr create                  # 内容を確認し、GitHub で main にマージする
+```
+
+### 配布するとき
+
+zip はコミットせず、GitHub の Releases に添付する。
+
+```sh
+git switch main
+git pull
+./make-zip.sh
+gh release create v<番号> dist/claude-code-harness.zip --title "v<番号>" --generate-notes
+```
+
+受け取る人は、Releases から `claude-code-harness.zip` をダウンロードして「方法1」で始める。
+GitHub の「Download ZIP」や「Source code」も中身は同じだが、`claude-code-harness-main` のような
+フォルダに入った状態で展開される。
+
+### 別のPCで使うとき
+
+`git clone` したフォルダは配布元になる。その中で `./create-new.sh` を実行し、
+作業フォルダに別の場所を入力すると、新しいプロジェクトを作れる。
+
+### Git に入れないもの
+
+`dist/`（作った zip）、`.claude/settings.local.json`（個人用の許可設定）、`.harness-logs/`、`.env`。
+
+## 導入手順（既存リポジトリへ入れる場合）
+
+1. このフォルダの中身を、対象リポジトリのルートにコピーする。
+
+   ```sh
+   rsync -av --exclude README.md --exclude create-new.sh --exclude make-zip.sh \
+     --exclude dist --exclude settings.local.json \
+     claude-code-harness/ /path/to/your-repo/
+   ```
+
+   - 既に `CLAUDE.md` や `.claude/settings.json` がある場合は上書きせず、
+     必要なセクション（特に「絶対禁止事項」と権限設定）をマージすること。
+   - `README.md`（このファイル）はコピーしなくてよい。残す場合は名前を変えること。
+
+2. `CLAUDE.md` の `{{...}}` プレースホルダを埋める。
+   特に **ビルド／テスト／lint コマンド** は必ず実プロジェクトのものに合わせる。
+
+3. `.claude/settings.json` の `permissions.allow` に、プロジェクトで使う
+   ビルド・テストコマンドを追加する（例: `Bash(cargo test:*)`, `Bash(npm test:*)`）。
+   ここに無いコマンドは無人実行時に拒否され、ループが止まる。
+
+4. hook スクリプトに実行権限を付ける。
+
+   ```sh
+   chmod +x .claude/hooks/guard-push.sh scripts/run-loop.sh
+   ```
+
+5. Claude Code を起動して `/permissions` と `/hooks` で設定が読み込まれているか確認する。
+   `claude doctor` でも設定エラーを確認できる。
+
+## 使い方
+
+### 対話モード（推奨：最初はこれ）
+
+1. `requirements/_template.md` をコピーして要件を書く（例: `requirements/2026-12-30-foo.md`）。
+2. Claude Code で実行する。
+
+   ```
+   /dev-loop requirements/2026-12-30-foo.md
+   ```
+
+   要件ファイルはコミットしなくてよい（ループが作業ブランチにコミットする）。
+   それ以外に未コミットの変更があると、巻き込みを防ぐため停止する。
+
+3. ループが終わると、作業ブランチ上にコミットができ、最終報告が出る。
+4. 人間が `git diff main...HEAD` 等で確認し、問題なければ自分でプッシュする。
+
+### 無人モード（ヘッドレス）
+
+```sh
+scripts/run-loop.sh requirements/2026-12-30-foo.md
+```
+
+`claude -p` で非対話実行する。ターン数と予算の上限付き。
+
+**初めて使う前に、対話モードで一度開いてフォルダを信頼しておくこと。**
+
+1. ログインしていなければ `claude auth login` を実行する
+   （デスクトップアプリとは別に、ターミナル版のログインが必要）。
+2. プロジェクトのフォルダで `claude` を起動し、信頼するか聞かれたら内容を確認して承認する
+   （最初は「No, exit」が選ばれているので、↓キーで「Yes」に合わせてから Enter）。
+   入力欄が出たら `/exit` で終了してよい。
+
+信頼していないフォルダでは `.claude/settings.json` の allow が全て無視され、
+`cargo test` などの許可済みコマンドも拒否される。
+
+確認（ask）が必要なコマンドは無人では実行できないため、最初の土台作りは対話モードで行うこと。
+ログは `.harness-logs/` に残る。最後まで実行できなかった場合は、理由とログの場所を表示して
+0 以外の終了コードで終わる。終わったら結果JSONと `git log` / `git diff` を確認すること。
+
+### 使用量の上限に達したとき（Pro などのプランで使う場合）
+
+プランには「5時間ごと」と「週ごと」の利用枠があり、使い切るとリセットまで作業が止まる。
+残りは Claude Code の `/usage` で確認できる。長いループを始める前に見ておくとよい。
+
+止まっても、書き込み済みのファイルと作業ブランチは残る。コミットは最後に行うため、
+途中の変更は未コミットのことが多い。経過は `.harness-logs/<要件ID>.md` に残っている。
+
+**`/dev-loop` や `run-loop.sh` を最初から実行し直さず、続きから再開すること。**
+未コミットの変更が残っていると、巻き込みを防ぐためループは開始時に停止する。
+
+#### 対話モード
+
+- 2.1.234 以降は、リセットを待って自動で続きを始める（既定で有効）。画面は開いたままにしておく。
+- 次の場合は自動では始まらないので、リセット後に「続けて」と送る。
+  - リセットまで24時間を超えるとき（週の枠を使い切った場合など）
+  - 自動再開が3回続いた後
+- 待機をやめるときは Esc を押す。自動再開を使わないときは `/config` の
+  「Continue automatically at usage limit」をオフにする。
+- 画面を閉じた場合は、プロジェクトのフォルダで会話を開き直し、「続けて」と送る。
+
+  ```sh
+  claude --continue
+  ```
+
+#### 無人モード
+
+- `run-loop.sh` は待たずに終わり、理由とログの場所を表示する。
+- リセット後に、プロジェクトのフォルダで `claude --continue` を実行して「続けて」と送ると、
+  対話モードで続きから再開できる。別の会話が開いた場合は、ログ JSON の `session_id` を使い、
+  `claude --resume <session_id>` で開く。
+- 終わらせずにリセットまで待たせるには、次のように実行する
+  （公式ドキュメントの記載による。このハーネスでは未検証）。
+
+  ```sh
+  CLAUDE_CODE_RETRY_WATCHDOG=1 \
+  CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS=21600000 \
+    scripts/run-loop.sh requirements/2026-12-30-foo.md
+  ```
+
+  2行目は待つ時間の上限（ミリ秒。この例は6時間）。リセットがそれより先なら、待たずに失敗する。
+  省くと無制限に待つため、週の枠を使い切ったときは何日も待ち続けることがある。
+
+## 運用のコツ
+
+- **要件の受け入れ条件は検証可能な形で書く。**
+  「使いやすくする」ではなく「○○画面で△△を押すと□□が表示される（テスト: △△）」のように。
+  照合担当はこの条件を1つずつ証拠付きで判定するので、曖昧だと判定できない。
+- **1要件 = 1ブランチ = 1つのまとまった変更。** 大きすぎる要件は分割する。
+- **最初は対話モードで数回回し**、権限不足で止まるコマンドを `settings.json` に足していく。
+  安定してから無人モードに移る。
+- レビュー指摘への対応でテストを弱める（削除・skip・期待値の緩和）ことは禁止してある。
+  テスト自体が間違っている場合は、理由を報告に書いて人間の判断を仰ぐ設計。
+- ループは最大5反復、同じ失敗が3回続いたら停止して報告する（`docs/harness-loop.md` 参照）。
+  無限に回ってコストが膨らむことはないが、無人実行時は `--max-budget-usd` も併用すること。
+
+## 安全設計（多層防御）
+
+プッシュ禁止は3層で守っている。
+
+1. `CLAUDE.md` の指示（モデルの判断）
+2. `.claude/settings.json` の `permissions.deny`（Claude Code 本体が強制）
+3. `.claude/hooks/guard-push.sh` の PreToolUse hook（コマンドを検査してブロック）
+
+hook はコマンドを単語に分けて調べるので、`bash -c 'git push'` や `/usr/bin/git push` も止め、
+コミットメッセージに「git push」と書いただけなら止めない。`python3`（3.8 以上）が無い環境では
+単純な文字列検査になり、メッセージに書いただけでも止まることがある（安全側に倒している）。
+
+ただし完全ではない。例えばスクリプトファイルや変数を経由した間接実行はすり抜け得る。
+**最終防衛線は人間の確認**であり、プッシュ前に必ず diff を見ること。
+より強くしたい場合は、GitHub 側のブランチ保護や、push 権限のないトークンでの運用を検討する。
+
+## 注意点
+
+- `.claude/commands/` のカスタムコマンドは、現在の Claude Code では skills に統合されているが、
+  既存形式のファイルはそのまま動作する（同名の skill がある場合は skill が優先）。
+  副作用のあるコマンドなので `disable-model-invocation: true` を付け、
+  モデルが勝手に起動できないようにしてある。
+- サブエージェント定義の `tools` は許可リスト。省略すると全ツールを継承するので、
+  レビュー／照合担当には読み取り専用のツールを明示し、`disallowedTools` でも編集を塞いである。
+- `model:` は各エージェントで変更可能。コストを抑えたい場合は tester / verifier を
+  `haiku` や `sonnet` に落とす。ただし照合の厳密さはモデル性能に依存する。
+- settings.json の権限ルールは deny → ask → allow の順で評価され、最初に一致したものが勝つ。
+  広い deny は狭い allow では上書きできない。
+
+## ハーネス自体をブラッシュアップする運用
+
+このハーネスは、使って詰まるたびに直して育てる前提のテンプレートである。
+詰まった事実と直した内容は、メモではなく **この README の末尾「改善履歴」に残す**。
+次に回す人（未来の自分やAI）が、なぜ今の設定になっているかを読めるようにするため。
+
+### 回し方
+
+1. まず小さな要件を1つ書き、対話モードで `/dev-loop` を回す。
+2. 詰まった箇所を具体的に記録する。典型例:
+   - 権限不足で必要なコマンドが拒否されて止まった
+   - レビュー担当の指摘が的外れ／過剰で、修正反復が空回りした
+   - 要件テンプレートの項目が足りず、受け入れ条件が判定不能になった
+   - 照合担当が証拠なしに「達成」と判定した／逆に厳しすぎて通らない
+3. その詰まり自体を要件ファイルとして書く（`requirements/` に置く。
+   受け入れ条件は「同じ要件を再実行して詰まらずに通ること」のように検証可能な形で）。
+4. ハーネスのファイル（`CLAUDE.md`、`.claude/` 配下、`docs/harness-loop.md` 等）を
+   対象に `/dev-loop` を回し、ハーネス自身の仕組みで直す（自己適用）。
+   設定ファイルもエージェント定義もただのテキストなので、同じループで扱える。
+5. 直したら小さな要件で再実行し、詰まりが解消したことを確認してから
+   「改善履歴」に1行追記する。
+
+### 注意
+
+- **権限設定を緩める変更は、人間が必ず diff を確認する。**
+  `.claude/settings.json` の allow 追加・deny 削除、`.claude/hooks/guard-push.sh` の変更は、
+  エージェントが自分の権限を広げる方向に直すと安全側（プッシュ禁止など）が崩れる。
+  ループに任せてよいのは提案までで、採用判断は人間が行う。
+- **一度に大きく変えない。** 詰まりを1つずつ直して回し直す。
+  まとめて変えると、どれが効いてどれが壊したのか分からなくなる。
+- 改善履歴には「何が詰まって、どう直したか」を残す。設定値そのものはファイルを見れば分かるので、
+  履歴には理由を書く。
+
+## 改善履歴
+
+ハーネス自体のブラッシュアップ記録。新しいものを上に追記する。
+
+| 日付 | 詰まったこと | 直した内容 | 対象ファイル |
+|---|---|---|---|
+| 2026-12-30 | ハーネス自体の変更履歴が残らず、別のPCとの共有や、配布した版の区別ができなかった | GitHub で管理できるように、Git に入れないものと改行コードの設定を追加し、変更と配布の手順を README に記載。GitHub からダウンロードした ZIP の中身も、配布用 zip と同じになるようにした | .gitignore, .gitattributes, README.md |
+| 2026-12-30 | React + Vite で `/dev-loop` を実行したところ、1回目の反復で成功したが、許可の確認で何度も止まった。許可済みのコマンドに `echo "exit=$?"` などをつなげて1行で実行したため、許可リストと一致しなかった。フォルダを信頼するかの確認も、最初に「No, exit」が選ばれているため、Enter だけを押すと始まらずに終了した | コマンドは1つずつ実行し、ファイルを読むときは Read などのツールを使うよう、各担当と `/dev-loop` に指示を追加。信頼の確認での選び方を README に追記。許可するコマンドの範囲は変えていない | .claude/agents/*.md, .claude/commands/dev-loop.md, README.md |
+| 2026-12-30 | 引数なしで実行すると種別が `generic` になり、概要・技術スタック・コマンドを後から手で埋める必要があった。どのオプションを付ければよいかも、先に README を読まないと分からなかった | 引数なしの実行を対話形式に変更。作業フォルダ、開発言語、フレームワーク、プロジェクト名、概要を順に質問し、`CLAUDE.md`、最初の要件、`settings.json` に反映する。選択肢に無い言語は、コマンドを入力すれば使える。引数を付けた場合の動作は変えていない | create-new.sh, README.md |
+| 2026-12-30 | Pro などの利用枠をループの途中で使い切ったとき、どう再開すればよいかが書かれていなかった。最初から実行し直すと、途中の変更が未コミットのためループが開始時に止まる | 上限に達したときの動作と、続きから再開する方法（自動再開、`claude --continue`、無人モードでの待機）を追記。動作確認済みの Claude Code のバージョンと更新方法も明記 | README.md |
+| 2026-12-30 | rust で `/dev-loop` を無人実行したところ、ログイン切れで即終了した。`run-loop.sh` でも、`claude` が失敗すると理由を表示せずに終わることが分かった。フォルダを信頼していないと allow が全て無視されることも、どこにも書かれていなかった。成功した回でも、各担当の `git -C <パス>` が許可リストと一致せず5回拒否された | `run-loop.sh` が失敗の理由・ログの場所・0以外の終了コードを返すようにした。README に無人モードの事前準備（ログインと信頼）を追記。各担当に `git -C` を使わないよう指示した（許可リストは広げていない） | scripts/run-loop.sh, README.md, .claude/agents/*.md |
+| 2026-12-30 | zip を展開してすぐ開発を始められなかった。`create-new.sh` は別フォルダを作る前提で、展開先で使うとフォルダが二重になった。要件を書くと未コミット扱いでループが止まり、生成直後はテスト環境が無くベースラインも取れなかった。手作業の zip では `.claude/` が抜けたり個人設定が混ざったりした | 名前なし実行でその場を初期化し、ハーネス内での二重作成は停止。未コミットが対象の要件ファイルだけなら続行して作業ブランチにコミット。ベースラインに「未整備」を追加し、土台作りの要件を種別ごとに自動生成。必要なファイルだけを入れて動作確認まで行う `make-zip.sh` を追加 | create-new.sh, make-zip.sh, scripts/run-loop.sh, docs/harness-loop.md, .claude/commands/dev-loop.md, gui.html, README.md |
+| 2026-12-30 | プッシュ防止 hook が `bash -c 'git push'` や `/usr/bin/git push`、python3 が無い環境での `git push` を通す一方、コミットメッセージに「git push」と書くだけで止めていた。作業ブランチ名の形式も CLAUDE.md と手順書で違っていた | コマンドを単語に分けて判定し、判定できないときは安全側の文字列検査に切り替え。ブランチ名は `harness/<要件ID>` に統一 | .claude/hooks/guard-push.sh, CLAUDE.md |
+| 2026-12-30 | TypeScript + Rust + Tauri v2 構成のプロジェクトでは、既存種別（rust / typescript 単体）ではコマンド表・許可コマンド・.gitignore・ディレクトリ構成が合わず、生成後に手で直す必要があった | `--type tauri` を追加。CLAUDE.md（技術スタック、src/・src-tauri/・crates/・tests/、npm＋cargo＋tauri コマンド表、境界と capabilities の規約）、settings.json（allow は cargo＋npm、依存追加と GUI・開発サーバー起動は ask、deny は固定）、Tauri 向け .gitignore、ディレクトリ雛形を生成。アプリ本体の雛形は生成せず、create-tauri-app との併用手順を生成後メッセージと README に明記 | create-new.sh, README.md |
+| 2026-12-30 | 新規プロジェクトのたびにハーネス一式を手でコピーし、プレースホルダ置換や権限設定の調整を毎回やる必要があった | プロジェクト生成コマンド `create-new.sh` を追加。`./create-new.sh <名前> --type rust\|typescript\|godot\|generic` で一式配置・プロジェクト名と種別既定値の自動置換・要記入一覧表示・git init＋初回コミット（プッシュなし）まで実行。既存フォルダは上書きせずエラー停止。zsh関数で `create new <名前>` と呼ぶ設定例もREADMEに記載 | create-new.sh, README.md |
+| 2026-12-30 | GUIでは要件の新規生成しかできず、ルール追加・既存要件の編集・改善履歴の追記・権限ルール追加は手書きで、形式ミスや貼り付け場所の迷いが起きやすかった | GUIを拡張。要件ファイルの読み込み（ファイル選択／貼り付け）→編集→再生成、CLAUDE.md追記用ルール断片（カテゴリ別）、改善履歴の1行、settings.json用権限ルールとJSON断片の生成・コピー・ダウンロードを追加。実ファイルへの直接反映はせず、貼り付け場所と注意点を画面内に明記 | gui.html, README.md |
+| 2026-12-30 | （初回作成）要件→実装→テスト→レビュー→照合→修正ループを、プッシュ手前まで自動化する仕組みが無かった | ハーネス一式を作成。実装と判定（レビュー・照合）を別エージェントに分け判定側を読み取り専用に、プッシュ禁止を指示→権限deny→hookの3層防御に。GUI（図解＋要件フォーム）も同梱 | 全ファイル |

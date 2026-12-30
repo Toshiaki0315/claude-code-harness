@@ -1,0 +1,14 @@
+# Built by make-zip.sh. Attach it to a GitHub release instead of committing it.
+dist/
+
+# Personal permission settings of Claude Code
+.claude/settings.local.json
+
+# Logs of the development loop
+.harness-logs/
+
+# Credentials
+.env
+.env.*
+
+.DS_Store

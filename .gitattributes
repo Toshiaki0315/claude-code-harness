@@ -1,0 +1,8 @@
+# The shell scripts break with CRLF, so keep LF on every platform.
+* text=auto eol=lf
+
+# Left out of GitHub's "Download ZIP" and "Source code" archives, which makes
+# their contents the same as the zip built by make-zip.sh.
+.gitattributes export-ignore
+.gitignore     export-ignore
+make-zip.sh    export-ignore

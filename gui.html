@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Code 開発ハーネス — 仕組みと各種フォーム</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#182032; --panel2:#1f2a44; --line:#2c3a5c;
+    --text:#e8edf7; --muted:#9fb0cf; --accent:#5ea8ff; --accent2:#ffb35e;
+    --ok:#4ade80; --ng:#f87171; --warn:#fbbf24; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.7}
+  header{padding:40px 24px 8px;max-width:1080px;margin:0 auto}
+  h1{font-size:28px;margin:0 0 8px}
+  h2{font-size:20px;margin:40px 0 14px;border-left:4px solid var(--accent);padding-left:10px}
+  h3{font-size:16px;margin:0 0 6px}
+  .lead{color:var(--muted);max-width:760px}
+  main{max-width:1080px;margin:0 auto;padding:0 24px 64px}
+  .note{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+        padding:14px 18px;color:var(--muted);font-size:14px}
+  .note strong{color:var(--warn)}
+
+  /* フロー図 */
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;margin:18px 0 6px}
+  .step{flex:1 1 120px;min-width:118px;background:var(--panel);border:1px solid var(--line);
+        border-radius:var(--radius);padding:14px 12px;cursor:pointer;text-align:center;
+        transition:border-color .15s,background .15s}
+  .step:hover{border-color:var(--accent)}
+  .step.active{border-color:var(--accent);background:var(--panel2)}
+  .step .icon{font-size:24px;display:block;margin-bottom:4px}
+  .step .name{font-weight:700;font-size:15px}
+  .step .who{font-size:12px;color:var(--muted)}
+  .step.human{border-color:var(--accent2)}
+  .step.stop{border-color:var(--ng)}
+  .arrow{align-self:center;padding:0 6px;color:var(--accent);font-size:20px;font-weight:700}
+  .loopback{margin:8px 0 0;padding:10px 16px;border:1px dashed var(--warn);border-radius:var(--radius);
+            color:var(--warn);font-size:14px;text-align:center}
+  #stepDetail{background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);
+              padding:16px 20px;margin-top:14px;min-height:84px}
+  #stepDetail .tag{display:inline-block;font-size:12px;border:1px solid var(--accent);
+                   color:var(--accent);border-radius:999px;padding:1px 10px;margin-bottom:6px}
+
+  /* カード */
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+  .card p{margin:0;color:var(--muted);font-size:14px}
+  .badge{display:inline-block;font-size:12px;border-radius:999px;padding:1px 10px;margin:0 4px 8px 0;
+         border:1px solid var(--line);color:var(--muted)}
+  .badge.write{color:var(--accent2);border-color:var(--accent2)}
+  .badge.readonly{color:var(--ok);border-color:var(--ok)}
+
+  table{width:100%;border-collapse:collapse;background:var(--panel);
+        border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;font-size:14px}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--panel2)}
+  tr:last-child td{border-bottom:none}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;
+       background:#0b0f18;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+  .allow{color:var(--ok)} .ask{color:var(--warn)} .deny{color:var(--ng)}
+
+  /* フォーム */
+  .form{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+  label{display:block;font-weight:700;margin:16px 0 4px;font-size:14px}
+  label:first-child{margin-top:0}
+  .hint{font-weight:400;color:var(--muted);font-size:12px;margin-left:8px}
+  input[type=text],input[type=date],select,textarea{width:100%;background:#0b0f18;color:var(--text);
+    border:1px solid var(--line);border-radius:8px;padding:9px 12px;font:inherit;font-size:14px}
+  input[type=file]{width:100%;color:var(--muted);font:inherit;font-size:14px;padding:6px 0}
+  textarea{resize:vertical;min-height:64px}
+  .crit-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+  .crit-row input[type=text]{flex:1}
+  .crit-row input[type=checkbox]{width:18px;height:18px;flex:0 0 auto}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:640px){.two-col{grid-template-columns:1fr}}
+  .subbox{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+          padding:14px 16px;margin-bottom:8px}
+  .subbox p{margin:0 0 8px;color:var(--muted);font-size:14px}
+  .warn-text{color:var(--warn);font-size:14px;margin-top:10px;white-space:pre-wrap}
+  .rule-item{display:flex;gap:8px;align-items:center;margin-bottom:6px;font-size:14px}
+  .rule-item code{flex:1;word-break:break-all}
+  button{background:var(--accent);color:#081120;border:none;border-radius:8px;
+         padding:10px 18px;font:inherit;font-weight:700;cursor:pointer}
+  button.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+  button.small{padding:6px 12px;font-size:13px}
+  .btnrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+  #output{width:100%;min-height:320px;margin-top:14px;font-family:ui-monospace,Menlo,monospace;
+          font-size:13px;white-space:pre}
+  .output{width:100%;margin-top:14px;font-family:ui-monospace,Menlo,monospace;
+          font-size:13px;white-space:pre}
+  .msg{color:var(--ok);font-size:14px;align-self:center}
+  #copyMsg{color:var(--ok);font-size:14px;align-self:center}
+  footer{color:var(--muted);font-size:13px;max-width:1080px;margin:0 auto;padding:0 24px 40px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Claude Code 開発ハーネス</h1>
+  <p class="lead">人間が要件を書き、AIが「実装 → テスト → レビュー → 要件照合 → 修正」のループを回して、
+  <strong>プッシュの手前まで</strong>進める仕組みの図解と、要件・ルール・改善履歴・権限設定の作成フォームです。</p>
+  <div class="note"><strong>このページでできること／できないこと：</strong>
+  仕組みの理解に加えて、要件ファイルの新規作成と既存ファイルの読み込み・編集・再生成、
+  <code>CLAUDE.md</code> への追記用ルール断片、README改善履歴の1行、
+  <code>.claude/settings.json</code> への追記用権限ルールの生成・コピー・ダウンロードができます。
+  一方、<strong>実ファイルへの直接書き込みや自動反映はしません</strong>（ブラウザのファイル書き込みAPIも使いません）。
+  生成結果をコピー／ダウンロードして、対象ファイルの該当箇所へ自分で貼り付けてください。
+  実際に Claude Code を起動したり、コードを変更したりもしないため、実行はターミナルで
+  <code>/dev-loop requirements/xxx.md</code> または
+  <code>scripts/run-loop.sh requirements/xxx.md</code> を使ってください。</div>
+</header>
+
+<main>
+  <h2>1. 全体の流れ（クリックで詳細）</h2>
+  <div class="flow" id="flow"></div>
+  <div class="loopback">↩ テスト失敗 ／ レビュー指摘（高・中） ／ 照合NG のいずれかがあれば、修正して実装へ戻る（最大5反復・同じ失敗3回で停止）</div>
+  <div id="stepDetail"></div>
+
+  <h2>2. サブエージェントの役割分担</h2>
+  <p class="lead">実装する人と判定する人を分けるのがポイントです。同じAIに自己採点させると「達成」になりやすいため、
+  レビューと照合は読み取り専用の別エージェントが独立に行います。</p>
+  <div class="grid">
+    <div class="card">
+      <h3>🛠 implementer（実装）</h3>
+      <span class="badge write">読み書き可</span><span class="badge">model: inherit</span>
+      <p>要件のスコープ内だけを実装・修正する。テストを弱めること、範囲外の機能追加は禁止。
+      コミットもプッシュもしない。</p>
+    </div>
+    <div class="card">
+      <h3>🧪 tester（テスト）</h3>
+      <span class="badge write">テストのみ編集可</span><span class="badge">model: sonnet</span>
+      <p>テスト・lint・型検査を実行し、失敗原因を切り分ける。受け入れ条件に対応する
+      テストが無ければ追加する。実装コードは直さない。</p>
+    </div>
+    <div class="card">
+      <h3>🔍 reviewer（レビュー）</h3>
+      <span class="badge readonly">読み取り専用</span><span class="badge">model: inherit</span>
+      <p>差分をレビューし、バグ・要件逸脱・セキュリティ問題を重大度（高／中／低）付きで指摘する。
+      ファイルは一切変更しない。</p>
+    </div>
+    <div class="card">
+      <h3>✅ requirements-verifier（要件照合）</h3>
+      <span class="badge readonly">読み取り専用</span><span class="badge">model: sonnet</span>
+      <p>受け入れ条件を1つずつ、テスト結果やコード箇所などの証拠付きで
+      「達成／未達成／判定不能」と判定する。証拠が無ければ達成にしない。</p>
+    </div>
+  </div>
+  <p class="lead" style="margin-top:12px">メインセッションは進行役に徹し、自分ではコードを書きません。
+  各担当の出力を受けて、次に何をするかだけを決めます。</p>
+
+  <h2>3. ファイルの役割</h2>
+  <table>
+    <tr><th>ファイル</th><th>役割</th></tr>
+    <tr><td><code>CLAUDE.md</code></td><td>プロジェクトのルール・コマンド・禁止事項。最初にカスタマイズする</td></tr>
+    <tr><td><code>requirements/_template.md</code></td><td>人間が書く要件のフォーマット。下のフォームでも生成できる</td></tr>
+    <tr><td><code>requirements/&lt;日付&gt;-setup.md</code></td><td>最初に実行する要件。ビルドとテストが動く最小構成を作る（<code>create-new.sh</code> が自動生成）</td></tr>
+    <tr><td><code>docs/harness-loop.md</code></td><td>開発ループの手順書。終了条件・最大反復・失敗時の扱い</td></tr>
+    <tr><td><code>.claude/agents/*.md</code></td><td>サブエージェント4種の定義（役割・使えるツール・モデル）</td></tr>
+    <tr><td><code>.claude/commands/dev-loop.md</code></td><td><code>/dev-loop &lt;要件ファイル&gt;</code> でループを開始するコマンド</td></tr>
+    <tr><td><code>.claude/commands/verify-only.md</code></td><td><code>/verify-only &lt;要件ファイル&gt;</code> で照合だけ実行するコマンド</td></tr>
+    <tr><td><code>.claude/settings.json</code></td><td>権限設定。許可するコマンド／確認する操作／禁止する操作</td></tr>
+    <tr><td><code>.claude/hooks/guard-push.sh</code></td><td><code>git push</code> 等を機械的にブロックする安全装置</td></tr>
+    <tr><td><code>scripts/run-loop.sh</code></td><td>無人実行（ヘッドレス）用スクリプト。ターン数・予算上限付き</td></tr>
+    <tr><td><code>gui.html</code></td><td>このページ。図解、要件の作成・読み込み編集、ルール追記・改善履歴・権限ルールの生成</td></tr>
+  </table>
+
+  <h2>4. 権限設定の意味（.claude/settings.json）</h2>
+  <p class="lead">ルールは <span class="deny">deny → </span><span class="ask">ask → </span><span class="allow">allow</span>
+  の順で評価され、最初に一致したものが勝ちます。広い deny は狭い allow では上書きできません。</p>
+  <table>
+    <tr><th>区分</th><th>意味</th><th>このテンプレートでの例</th></tr>
+    <tr><td class="allow"><strong>allow</strong></td><td>確認なしで実行してよい</td>
+        <td><code>git status / diff / add / commit</code>、<code>cargo test</code>、<code>npm test</code> など</td></tr>
+    <tr><td class="ask"><strong>ask</strong></td><td>毎回人間に確認する</td>
+        <td><code>npm install</code>、<code>cargo add</code>（依存追加）、<code>git merge / rebase</code></td></tr>
+    <tr><td class="deny"><strong>deny</strong></td><td>実行禁止</td>
+        <td><code>git push</code>、<code>gh pr create</code>、<code>git reset --hard</code>、<code>.env</code> の読み取り</td></tr>
+  </table>
+  <p class="lead" style="margin-top:12px">プッシュ禁止は3層で守っています：
+  ① CLAUDE.md の指示 → ② settings.json の deny → ③ PreToolUse hook によるコマンド検査。
+  それでも完全ではないため、<strong>プッシュ前の diff 確認が最終防衛線</strong>です。</p>
+
+  <h2>5. 要件ファイルを作る・編集する</h2>
+  <p class="lead">フォームを埋めると要件ファイル（Markdown）が生成されます。
+  既存の要件ファイルは読み込んでフォームに反映し、編集して再生成できます。
+  コピーまたはダウンロードして <code>requirements/</code> に置き、
+  <code>/dev-loop requirements/ファイル名.md</code> で実行してください（要件ファイルのコミットは不要です）。
+  読み込みはこのブラウザ内だけで処理され、どこにも送信されません。</p>
+
+  <div class="form">
+    <div class="subbox">
+      <p><strong>既存の要件ファイルを読み込む</strong>（任意）。
+      ファイルを選ぶか、Markdownを貼り付けて「フォームに反映」を押してください。
+      <code>requirements/_template.md</code> と同じ見出し構成のファイルを想定しています。
+      フォームに無い見出しのセクションは、再生成時に末尾へそのまま残します。</p>
+      <label>ファイルを選択 <span class="hint">.md / .txt</span></label>
+      <input type="file" id="reqFile" accept=".md,.markdown,.txt,text/markdown,text/plain">
+      <label>または貼り付け</label>
+      <textarea id="reqPaste" placeholder="# 要件: タイトル&#10;&#10;- ID: 2026-12-30-foo&#10;..."></textarea>
+      <div class="btnrow" style="margin-top:12px">
+        <button type="button" class="secondary" id="loadReqBtn">フォームに反映</button>
+        <button type="button" class="secondary" id="clearReqBtn">フォームを初期化</button>
+        <span class="msg" id="loadMsg"></span>
+      </div>
+    </div>
+
+    <label>タイトル <span class="hint">例: 一時停止機能の追加</span></label>
+    <input type="text" id="fTitle" placeholder="一時停止機能の追加">
+
+    <label>ID <span class="hint">ブランチ名に使う英数字。例: 2026-12-30-add-pause</span></label>
+    <input type="text" id="fId" placeholder="2026-12-30-add-pause">
+
+    <div class="two-col">
+      <div>
+        <label>作成日 <span class="hint">空欄なら生成日</span></label>
+        <input type="date" id="fDate">
+      </div>
+      <div>
+        <label>状態</label>
+        <select id="fStatus">
+          <option value="未着手" selected>未着手</option>
+          <option value="実行中">実行中</option>
+          <option value="完了">完了</option>
+          <option value="保留">保留</option>
+        </select>
+      </div>
+    </div>
+
+    <label>目的 <span class="hint">何のためにやるのか、1〜3行</span></label>
+    <textarea id="fPurpose" placeholder="プレイ中に席を離れてもゲームが進行しないよう、一時停止できるようにする。"></textarea>
+
+    <label>背景・現状</label>
+    <textarea id="fBackground" placeholder="現在は開始するとクリアかゲームオーバーまで止められない。"></textarea>
+
+    <label>やること（スコープ）<span class="hint">1行に1項目</span></label>
+    <textarea id="fScope" placeholder="Spaceキーとボタンで一時停止／再開を切り替える&#10;一時停止中は「一時停止中」と表示する"></textarea>
+
+    <label>やらないこと（非スコープ）<span class="hint">1行に1項目。AIが範囲を広げないための明示</span></label>
+    <textarea id="fNonScope" placeholder="ポーズメニューは作らない"></textarea>
+
+    <label>受け入れ条件 <span class="hint">最重要。「達成した」と判定できる形で。検証方法も書く</span></label>
+    <div id="critList"></div>
+    <button type="button" class="secondary small" id="addCrit">＋ 条件を追加</button>
+
+    <label>制約 <span class="hint">1行に1項目</span></label>
+    <textarea id="fConstraints" placeholder="新規依存ライブラリは追加しない"></textarea>
+
+    <label>完了条件 <span class="hint">1行に1項目。通常は初期値のままでよい</span></label>
+    <textarea id="fDone">上記の受け入れ条件が全て達成されている
+テスト・lint・型検査が全て通っている
+レビュー指摘（重大度: 高・中）が解消されている
+作業ブランチにコミット済みで、プッシュはしていない</textarea>
+
+    <label>人間に判断してほしい点 <span class="hint">無ければ空欄</span></label>
+    <textarea id="fQuestions" placeholder="表示文言は「一時停止中」でよいか（暫定で進めてよい）"></textarea>
+
+    <label>参考 <span class="hint">1行に1項目。無ければ空欄</span></label>
+    <textarea id="fRefs" placeholder="関連Issue、ドキュメント等へのリンク"></textarea>
+
+    <div class="btnrow">
+      <button type="button" id="genBtn">要件ファイルを生成</button>
+      <button type="button" class="secondary" id="copyBtn">コピー</button>
+      <button type="button" class="secondary" id="dlBtn">ダウンロード (.md)</button>
+      <span id="copyMsg"></span>
+    </div>
+    <textarea id="output" readonly placeholder="ここに生成結果が表示されます"></textarea>
+  </div>
+
+  <h2>6. CLAUDE.md にルールを追加する</h2>
+  <p class="lead">カテゴリとルール文を入力すると、<code>CLAUDE.md</code> の該当セクションへ
+  追記するためのMarkdown断片を生成します。生成結果をコピーして、案内された場所へ貼り付けてください
+  （このページから <code>CLAUDE.md</code> を直接書き換えることはできません）。
+  「テスト方針」と「その他」は既存テンプレートに無いセクションなので、見出しごと生成します。</p>
+
+  <div class="form">
+    <label>カテゴリ</label>
+    <select id="ruleCategory">
+      <option value="prohibition" selected>絶対禁止事項（既存セクションへ追記）</option>
+      <option value="coding">コーディング規約（既存セクションへ追記）</option>
+      <option value="report">報告フォーマット（既存セクションへ追記）</option>
+      <option value="testing">テスト方針（新規セクションとして追加）</option>
+      <option value="other">その他（新規セクションとして追加）</option>
+    </select>
+
+    <div id="ruleSectionNameWrap" style="display:none">
+      <label>セクション名 <span class="hint">例: セキュリティ方針</span></label>
+      <input type="text" id="ruleSectionName" placeholder="セクション名">
+    </div>
+
+    <label>ルール文 <span class="hint">1行に1ルール。命令形で具体的に。例: 生成ファイル（dist/ 配下）を直接編集しない</span></label>
+    <textarea id="ruleText" placeholder="生成ファイル（dist/ 配下）を直接編集しない。必ずソースを変更して再生成する"></textarea>
+
+    <label>補足・理由 <span class="hint">任意。ルールの下にインデントして付きます</span></label>
+    <textarea id="ruleNote" placeholder="理由: 生成ファイルを直すと次のビルドで消えてしまうため"></textarea>
+
+    <div class="btnrow">
+      <button type="button" id="ruleGenBtn">追記用断片を生成</button>
+      <button type="button" class="secondary" id="ruleCopyBtn">コピー</button>
+      <button type="button" class="secondary" id="ruleDlBtn">ダウンロード (.md)</button>
+      <span class="msg" id="ruleMsg"></span>
+    </div>
+    <textarea class="output" id="ruleOutput" rows="7" readonly placeholder="ここに追記用Markdown断片が表示されます"></textarea>
+  </div>
+
+  <h2>7. README改善履歴に1行追加する</h2>
+  <p class="lead">ハーネス自体をブラッシュアップしたら、README末尾「改善履歴」の表に記録します。
+  生成した1行を、表の見出し行と区切り行の<strong>すぐ下（先頭）</strong>に貼り付けてください
+  （新しいものを上に追記する運用です）。</p>
+
+  <div class="form">
+    <div class="two-col">
+      <div>
+        <label>日付</label>
+        <input type="date" id="histDate">
+      </div>
+      <div>
+        <label>対象ファイル <span class="hint">例: gui.html, README.md</span></label>
+        <input type="text" id="histFiles" placeholder="gui.html, README.md">
+      </div>
+    </div>
+
+    <label>詰まったこと <span class="hint">何が起きたか。設定値ではなく理由・症状を書く</span></label>
+    <textarea id="histProblem" placeholder="権限不足で必要なコマンドが拒否され、ループが止まった"></textarea>
+
+    <label>直した内容</label>
+    <textarea id="histFix" placeholder="settings.json の allow に該当コマンドを追加した"></textarea>
+
+    <div class="btnrow">
+      <button type="button" id="histGenBtn">表の1行を生成</button>
+      <button type="button" class="secondary" id="histCopyBtn">コピー</button>
+      <button type="button" class="secondary" id="histDlBtn">ダウンロード (.md)</button>
+      <span class="msg" id="histMsg"></span>
+    </div>
+    <textarea class="output" id="histOutput" rows="4" readonly placeholder="ここに改善履歴の1行（Markdown表の行）が表示されます"></textarea>
+  </div>
+
+  <h2>8. 権限ルール（settings.json）を追加する</h2>
+  <p class="lead"><code>.claude/settings.json</code> の <code>permissions</code> に追加するルールを組み立てます。
+  生成したJSON断片は、既存ファイルの該当配列（<code>allow</code> / <code>ask</code> / <code>deny</code>）へ
+  要素としてマージしてください。ファイル全体を置き換えないでください。
+  ルールは <span class="deny">deny → </span><span class="ask">ask → </span><span class="allow">allow</span>
+  の順で評価されるため、<code>allow</code> を広げる変更は人間が必ず内容を確認してください。</p>
+
+  <div class="form">
+    <div class="two-col">
+      <div>
+        <label>区分</label>
+        <select id="permKind">
+          <option value="allow" selected>allow（確認なしで実行可）</option>
+          <option value="ask">ask（毎回確認）</option>
+          <option value="deny">deny（実行禁止）</option>
+        </select>
+      </div>
+      <div>
+        <label>ツール</label>
+        <select id="permTool">
+          <option value="Bash" selected>Bash（コマンド実行）</option>
+          <option value="Read">Read（ファイル読み取り）</option>
+          <option value="Edit">Edit（ファイル編集）</option>
+          <option value="Write">Write（ファイル書き込み）</option>
+          <option value="WebFetch">WebFetch（ドメイン指定）</option>
+          <option value="other">その他（ツール名を直接入力）</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="permToolNameWrap" style="display:none">
+      <label>ツール名 <span class="hint">例: Grep / Glob / WebSearch</span></label>
+      <input type="text" id="permToolName" placeholder="Grep">
+    </div>
+
+    <label id="permPatternLabel">コマンド <span class="hint">例: npm test</span></label>
+    <input type="text" id="permPattern" placeholder="npm test">
+
+    <div id="permMatchWrap">
+      <label>一致方法（Bashのみ）</label>
+      <select id="permMatch">
+        <option value="prefix" selected>コマンド＋任意の引数（末尾に :* を付ける）</option>
+        <option value="exact">完全一致（引数なしのそのコマンドだけ）</option>
+        <option value="raw">入力をそのまま使う（上級者向け）</option>
+      </select>
+    </div>
+
+    <div class="warn-text" id="permWarn"></div>
+
+    <div class="btnrow">
+      <button type="button" id="permGenBtn">ルールとJSON断片を生成</button>
+      <button type="button" class="secondary" id="permAddBtn">リストに追加</button>
+      <button type="button" class="secondary" id="permClearBtn">リストをクリア</button>
+    </div>
+
+    <label>追加リスト <span class="hint">複数ルールをまとめて1つのJSON断片にできます。空なら現在の入力だけを生成します</span></label>
+    <div id="permList"><p class="lead" style="margin:0">（まだありません）</p></div>
+
+    <label>ルール文字列</label>
+    <textarea class="output" id="permRuleOutput" rows="3" readonly placeholder="例: Bash(npm test:*)" style="margin-top:0"></textarea>
+    <div class="btnrow" style="margin-top:10px">
+      <button type="button" class="secondary" id="permRuleCopyBtn">ルール文字列をコピー</button>
+      <button type="button" class="secondary" id="permRuleDlBtn">ダウンロード (.txt)</button>
+      <span class="msg" id="permRuleMsg"></span>
+    </div>
+
+    <label>JSON断片 <span class="hint">既存 settings.json の permissions 配下へマージする</span></label>
+    <textarea class="output" id="permOutput" rows="10" readonly placeholder="ここにJSON断片が表示されます" style="margin-top:0"></textarea>
+    <div class="btnrow" style="margin-top:10px">
+      <button type="button" class="secondary" id="permCopyBtn">JSON断片をコピー</button>
+      <button type="button" class="secondary" id="permDlBtn">ダウンロード (.json)</button>
+      <span class="msg" id="permMsg"></span>
+    </div>
+  </div>
+</main>
+
+<footer>
+  Claude Code 開発ハーネス テンプレート付属GUI（単一HTML・外部依存なし）。
+  このページは説明と各種断片の生成のみで、Claude Code の実行や実ファイルへの直接反映は行いません。
+  生成結果はコピー／ダウンロードして、対象ファイルへ自分で貼り付けてください。
+</footer>
+
+<script>
+"use strict";
+
+/* ---------- フロー図 ---------- */
+var steps = [
+  {icon:"📝", name:"要件を書く", who:"人間", cls:"human",
+   detail:"人間が要件ファイル（requirements/xxx.md）を書きます。目的・スコープ・非スコープ・受け入れ条件・制約を明記します。特に受け入れ条件は「達成した」と判定できる検証可能な形で書くのが重要です。下のフォームで生成できます。"},
+  {icon:"🧭", name:"準備", who:"メイン（進行役）", cls:"",
+   detail:"要件を読み受け入れ条件をチェックリスト化。要件ファイル以外に未コミットの変更が無いか確認し、作業ブランチ harness/<要件ID> を作成して要件ファイルをコミット。変更前にテストを実行してベースライン（合格／失敗／未整備）を記録します。"},
+  {icon:"🛠", name:"実装", who:"implementer", cls:"",
+   detail:"実装担当サブエージェントがスコープ内だけを実装します。テストを弱めること、要件に無い機能追加は禁止。仕様判断が必要な点は報告に挙げます。"},
+  {icon:"🧪", name:"テスト", who:"tester", cls:"",
+   detail:"テスト担当がテスト・lint・型検査を全て実行。受け入れ条件に対応するテストが無ければ追加します。実装コードは直さず、失敗原因の切り分けまでを行います。"},
+  {icon:"🔍", name:"レビュー", who:"reviewer", cls:"",
+   detail:"読み取り専用のレビュー担当が差分を確認し、バグ・要件逸脱・セキュリティ問題を重大度（高／中／低）付きで指摘します。高・中は修正必須です。"},
+  {icon:"✅", name:"要件照合", who:"requirements-verifier", cls:"",
+   detail:"読み取り専用の照合担当が、受け入れ条件を1つずつ証拠付きで判定します。証拠が無ければ「達成」にせず「判定不能」とします。実装者の自己申告に依存しないための独立チェックです。"},
+  {icon:"🔁", name:"修正ループ", who:"メイン（進行役）", cls:"",
+   detail:"テスト失敗・レビュー指摘（高・中）・照合NGがあれば、具体的な内容を implementer に渡して修正し、再びテストから回します。最大5反復、同じ失敗が3回続いたら停止して報告します。"},
+  {icon:"🛑", name:"プッシュ手前で停止", who:"人間が最終確認", cls:"stop",
+   detail:"全て通過したらローカルコミットして最終報告を出します。git push は絶対にしません（指示・権限設定・hookの3層で禁止）。人間が diff を確認してから自分でプッシュします。"}
+];
+
+var flow = document.getElementById("flow");
+var detail = document.getElementById("stepDetail");
+
+function showStep(i){
+  var s = steps[i];
+  var nodes = flow.querySelectorAll(".step");
+  for (var j=0;j<nodes.length;j++) nodes[j].classList.toggle("active", j===i);
+  detail.innerHTML = "";
+  var tag = document.createElement("span"); tag.className="tag"; tag.textContent = "担当: " + s.who;
+  var h = document.createElement("h3"); h.textContent = s.icon + " " + s.name;
+  var p = document.createElement("p"); p.style.margin="0"; p.style.color="var(--muted)";
+  p.textContent = s.detail;
+  detail.appendChild(tag); detail.appendChild(h); detail.appendChild(p);
+}
+
+steps.forEach(function(s, i){
+  if (i>0){
+    var a = document.createElement("div"); a.className="arrow"; a.textContent="→";
+    flow.appendChild(a);
+  }
+  var d = document.createElement("div");
+  d.className = "step" + (s.cls ? " " + s.cls : "");
+  d.innerHTML = '<span class="icon"></span><span class="name"></span><br><span class="who"></span>';
+  d.querySelector(".icon").textContent = s.icon;
+  d.querySelector(".name").textContent = s.name;
+  d.querySelector(".who").textContent = s.who;
+  d.addEventListener("click", function(){ showStep(i); });
+  flow.appendChild(d);
+});
+showStep(0);
+
+/* ---------- 要件フォーム ---------- */
+var critList = document.getElementById("critList");
+
+function addCrit(cond, verify, checked){
+  var row = document.createElement("div"); row.className = "crit-row";
+  var chk = document.createElement("input"); chk.type="checkbox"; chk.className="crit-done";
+  chk.checked = !!checked; chk.title = "達成済みならチェック";
+  var c = document.createElement("input"); c.type="text"; c.className="crit-cond";
+  c.placeholder = "条件（例: Spaceキーで一時停止／再開できる）"; c.value = cond || "";
+  var v = document.createElement("input"); v.type="text"; v.className="crit-verify";
+  v.placeholder = "検証（例: テスト pause_toggle が通る）"; v.value = verify || "";
+  var del = document.createElement("button"); del.type="button";
+  del.className="secondary small"; del.textContent="削除";
+  del.addEventListener("click", function(){ row.remove(); });
+  row.appendChild(chk); row.appendChild(c); row.appendChild(v); row.appendChild(del);
+  critList.appendChild(row);
+}
+addCrit("", "");
+addCrit("既存のテストが全て通る", "テストコマンドが終了コード0");
+document.getElementById("addCrit").addEventListener("click", function(){ addCrit("", ""); });
+
+function val(id){ return document.getElementById(id).value.trim(); }
+function setVal(id, v){ document.getElementById(id).value = v || ""; }
+function bullets(text){
+  var lines = text.split("\n").map(function(s){return s.trim();}).filter(Boolean);
+  return lines.length ? lines.map(function(s){return "- " + s;}).join("\n") : "- （未記入）";
+}
+function todayStr(){
+  var d = new Date();
+  function p(n){ return (n < 10 ? "0" : "") + n; }
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+/* 読み込んだ要件のうちフォームに無いセクション（再生成時に末尾へ残す） */
+var preservedSections = "";
+
+/* ---------- 共通: コピー / ダウンロード ---------- */
+function copyText(text, outputId, msgId){
+  var msg = document.getElementById(msgId);
+  function done(){ msg.textContent = "コピーしました";
+    setTimeout(function(){ msg.textContent = ""; }, 2500); }
+  function fallback(){
+    var el = document.getElementById(outputId);
+    el.removeAttribute("readonly"); el.select();
+    try { document.execCommand("copy"); } catch (e) { /* 手動コピーに任せる */ }
+    el.setAttribute("readonly", "readonly"); done();
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else { fallback(); }
+}
+function downloadText(filename, text, mime){
+  var blob = new Blob([text], {type: (mime || "text/markdown") + ";charset=utf-8"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+}
+
+function generate(){
+  var title = val("fTitle") || "（タイトル未記入）";
+  var id = val("fId") || "（ID未記入）";
+  var date = val("fDate") || todayStr();
+  var status = document.getElementById("fStatus").value || "未着手";
+
+  var crits = [];
+  critList.querySelectorAll(".crit-row").forEach(function(row){
+    var c = row.querySelector(".crit-cond").value.trim();
+    var v = row.querySelector(".crit-verify").value.trim();
+    var done = row.querySelector(".crit-done").checked;
+    if (c) crits.push("- [" + (done ? "x" : " ") + "] " + c +
+                      "\n      - 検証: " + (v || "（未記入）"));
+  });
+  if (!crits.length) crits.push("- [ ] （受け入れ条件未記入）\n      - 検証: （未記入）");
+
+  var md = [
+    "# 要件: " + title,
+    "",
+    "- ID: " + id,
+    "- 作成日: " + date,
+    "- 状態: " + status,
+    "",
+    "## 目的", "",
+    val("fPurpose") || "（未記入）",
+    "",
+    "## 背景・現状", "",
+    val("fBackground") || "（未記入）",
+    "",
+    "## やること（スコープ）", "",
+    bullets(val("fScope")),
+    "",
+    "## やらないこと（非スコープ）", "",
+    bullets(val("fNonScope")),
+    "",
+    "## 受け入れ条件", "",
+    crits.join("\n"),
+    "",
+    "## 制約", "",
+    bullets(val("fConstraints")),
+    "",
+    "## 完了条件", "",
+    bullets(val("fDone")),
+    "",
+    "## 人間に判断してほしい点（あれば）", "",
+    val("fQuestions") ? bullets(val("fQuestions")) : "- なし",
+    "",
+    "## 参考", "",
+    val("fRefs") ? bullets(val("fRefs")) : "- なし",
+    ""
+  ].join("\n");
+  if (preservedSections){
+    md += "\n" + preservedSections.replace(/\s+$/, "") + "\n";
+  }
+
+  document.getElementById("output").value = md;
+  return md;
+}
+
+document.getElementById("genBtn").addEventListener("click", generate);
+
+document.getElementById("copyBtn").addEventListener("click", function(){
+  copyText(generate(), "output", "copyMsg");
+});
+
+document.getElementById("dlBtn").addEventListener("click", function(){
+  var id = val("fId").replace(/[^A-Za-z0-9._-]/g, "-") || "requirement";
+  downloadText(id + ".md", generate());
+});
+
+/* ---------- 要件ファイルの読み込み・編集 ---------- */
+var KNOWN_SECTIONS = {
+  "目的":"fPurpose", "背景・現状":"fBackground", "背景":"fBackground",
+  "やること（スコープ）":"fScope", "やること":"fScope",
+  "やらないこと（非スコープ）":"fNonScope", "やらないこと":"fNonScope",
+  "制約":"fConstraints", "完了条件":"fDone",
+  "人間に判断してほしい点（あれば）":"fQuestions",
+  "人間に判断してほしい点":"fQuestions", "参考":"fRefs"
+};
+var BULLET_SECTIONS = {fScope:1, fNonScope:1, fConstraints:1, fDone:1, fQuestions:1, fRefs:1};
+
+function stripComments(text){
+  return text.replace(/<!--[\s\S]*?-->/g, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+function sectionToLines(text){
+  return stripComments(text).split("\n").map(function(line){
+    return line.replace(/^\s*[-*]\s+/, "").trim();
+  }).filter(Boolean);
+}
+
+function parseRequirement(md){
+  var lines = md.replace(/\r\n?/g, "\n").split("\n");
+  var title = "", meta = {}, sections = [], current = null;
+  lines.forEach(function(line){
+    var h1 = line.match(/^#\s+(.*)$/);
+    var h2 = line.match(/^##\s+(.*)$/);
+    if (h2){
+      current = {name: h2[1].trim(), body: []};
+      sections.push(current);
+    } else if (h1 && !current){
+      title = h1[1].trim().replace(/^要件[:：]\s*/, "");
+    } else if (current){
+      current.body.push(line);
+    } else {
+      var m = line.match(/^[-*]\s*(ID|作成日|状態)[:：]\s*(.*)$/);
+      if (m) meta[m[1]] = m[2].trim();
+    }
+  });
+
+  setVal("fTitle", title);
+  setVal("fId", meta["ID"] || "");
+  var dateMatch = (meta["作成日"] || "").match(/\d{4}-\d{2}-\d{2}/);
+  setVal("fDate", dateMatch ? dateMatch[0] : "");
+  var statusSel = document.getElementById("fStatus");
+  var status = (meta["状態"] || "").split("/")[0].trim();
+  statusSel.value = ["未着手","実行中","完了","保留"].indexOf(status) >= 0 ? status : "未着手";
+
+  ["fPurpose","fBackground","fScope","fNonScope","fConstraints","fDone","fQuestions","fRefs"]
+    .forEach(function(id){ setVal(id, ""); });
+  critList.innerHTML = "";
+  var unknown = [], critCount = 0;
+
+  sections.forEach(function(sec){
+    var body = sec.body.join("\n");
+    if (sec.name === "受け入れ条件"){
+      var last = null;
+      stripComments(body).split("\n").forEach(function(line){
+        var cm = line.match(/^\s*[-*]\s*\[( |x|X)\]\s*(.*)$/);
+        var vm = line.match(/^\s*[-*]\s*検証[:：]\s*(.*)$/);
+        if (cm){
+          last = {cond: cm[2].trim(), verify: "", done: cm[1].toLowerCase() === "x"};
+          addCrit(last.cond, "", last.done); critCount++;
+        } else if (vm && last){
+          last.verify = vm[1].trim();
+          critList.lastChild.querySelector(".crit-verify").value = last.verify;
+        } else if (line.trim() && last && !last.verify){
+          var el = critList.lastChild.querySelector(".crit-cond");
+          el.value = (el.value + " " + line.trim()).trim();
+        }
+      });
+    } else if (KNOWN_SECTIONS[sec.name]){
+      var field = KNOWN_SECTIONS[sec.name];
+      if (BULLET_SECTIONS[field]){
+        var items = sectionToLines(body);
+        if (items.length === 1 && items[0] === "なし" &&
+            (field === "fQuestions" || field === "fRefs")) items = [];
+        setVal(field, items.join("\n"));
+      } else {
+        setVal(field, stripComments(body));
+      }
+    } else {
+      unknown.push("## " + sec.name + "\n\n" + body.trim());
+    }
+  });
+  if (!critCount) addCrit("", "");
+  preservedSections = unknown.join("\n\n");
+  return {sections: sections.length, crits: critCount, unknown: unknown.length};
+}
+
+function applyLoadedRequirement(md, sourceLabel){
+  var msg = document.getElementById("loadMsg");
+  if (!md.trim()){
+    msg.textContent = "読み込む内容がありません。ファイルを選ぶか貼り付けてください。";
+    return;
+  }
+  var r = parseRequirement(md);
+  generate();
+  msg.textContent = sourceLabel + "を反映しました（セクション" + r.sections +
+    "件・受け入れ条件" + r.crits + "件" +
+    (r.unknown ? "・フォーム外セクション" + r.unknown + "件は再生成時に末尾へ保持" : "") + "）";
+}
+
+document.getElementById("reqFile").addEventListener("change", function(ev){
+  var file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(){
+    setVal("reqPaste", String(reader.result || ""));
+    applyLoadedRequirement(String(reader.result || ""), file.name);
+  };
+  reader.onerror = function(){
+    document.getElementById("loadMsg").textContent = "ファイルの読み込みに失敗しました。";
+  };
+  reader.readAsText(file);
+});
+document.getElementById("loadReqBtn").addEventListener("click", function(){
+  applyLoadedRequirement(document.getElementById("reqPaste").value, "貼り付け内容");
+});
+document.getElementById("clearReqBtn").addEventListener("click", function(){
+  ["fTitle","fId","fDate","fPurpose","fBackground","fScope","fNonScope",
+   "fConstraints","fQuestions","fRefs","reqPaste","output"]
+    .forEach(function(id){ setVal(id, ""); });
+  document.getElementById("fStatus").value = "未着手";
+  document.getElementById("reqFile").value = "";
+  setVal("fDone", "上記の受け入れ条件が全て達成されている\n" +
+    "テスト・lint・型検査が全て通っている\n" +
+    "レビュー指摘（重大度: 高・中）が解消されている\n" +
+    "作業ブランチにコミット済みで、プッシュはしていない");
+  critList.innerHTML = "";
+  addCrit("", "");
+  addCrit("既存のテストが全て通る", "テストコマンドが終了コード0");
+  preservedSections = "";
+  document.getElementById("loadMsg").textContent = "初期化しました";
+});
+
+/* ---------- CLAUDE.md ルール追加 ---------- */
+var RULE_CATEGORIES = {
+  prohibition: {section:"絶対禁止事項", existing:true, file:"claude-md-rule-prohibition.md",
+                where:"CLAUDE.md の「## 絶対禁止事項」セクションの末尾"},
+  coding:      {section:"コーディング規約", existing:true, file:"claude-md-rule-coding.md",
+                where:"CLAUDE.md の「## コーディング規約」セクションの末尾"},
+  report:      {section:"報告フォーマット", existing:true, file:"claude-md-rule-report.md",
+                where:"CLAUDE.md の「## 報告フォーマット」セクションの末尾"},
+  testing:     {section:"テスト方針", existing:false, file:"claude-md-rule-testing.md",
+                where:"CLAUDE.md の「## 報告フォーマット」の直前（無ければファイル末尾）"},
+  other:       {section:"", existing:false, file:"claude-md-rule-other.md",
+                where:"CLAUDE.md の末尾（または適切な位置）"}
+};
+
+function generateRule(){
+  var key = document.getElementById("ruleCategory").value;
+  var cat = RULE_CATEGORIES[key];
+  var section = key === "other" ? (val("ruleSectionName") || "（セクション名未記入）") : cat.section;
+  var rules = val("ruleText").split("\n")
+    .map(function(s){ return s.trim().replace(/^[-*]\s+/, ""); }).filter(Boolean);
+  if (!rules.length) rules = ["（ルール未記入）"];
+  var out = ["<!-- " + cat.where + "に追記 -->"];
+  if (!cat.existing) out.push("", "## " + section, "");
+  rules.forEach(function(r){ out.push("- " + r); });
+  var note = val("ruleNote");
+  if (note){
+    note.split("\n").map(function(s){ return s.trim(); }).filter(Boolean)
+      .forEach(function(n){ out.push("  " + n); });
+  }
+  var md = out.join("\n") + "\n";
+  document.getElementById("ruleOutput").value = md;
+  return {md: md, file: cat.file};
+}
+document.getElementById("ruleCategory").addEventListener("change", function(){
+  document.getElementById("ruleSectionNameWrap").style.display =
+    this.value === "other" ? "" : "none";
+});
+document.getElementById("ruleGenBtn").addEventListener("click", generateRule);
+document.getElementById("ruleCopyBtn").addEventListener("click", function(){
+  copyText(generateRule().md, "ruleOutput", "ruleMsg");
+});
+document.getElementById("ruleDlBtn").addEventListener("click", function(){
+  var r = generateRule(); downloadText(r.file, r.md);
+});
+
+/* ---------- README改善履歴 ---------- */
+function tableCell(text){
+  var t = text.trim().replace(/\|/g, "\\|").replace(/\s*\n\s*/g, "<br>");
+  return t || "（未記入）";
+}
+function generateHistory(){
+  var row = "| " + (val("histDate") || todayStr()) +
+    " | " + tableCell(val("histProblem")) +
+    " | " + tableCell(val("histFix")) +
+    " | " + tableCell(val("histFiles")) + " |\n";
+  document.getElementById("histOutput").value = row;
+  return row;
+}
+document.getElementById("histDate").value = todayStr();
+document.getElementById("histGenBtn").addEventListener("click", generateHistory);
+document.getElementById("histCopyBtn").addEventListener("click", function(){
+  copyText(generateHistory(), "histOutput", "histMsg");
+});
+document.getElementById("histDlBtn").addEventListener("click", function(){
+  downloadText("improvement-history-row.md", generateHistory());
+});
+
+/* ---------- 権限ルール追加 ---------- */
+var permRules = [];
+
+function buildPermRule(){
+  var kind = document.getElementById("permKind").value;
+  var tool = document.getElementById("permTool").value;
+  var pattern = val("permPattern");
+  var rule, warn = "";
+  if (tool === "Bash"){
+    var match = document.getElementById("permMatch").value;
+    var inside = pattern || "（コマンド未記入）";
+    if (match === "prefix" && pattern && !/:\*$/.test(pattern)) inside = pattern + ":*";
+    rule = "Bash(" + inside + ")";
+    if (kind === "allow" && pattern &&
+        /(^|\s)(git\s+push|gh\s+pr\s+create|gh\s+release|git\s+reset\s+--hard|git\s+clean|sudo)(\s|$)/.test(pattern)){
+      warn = "⚠ このコマンドを allow に入れると、プッシュ禁止などの安全側が崩れます。" +
+             "本当に必要か、deny のままにできないか確認してください。";
+    } else if (kind === "allow" && /^(\*|git|npm|npx|cargo|make|rm|sh|bash)(\s|:|$)/.test(pattern) &&
+               !/\s/.test(pattern.replace(/:\*$/, ""))){
+      warn = "⚠ 範囲が広い allow です。サブコマンドまで絞る（例: npm test）ことを検討してください。";
+    }
+  } else if (tool === "WebFetch"){
+    var domain = pattern.replace(/^https?:\/\//, "").split("/")[0];
+    rule = "WebFetch(domain:" + (domain || "（ドメイン未記入）") + ")";
+  } else if (tool === "other"){
+    var name = val("permToolName") || "（ツール名未記入）";
+    rule = pattern ? name + "(" + pattern + ")" : name;
+  } else {
+    rule = tool + "(" + (pattern || "（パス未記入）") + ")";
+  }
+  return {kind: kind, rule: rule, warn: warn};
+}
+
+function renderPermList(){
+  var box = document.getElementById("permList");
+  box.innerHTML = "";
+  if (!permRules.length){
+    var p = document.createElement("p");
+    p.className = "lead"; p.style.margin = "0"; p.textContent = "（まだありません）";
+    box.appendChild(p); return;
+  }
+  permRules.forEach(function(item, i){
+    var row = document.createElement("div"); row.className = "rule-item";
+    var code = document.createElement("code");
+    code.textContent = item.kind + ": " + item.rule;
+    var del = document.createElement("button"); del.type = "button";
+    del.className = "secondary small"; del.textContent = "削除";
+    del.addEventListener("click", function(){
+      permRules.splice(i, 1); renderPermList(); generatePerm();
+    });
+    row.appendChild(code); row.appendChild(del); box.appendChild(row);
+  });
+}
+
+function generatePerm(){
+  var current = buildPermRule();
+  document.getElementById("permWarn").textContent = current.warn;
+  var items = permRules.length ? permRules : [current];
+  document.getElementById("permRuleOutput").value =
+    items.map(function(i){ return i.rule; }).join("\n") + "\n";
+  var grouped = {};
+  ["allow","ask","deny"].forEach(function(kind){
+    var rs = items.filter(function(i){ return i.kind === kind; })
+                  .map(function(i){ return i.rule; });
+    if (rs.length) grouped[kind] = rs;
+  });
+  var json = JSON.stringify({permissions: grouped}, null, 2) + "\n";
+  document.getElementById("permOutput").value = json;
+  return {rules: document.getElementById("permRuleOutput").value, json: json};
+}
+
+function syncPermForm(){
+  var tool = document.getElementById("permTool").value;
+  document.getElementById("permToolNameWrap").style.display = tool === "other" ? "" : "none";
+  document.getElementById("permMatchWrap").style.display = tool === "Bash" ? "" : "none";
+  var label = document.getElementById("permPatternLabel");
+  var input = document.getElementById("permPattern");
+  if (tool === "Bash"){
+    label.innerHTML = 'コマンド <span class="hint">例: npm test</span>';
+    input.placeholder = "npm test";
+  } else if (tool === "WebFetch"){
+    label.innerHTML = 'ドメイン <span class="hint">例: docs.anthropic.com</span>';
+    input.placeholder = "docs.anthropic.com";
+  } else if (tool === "other"){
+    label.innerHTML = 'パターン <span class="hint">任意。例: src/**</span>';
+    input.placeholder = "src/**";
+  } else {
+    label.innerHTML = 'パスパターン <span class="hint">例: ./docs/**</span>';
+    input.placeholder = "./docs/**";
+  }
+  generatePerm();
+}
+["permKind","permTool","permMatch"].forEach(function(id){
+  document.getElementById(id).addEventListener("change", syncPermForm);
+});
+["permPattern","permToolName"].forEach(function(id){
+  document.getElementById(id).addEventListener("input", generatePerm);
+});
+document.getElementById("permGenBtn").addEventListener("click", generatePerm);
+document.getElementById("permAddBtn").addEventListener("click", function(){
+  var current = buildPermRule();
+  var dup = permRules.some(function(i){
+    return i.kind === current.kind && i.rule === current.rule;
+  });
+  if (!dup) permRules.push({kind: current.kind, rule: current.rule});
+  renderPermList(); generatePerm();
+});
+document.getElementById("permClearBtn").addEventListener("click", function(){
+  permRules = []; renderPermList(); generatePerm();
+});
+document.getElementById("permRuleCopyBtn").addEventListener("click", function(){
+  copyText(generatePerm().rules, "permRuleOutput", "permRuleMsg");
+});
+document.getElementById("permRuleDlBtn").addEventListener("click", function(){
+  downloadText("permission-rules.txt", generatePerm().rules, "text/plain");
+});
+document.getElementById("permCopyBtn").addEventListener("click", function(){
+  copyText(generatePerm().json, "permOutput", "permMsg");
+});
+document.getElementById("permDlBtn").addEventListener("click", function(){
+  downloadText("settings-permission-snippet.json", generatePerm().json, "application/json");
+});
+renderPermList();
+syncPermForm();
+</script>
+</body>
+</html>
