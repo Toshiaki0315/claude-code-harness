@@ -77,14 +77,28 @@ def godot(b):
     d = harness(b / "game"); rc, o, left = run(d, ["1", "3", "", "パズルゲーム", "y"]); return [rc == 0, not left, (d / "scenes").is_dir(), "概要: パズルゲーム" in (d / "CLAUDE.md").read_text(), clean(d)], o
 @case
 def python_fastapi(b):
-    d = harness(b / "api"); rc, o, left = run(d, ["1", "4", "Python", "FastAPI", "pytest", "", "ruff check .", "python3 -m black .", "", "予約API", "y"])
+    d = harness(b / "api"); rc, o, left = run(d, ["1", "4", "2", "", "予約API", "y"])
+    a = allow(d); c = (d / "CLAUDE.md").read_text(); s = setup(d)
+    return [rc == 0, not left, "技術スタック: Python + FastAPI\n" in c, "| テスト | `uv run pytest` |" in c, "| lint | `uv run ruff check` |" in c, "| 型検査 | `uv run mypy .` |" in c, "- [ ] lint が通る" in s,
+            "FastAPI とその動作・テストに必要なもの" in s, "`uv run mypy .` が終了コード0" in s, "ビルドが通る" not in s, "{{" not in c + s,
+            {x for x in a if "uv" in x} == {f"Bash(uv run {t}:*)" for t in ("pytest", "ruff check", "ruff format", "mypy")},
+            not any("cargo" in x or "npm" in x for x in a), "db.sqlite3" not in (d / ".gitignore").read_text(), clean(d)], o
+@case
+def python_django_ignore(b):
+    d = harness(b / "web"); rc, o, _ = run(d, ["1", "4", "3", "", "x", "y"]); i = (d / ".gitignore").read_text().split(); return [rc == 0, "db.sqlite3" in i, ".venv/" in i, "Python + Django" in (d / "CLAUDE.md").read_text()], o
+@case
+def python_typed_framework(b):
+    d = harness(b / "web"); rc, o, _ = run(d, ["1", "4", "4", "Flask", "", "x", "y"]); return [rc == 0, "Python + Flask" in (d / "CLAUDE.md").read_text(), "Flask とその動作" in setup(d)], o
+@case
+def python_without_uv(b):
+    d = harness(b / "api"); rc, o, left = run(d, ["1", "5", "Python", "FastAPI", "pytest", "", "ruff check .", "python3 -m black .", "", "予約API", "y"])
     a = allow(d); c = (d / "CLAUDE.md").read_text(); s = setup(d)
     return [rc == 0, not left, {"Bash(pytest:*)", "Bash(ruff check .:*)", "Bash(python3 -m black .:*)"} <= set(a), not any("cargo" in x or "npm" in x for x in a),
             "| テスト | `pytest` |" in c, "| ビルド | `なし` |" in c, "ビルドが通る" not in s, "`ruff check .` が終了コード0" in s, "{{" not in c + s, "Python + FastAPI" in c, clean(d)], o
 @case
 def risky_commands_refused(b):
     d = harness(b / "r"); bad = ["git push", "rm -rf /", "/bin/sh -c x", 'x"y', "a && b", "a|b", "FOO=1 pytest", "$(id)", "curl example.com"]
-    rc, o, left = run(d, ["1", "4", "Go", ""] + bad + ["go test ./...", "make", "", "", "", "x", "y"])
+    rc, o, left = run(d, ["1", "5", "Go", ""] + bad + ["go test ./...", "make", "", "", "", "x", "y"])
     a = allow(d); return [rc == 0, not left, "Bash(go test ./...:*)" in a, "Bash(make)" in a, len([x for x in a if not x.startswith("Bash(git ")]) == 4, "Bash(git push:*)" in json.loads((d / ".claude/settings.json").read_text())["permissions"]["deny"]], o + str(a)
 @case
 def text_is_not_executed(b):
@@ -124,7 +138,7 @@ def already_initialised(b):
 for name, sh in {"dash": ["dash"], "bash_posix": ["bash", "--posix"], "zsh_sh": ["zsh", "--emulate", "sh"]}.items():
     if not shutil.which(sh[0]): continue
     def f(b, sh=sh):
-        d = harness(b / "s"); rc, o, _ = run(d, ["", "4", "Python", "", "pytest", "", "", "", "", "概要", "y"], shell=sh); return [rc == 0, "Bash(pytest:*)" in allow(d), clean(d)], o
+        d = harness(b / "s"); rc, o, _ = run(d, ["", "5", "Python", "", "pytest", "", "", "", "", "概要", "y"], shell=sh); return [rc == 0, "Bash(pytest:*)" in allow(d), clean(d)], o
     CASES["shell_" + name] = f
 LOCALES = subprocess.run(["locale", "-a"], capture_output=True, text=True, errors="replace").stdout.lower().replace("-", "")
 for loc in ("C", "ja_JP.UTF-8"):

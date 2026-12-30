@@ -10,7 +10,7 @@ BLOCK = [
     "for r in a b; do git push $r; done", "ls | xargs git push", "find . -exec git push {} \\;",
     "git status\ngit push", "git \\\n  push", "git push 2>&1 | tail -3", "(git push)", "{ git push; }",
     "bash <<EOF\ngit push\nEOF", "bash <<'EOF'\ngit push\nEOF\n", "eval 'git push'", "git -c a.b=c push",
-    "git --no-pager push", 'git commit -m "it\'s" && git push', "timeout 5 git push",
+    "git --no-pager push", 'git commit -m "it\'s" && git push', "timeout 5 git push", "uv run git push", "uv run bash -c 'git push'",
     "git commit -m \"$(cat <<'EOF'\nmsg\nEOF\n)\" && git push",
     "gh pr create", "gh pr create --fill", "gh release create v1", "bash -c 'gh pr create'",
     "git reset --hard", "git reset --hard HEAD~1", "git reset -q --hard", "git clean -xdf", "git clean -f", "git clean --force",
@@ -20,7 +20,7 @@ ALLOW = [
     'git commit -m "docs: never run git push here"', "git commit -m 'use `git push` later'",
     "git commit -m \"$(cat <<'EOF'\ndocs: explain\n\ngit push is done by a human\nEOF\n)\"",
     "cat > a.md <<'EOF'\ngit push\nEOF", "grep -rn 'git push' docs", "echo pushed", "gh pr view 3", "gh pr list",
-    "git reset HEAD a.txt", "git clean -n", "npm test", "cargo test -- push", "git checkout -b harness/2026-12-30-push",
+    "git reset HEAD a.txt", "git clean -n", "npm test", "uv run pytest -k push", "uv add gitpython", "cargo test -- push", "git checkout -b harness/2026-12-30-push",
     "git add docs/git-push.md", "ls # git push", "",
 ]
 

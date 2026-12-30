@@ -21,7 +21,7 @@ if sys.version_info < (3, 8):
 
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 WRAPPERS = {"command", "builtin", "exec", "env", "sudo", "nohup", "nice", "time",
-            "timeout", "xargs", "find"}
+            "timeout", "uv", "xargs", "find"}
 KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "time"}
 GIT_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace",
                        "--exec-path", "--config-env"}

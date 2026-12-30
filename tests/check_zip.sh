@@ -132,6 +132,23 @@ for c in "cargo build" "cargo test" "cargo clippy -- -D warnings" "cargo fmt"; d
 ok "target/ ignored" "! git status --porcelain | grep -q target"
 
 ;;
+L)
+echo "== L. python: the hint about uv, and the commands of CLAUDE.md on a real foundation"
+mkdir "$W/nouv"; for b in sh cat cp mv rm ls sed awk grep find head tail tr date mkdir mktemp dirname basename chmod touch git python3; do ln -s "$(command -v $b)" "$W/nouv/$b"; done
+"$W/harness/create-new.sh" with-uv --type python --dir "$W" --no-git > "$W/l.out" 2>&1; PATH=$W/nouv "$W/harness/create-new.sh" no-uv --type python --dir "$W" --no-git > "$W/l2.out" 2>&1; rc=$?
+ok "missing uv is reported" "[ $rc -eq 0 ] && grep -q 'uv が見つかりません' '$W/l2.out'"
+command -v uv >/dev/null || { echo "skipped: no uv"; echo "[$1] passed=$pass failed=$fail"; exit $((fail > 0)); }
+ok "no hint with uv" "! grep -q 'uv が見つかりません' '$W/l.out'"
+fresh "$W/py-app"; cd "$W/py-app"; ./create-new.sh --type python >/dev/null 2>&1; cp .gitignore "$W/ignore"; cp README.md "$W/readme"
+{ uv init --package --name py-app . && uv add --dev pytest ruff mypy; } > "$W/l.out" 2>&1 || { echo "skipped: uv could not install the tools (offline?)"; echo "[$1] passed=$pass failed=$fail"; exit $((fail > 0)); }
+printf 'def double(n: int) -> int:\n    return n * 2\n' > src/py_app/core.py
+printf 'from py_app.core import double\n\n\ndef test_double() -> None:\n    assert double(2) == 4\n' > tests/test_core.py
+sed -n 's/^| .* | `\(uv [^`]*\)` |$/\1/p' CLAUDE.md > "$W/cmds"; ok "four commands" "[ \$(wc -l < '$W/cmds') -eq 4 ]"
+while IFS= read -r c; do $c > "$W/l.out" 2>&1 < /dev/null; rc=$?; ok "$c" "[ $rc -eq 0 ]"; done < "$W/cmds"
+ok "uv keeps the project's files" "cmp -s .gitignore '$W/ignore' && cmp -s README.md '$W/readme'"
+ok "caches ignored" "! git status --porcelain --untracked-files=all | grep -qE 'cache|venv|pyc'"
+
+;;
 J)
 echo "== J. the rsync command of the README, run on a clone and on the zip"
 git clone -q "$SRC" "$W/clone"; mkdir "$W/zipped"; unzip -q "$ZIP" -d "$W/zipped"
