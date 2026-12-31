@@ -237,5 +237,11 @@ if ! sh scripts/harness-check.sh ${CHECK_OPTION:+"$CHECK_OPTION"} > "$CHECK_LOG"
 fi
 
 echo "完了。結果: ${REPORT}"
+# These do not stop the loop, so they must not go unnoticed either.
+MANUAL=$(awk '/^- \[.\] / { c = $0 } /^ *- 検証(:|：) *手動/ { print c; print }' "$REQ")
+if [ -n "$MANUAL" ]; then
+  echo "人間が確かめる条件が残っています（要件に「手動:」と書いたもの）:"
+  printf '%s\n' "$MANUAL" | sed 's/^/  /'
+fi
 echo "確認: git log --oneline $(git rev-parse --short "$BASE")..HEAD / git diff --stat $(git rev-parse --short "$BASE") HEAD"
 echo "プッシュは人間が diff を確認してから行ってください。"

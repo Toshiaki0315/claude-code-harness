@@ -57,6 +57,12 @@ t "success"                     ok.json      0 0 "完了。結果:"
 t "success without python3"     ok.json      0 0 "完了。結果:" "$T/nopy"
 t "text mentioning is_error"    mention.json 0 0 "完了。結果:"
 t "all agents ran"              agents.json  0 0 "完了。結果:"
+if grep -q "人間が確かめる" <<<"$out"; then bad "lists conditions for a person where there are none"; fi
+SETUP=$REQ; REQ=requirements/m.md  # conditions for a person do not stop the loop, but are listed
+printf -- '- ID: m\n\n- [ ] 速い\n      - 検証: `cargo test`\n- [ ] 読める\n      - 検証： 手動: 起動して見る\n' > "$REQ"
+t "a condition for a person"    ok.json      0 0 "- 検証： 手動: 起動して見る"
+if ! grep -qF -- '- [ ] 読める' <<<"$out" || grep -q 速い <<<"$out"; then bad "the wrong conditions are listed: $out"; fi
+REQ=$SETUP
 for p in "$T/bin:$PATH" "$T/nopy"; do
   t "an earlier turn said failure" waited.json    0 0 "完了。結果:" "$p"
   t "an earlier turn said success" too-early.json 0 2 "要件を満たせないまま" "$p"

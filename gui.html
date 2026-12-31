@@ -244,7 +244,7 @@
     <label>やらないこと（非スコープ）<span class="hint">1行に1項目。AIが範囲を広げないための明示</span></label>
     <textarea id="fNonScope" placeholder="ポーズメニューは作らない"></textarea>
 
-    <label>受け入れ条件 <span class="hint">最重要。「達成した」と判定できる形で。検証方法も書く</span></label>
+    <label>受け入れ条件 <span class="hint">最重要。「達成した」と判定できる形で。検証方法も書く（人間が確かめる条件は「手動: 手順と期待する結果」）</span></label>
     <div id="critList"></div>
     <button type="button" class="secondary small" id="addCrit">＋ 条件を追加</button>
 
@@ -252,7 +252,7 @@
     <textarea id="fConstraints" placeholder="新規依存ライブラリは追加しない"></textarea>
 
     <label>完了条件 <span class="hint">1行に1項目。通常は初期値のままでよい</span></label>
-    <textarea id="fDone">上記の受け入れ条件が全て達成されている
+    <textarea id="fDone">上記の受け入れ条件が全て達成されている（「手動:」の条件は、人間の確認待ちでよい）
 テスト・lint・型検査が全て通っている
 レビュー指摘（重大度: 高・中）が解消されている
 作業ブランチにコミット済みで、プッシュはしていない</textarea>
@@ -438,7 +438,7 @@ var steps = [
   {icon:"🔍", name:"レビュー", who:"reviewer", cls:"",
    detail:"読み取り専用のレビュー担当が差分を確認し、バグ・要件逸脱・セキュリティ問題を重大度（高／中／低）付きで指摘します。高・中は修正必須です。"},
   {icon:"✅", name:"要件照合", who:"requirements-verifier", cls:"",
-   detail:"読み取り専用の照合担当が、受け入れ条件を1つずつ証拠付きで判定します。証拠が無ければ「達成」にせず「判定不能」とします。実装者の自己申告に依存しないための独立チェックです。"},
+   detail:"読み取り専用の照合担当が、受け入れ条件を1つずつ証拠付きで判定します。証拠が無ければ「達成」にせず「判定不能」とします。検証を「手動:」と書いた条件は「人間の確認待ち」とし、最終報告で確認を頼みます。実装者の自己申告に依存しないための独立チェックです。"},
   {icon:"🔁", name:"修正ループ", who:"メイン（進行役）", cls:"",
    detail:"テスト失敗・レビュー指摘（高・中）・照合NGがあれば、具体的な内容を implementer に渡して修正し、再びテストから回します。最大5反復、同じ失敗が3回続いたら停止して報告します。"},
   {icon:"🛑", name:"プッシュ手前で停止", who:"人間が最終確認", cls:"stop",
