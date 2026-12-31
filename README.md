@@ -773,6 +773,7 @@ Codex では、コマンドに `.env` や `~/.ssh` が出てきたら hook で�
 
 | 日付 | 詰まったこと | 直した内容 | 対象ファイル |
 |---|---|---|---|
+| 2026-12-31 | GitHub Actions に、`actions/checkout@v4` が古い Node.js 20 向けだという警告が出ていた。また、npm 12 は許可していないインストール用スクリプトを動かさないため、そのままの書き方では Claude Code が起動しなくなることが分かった | `actions/checkout` を v7 に上げた。Claude Code を入れるコマンドに `--allow-scripts` を付け、npm の 10・11・12 で起動することを確かめた | .github/workflows/test.yml, README.md |
 | 2026-12-31 | レビューで見つかった小さな穴。`gh pr create` の別名の `gh pr new` と、GitHub 上の main を変える `gh pr merge` を止めていなかった。gui.html が作る `Write(パス)` のルールは、書いても効かなかった。GitHub Actions に uv が無く、`python` のコマンドの確認が毎回省略されていた | `gh pr new` と `gh pr merge` を禁止に加えた。gui.html のツールの選択肢から Write を外し、効かない書き方には注意を出す。GitHub Actions に uv を入れ、確認が省略されたら失敗にする | .claude/settings.json, .claude/hooks/guard-push.sh, .codex/rules/harness.rules, create-new.sh, gui.html, .github/workflows/test.yml, tests/, README.md |
 | 2026-12-31 | 無人モードで、許可の無いコマンドが拒否されて止まっても、どれが拒否されたのかは結果の JSON を開かないと分からなかった。また、ループの指示が `run-loop.sh` と `dev-loop.md` の2か所にあり、片方だけ直すと食い違った | 拒否された操作を、終わったときに一覧で表示する。承認する人がいないことを Claude Code に伝え、同じ操作を繰り返させない（`--permission-prompts none`）。無人モードも `/dev-loop`（Codex では `$dev-loop`）で始め、指示を1か所にした | scripts/run-loop.sh, tests/, README.md |
 | 2026-12-31 | 依存の追加は確認が出るはずだったが、`Cargo.toml` や `pyproject.toml` に直接書くと、次の `cargo build` や `uv run` が確認なしにダウンロードしていた | `rust`・`tauri`・`python` のコマンドと許可リストに `--locked` を付け、ロックファイルと合わなければ止まるようにした。最初の要件で `Cargo.lock` を作る | create-new.sh, CLAUDE.md, .claude/settings.json, .claude/agents/implementer.md, tests/, README.md |
