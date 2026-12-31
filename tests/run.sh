@@ -22,6 +22,7 @@ start hook python3 -I tests/test_hook.py
 start codex python3 -I tests/test_codex.py
 start claude python3 -I tests/test_claude.py
 start run-loop bash tests/test_run_loop.sh
+if command -v node >/dev/null; then start gui node tests/test_gui.js; else start gui echo "skipped: no node (gui)"; fi
 rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done
 
 grep -hE '^NG|^skipped|line [0-9]+:|Traceback|Error:' "$WORK"/log/*
