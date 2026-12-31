@@ -17,7 +17,8 @@
 │   ├── _template.md                 # 要件ファイルのテンプレート
 │   └── example.md                   # 記入例
 ├── docs/
-│   └── harness-loop.md              # 開発ループの手順書（終了条件・失敗時対応）
+│   ├── harness-loop.md              # 開発ループの手順書（終了条件・失敗時対応）
+│   └── claude-code-harness-guide.pptx # 使い方のスライド（配布元だけにある）
 ├── .claude/
 │   ├── settings.json                # 権限設定（許可コマンド／禁止操作）＋hook登録＋プッシュ先の無効化
 │   ├── agents/
