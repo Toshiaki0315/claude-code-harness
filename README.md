@@ -19,12 +19,12 @@
 ├── docs/
 │   └── harness-loop.md              # 開発ループの手順書（終了条件・失敗時対応）
 ├── .claude/
-│   ├── settings.json                # 権限設定（許可コマンド／禁止操作）＋hook登録
+│   ├── settings.json                # 権限設定（許可コマンド／禁止操作）＋hook登録＋プッシュ先の無効化
 │   ├── agents/
 │   │   ├── implementer.md           # 実装担当サブエージェント
 │   │   ├── tester.md                # テスト担当サブエージェント
-│   │   ├── reviewer.md              # レビュー担当（編集ツールなし。範囲は「安全設計」を参照）
-│   │   └── requirements-verifier.md # 要件照合担当（同上）
+│   │   ├── reviewer.md              # レビュー担当（読むツールだけ。Bash も編集ツールも無い）
+│   │   └── requirements-verifier.md # 要件照合担当（編集ツールなし。範囲は「安全設計」を参照）
 │   ├── commands/
 │   │   ├── dev-loop.md              # /dev-loop <要件ファイル> でループ開始
 │   │   └── verify-only.md           # /verify-only <要件ファイル> で照合だけ実行
@@ -70,6 +70,7 @@ claude update      # 最新版に更新する
 claude --version   # 今のバージョンを確認する
 ```
 
+hook が起動できないときにコマンドを止める設定（`onFailure`）には 2.1.295 以降が、
 使用量の上限に達したときの自動再開（後述）には 2.1.234 以降が必要。
 
 ## 新規プロジェクトの始め方
@@ -334,7 +335,7 @@ GitHub の「Download ZIP」や「Source code」も中身は同じだが、`clau
 
    - `--ignore-existing` を付けているので、対象リポジトリに既にあるファイルは上書きされない。
      `CLAUDE.md`、`AGENTS.md`、`.claude/settings.json`、`.codex/` の設定が既にある場合は、
-     必要なセクション（特に「絶対禁止事項」と権限設定）を手でマージすること。
+     必要なセクション（特に「絶対禁止事項」と、権限設定の `env`・`permissions`・`hooks`）を手でマージすること。
    - **`--exclude .git` を外さないこと。** `git clone` したフォルダからコピーすると、
      対象リポジトリの履歴が配布元のものに置き換わる。
    - 対象リポジトリの `.gitignore` に `.harness-logs/` と `.claude/settings.local.json` を追加する。
@@ -371,13 +372,16 @@ GitHub の「Download ZIP」や「Source code」も中身は同じだが、`clau
    要件ファイルはコミットしなくてよい（ループが作業ブランチにコミットする）。
    それ以外に未コミットの変更があると、巻き込みを防ぐため停止する。
 
-3. ループが終わると、作業ブランチ上にコミットができ、最終報告が出る。
+3. ループが終わると、作業ブランチ上に反復ごとのコミットができ、最終報告が出る。
 4. 人間が `git diff main...HEAD` 等で確認し、問題なければ自分でプッシュする。
+   コミットを1つにまとめたい場合は、マージするときに GitHub の「Squash and merge」を選ぶ。
 
 #### 確認画面の読み方
 
 許可していないコマンドを実行するときは、確認画面で止まる。選択肢は Claude Code 本体の文言なので、
 英語のまま変えられない（2.1.358 で確認）。
+要件ファイルや `CLAUDE.md` などを編集するときも止まる。開発ループの途中で出たら、合否の基準が変わろうとしている
+ということなので、内容を確かめる（「安全設計」の「合否の基準」を参照）。
 
 | 表示 | 意味 |
 |---|---|
@@ -446,8 +450,8 @@ scripts/run-loop.sh requirements/2026-12-30-foo.md
 プランには「5時間ごと」と「週ごと」の利用枠があり、使い切るとリセットまで作業が止まる。
 残りは Claude Code の `/usage` で確認できる。長いループを始める前に見ておくとよい。
 
-止まっても、書き込み済みのファイルと作業ブランチは残る。コミットは最後に行うため、
-途中の変更は未コミットのことが多い。経過は `.harness-logs/<要件ID>.md` に残っている。
+止まっても、書き込み済みのファイルと作業ブランチは残る。コミットは反復ごとに行うため、
+未コミットなのは、進行中の反復の変更だけになる。経過は `.harness-logs/<要件ID>.md` に残っている。
 
 **`/dev-loop` や `run-loop.sh` を最初から実行し直さず、続きから再開すること。**
 未コミットの変更が残っていると、巻き込みを防ぐためループは開始時に停止する。
@@ -488,6 +492,7 @@ scripts/run-loop.sh requirements/2026-12-30-foo.md
 
 同じプロジェクトを、Claude Code の代わりに Codex（OpenAI）でも開発できる。要件ファイル、手順、担当の分け方は共通。
 Codex 0.180.0-alpha.5.1（ChatGPT アプリに入っているもの）の macOS 版で、設定の読み込み・hook・担当の起動・コミットを確認している。
+要件ファイルなどを読み取り専用にする設定は、Linux 版の 0.180.0 のサンドボックスで確認した。
 **本物のモデルで開発ループを最後まで流す確認と、ChatGPT アプリの画面での確認はまだしていない。**
 
 | | Claude Code | Codex |
@@ -540,7 +545,7 @@ Codex はコマンドをサンドボックスの中で動かす。許可の一�
 | 外部との通信、プロジェクトの外への書き込み | できない。必要なときは理由付きで確認が出る |
 | 依存の追加、`git merge` / `git rebase` | 毎回、確認が出る |
 | `git push`、`gh pr create`、`gh release`、`git reset --hard`、`git clean`、`sudo` | 規則と hook で止める |
-| `.claude/`、`.codex/`、`.agents/`、`.git/hooks`、`.git/config` の書き換え | できない。必要なときは確認が出る |
+| 要件ファイル、`CLAUDE.md` などの合否の基準、`.claude/`、`.codex/`、`.agents/`、`.git/hooks`、`.git/config` の書き換え | できない。必要なときは確認が出る |
 
 - サンドボックスの中で動かないコマンドは、`.codex/rules/harness.rules` に `decision = "allow"` で書くと、
   確認なしで**サンドボックスの外**で動く。`create-new.sh` が入れるのは、`python` の4つのコマンド（uv はホームフォルダの
@@ -575,11 +580,12 @@ Codex はコマンドをサンドボックスの中で動かす。許可の一�
 
 ## 安全設計（多層防御）
 
-プッシュ禁止は3層で守っている。
+プッシュ禁止は4層で守っている。
 
 1. `CLAUDE.md` の指示（モデルの判断）
 2. `.claude/settings.json` の `permissions.deny`（Claude Code 本体が強制）
 3. `.claude/hooks/guard-push.sh` の PreToolUse hook（コマンドを検査してブロック）
+4. `.claude/settings.json` の `env`（Claude Code から起動した git だけ、プッシュ先のアドレスを無効にする）
 
 hook はコマンドを単語に分けて調べるので、`bash -c 'git push'` や `/usr/bin/git push` も止め、
 コミットメッセージに「git push」と書いただけなら止めない。`python3`（3.8 以上）が無い環境では
@@ -587,15 +593,49 @@ hook はコマンドを単語に分けて調べるので、`bash -c 'git push'` 
 
 Git の alias（設定済みのもの、`-c alias.x=push`）や、`bash <<< 'git push'` も止める。
 
-Codex では、2 が `.codex/rules/harness.rules` に代わり、さらにサンドボックスが外部との通信を止める。
+hook のスクリプトを起動できないとき（実行権限が無い、改行が CRLF になった、など）は、検査なしで通さず、
+コマンドを全て止める（`"onFailure": "block"`）。Bash が何も動かなくなったら、`chmod +x .claude/hooks/guard-push.sh` を試す。
 
-ただし完全ではない。例えばスクリプトファイルや変数を経由した間接実行はすり抜け得る。
+4 は、スクリプトの中の `git push` にも効く。例えば `make test` の中でプッシュしようとしても失敗する。
+自分のターミナルでのプッシュと、`git fetch` や `git pull` には影響しない。次のリモートには効かない。
+
+- アドレスが `https://`、`ssh://`、`git@` 以外で始まるもの（必要なら `env` に組を足し、`GIT_CONFIG_COUNT` を増やす）
+- `remote.<名前>.pushurl` を設定してあるもの
+
+Codex では、2 が `.codex/rules/harness.rules` に、4 がサンドボックス（外部との通信を止める）に代わる。
+
+ただし完全ではない。スクリプトファイルや変数を経由した間接実行は 2 と 3 をすり抜け得るし、4 には上の例外がある。
 **最終防衛線は人間の確認**であり、プッシュ前に必ず diff を見ること。
 より強くしたい場合は、GitHub 側のブランチ保護や、push 権限のないトークンでの運用を検討する。
 
+### 合否の基準
+
+次のファイルは、合否の基準や権限を決めている。実装する側が書き換えられると、条件を緩めて合格できてしまう。
+
+- 要件ファイル（`requirements/`）、`CLAUDE.md`、`AGENTS.md`、`docs/harness-loop.md`
+- `scripts/run-loop.sh`、`scripts/harness-check.sh`、`.claude/`、`.codex/`、`.agents/`
+
+| 書き換える方法 | 対話モード | 無人モード |
+|---|---|---|
+| 編集ツール | 確認が出る（`permissions.ask`） | 拒否する |
+| `rm`、`cp`、`>` など | **確認なしで通るものがある** | 拒否する（`run-loop.sh` が `--disallowedTools` を渡す） |
+| テストやフォーマットのコマンド | 止めていない | 止めないが、終わった後に見つけて終了コード 4 にする |
+
+Codex では、どの方法でもサンドボックスが止める（`.codex/config.toml`）。
+要件ファイルを AI に書かせるときや、ハーネス自体を直すときにも確認が出るので、内容を見て許可する。
+
+### 作業中の変更
+
+反復ごとに作業ブランチへコミットする。未コミットの変更を消す `git checkout`、`git restore`、`git stash` は許可していないので、
+使おうとすると確認が出る（無人モードでは拒否される）。`rm` は編集と同じ扱いで、プロジェクトの中では確認なしに動くが、
+直前のコミットまでは戻せる。
+
 ### 「読み取り専用」の担当の範囲
 
-レビュー担当と照合担当は、次の3つで変更を防いでいる。
+レビュー担当が使えるのは Read / Grep / Glob だけで、Bash も編集ツールも無い。何も変更できない。
+差分は、メインセッションが `.harness-logs/<要件ID>.diff` に書き出して渡す。
+
+照合担当は、テストを実行するために Bash が必要なので、次の3つで変更を防いでいる。
 
 | 手段 | 防げるもの |
 |---|---|
@@ -603,15 +643,20 @@ Codex では、2 が `.codex/rules/harness.rules` に代わり、さらにサン
 | `guard-push.sh` | git の状態を変える操作（add / commit / switch / checkout / stash など） |
 | 担当への指示 | それ以外のファイルの変更（**機械的には止めていない**） |
 
-テストを実行するために Bash は必要なので、`cp` や `mv`、テストやフォーマットのコマンドによる
-ファイルの変更は起こり得る。`/verify-only` も、フォーマットのコマンドがファイルを書き換えることがある。
+そのため、`cp` や `mv`、テストやフォーマットのコマンドによるファイルの変更は起こり得る。
+開発ループでは、照合の前にコミットしてあるので、変わったファイルは `git status` に出る。
+`/verify-only` でも、フォーマットのコマンドがファイルを書き換えることがある。
 変わったファイルは報告に書かれるが、気になる場合は実行の前後に `git status` で確認すること。
 
 Codex には担当ごとに使えるツールを決める設定が無いため、編集（`apply_patch`）も `guard-push.sh` で止めている。
 
 ### `.env` などの秘密情報
 
-`Read(./.env)` の deny は、Read ツールと、`cat` や `head` のような Claude Code が認識できるコマンドに効く。
+どの階層の `.env`、`.env.*`、`*.key`、`*.pem` も、読み取りと作成・編集を禁止している。
+値の入っていない見本（`.env.example`、`.env.sample`、`.env.template`）だけは、`!` で始まる規則で対象から外してある。
+`!` の規則は、外したい規則より後ろに書かないと効かない。
+
+`Read(.env)` などの deny は、Read ツールと、`cat` や `head` のような Claude Code が認識できるコマンドに効く。
 `grep -r` やスクリプトの中からの読み取りには効かない。本物の秘密情報は、開発フォルダに置かないのが確実。
 OS のレベルで防ぎたい場合は、Claude Code のサンドボックス機能を使う。
 
@@ -633,7 +678,10 @@ Codex では、コマンドに `.env` や `~/.ssh` が出てきたら hook で�
   モデルが勝手に起動できないようにしてある。
 - サブエージェント定義の `tools` は許可リスト。省略すると全ツールを継承するので、
   レビュー／照合担当には編集ツールを含めず、`disallowedTools` でも塞いである。
-  Bash は使えるので、防げる範囲は「安全設計」の「読み取り専用の担当の範囲」を参照。
+  防げる範囲は「安全設計」の「読み取り専用の担当の範囲」を参照。
+- macOS と Linux では、`tools` に Bash があると、Grep と Glob は書いてあっても渡されない（2.1.358 で確認）。
+  そのため、Bash を持つ担当には「Grep / Glob が使えなければ `grep` や `find` で探す」と指示してある。
+  Bash を持たないレビュー担当には、Grep と Glob が渡る。
 - `model:` は各エージェントで変更可能。コストを抑えたい場合は tester / verifier を
   `haiku` や `sonnet` に落とす。ただし照合の厳密さはモデル性能に依存する。
 - settings.json の権限ルールは deny → ask → allow の順で評価され、最初に一致したものが勝つ。
@@ -658,6 +706,7 @@ Codex では、コマンドに `.env` や `~/.ssh` が出てきたら hook で�
 4. ハーネスのファイル（`CLAUDE.md`、`.claude/` と `.codex/` 配下、`docs/harness-loop.md` 等）を
    対象に `/dev-loop` を回し、ハーネス自身の仕組みで直す（自己適用）。
    設定ファイルもエージェント定義もただのテキストなので、同じループで扱える。
+   ハーネスのファイルを編集するたびに確認が出るので、対話モードで行う。
 5. 直したら小さな要件で再実行し、詰まりが解消したことを確認してから
    「改善履歴」に1行追記する。
 
@@ -687,6 +736,7 @@ Codex では、コマンドに `.env` や `~/.ssh` が出てきたら hook で�
 
 | 日付 | 詰まったこと | 直した内容 | 対象ファイル |
 |---|---|---|---|
+| 2026-12-31 | 実際に通る操作を調べたところ、意図より緩い所と、必要なことができない所があった。未コミットの作業を `git checkout -- .` や `git stash drop` で確認なしに消せる。実装担当が、要件ファイルや `CLAUDE.md`、Codex の権限設定を書き換えられる。hook の実行権限が外れると、検査なしで通る。`make test` の中の `git push` は実際にプッシュされる。`*.key` を読める。一方で、`.env.example` を作れない。Grep と Glob は担当に渡っておらず、「`grep` ではなく Grep を使う」という指示を守れない | 反復ごとにコミットし、`git checkout`・`git stash`・`git branch` を allow から外した。合否の基準を決めるファイルの編集は確認を必須にし、Codex では読み取り専用にした。hook を起動できなければ止め、Claude Code から起動した git のプッシュ先を無効にした。`.env` は見本だけ使えるようにし、鍵ファイルを禁止に加えた。レビュー担当から Bash を外し、探し方の指示を実際に使えるツールに合わせた | .claude/, .codex/config.toml, CLAUDE.md, AGENTS.md, docs/harness-loop.md, create-new.sh, gui.html, tests/, README.md |
 | 2026-12-31 | 無人モードを、モデルの代わりをするサーバーにつないで調べたところ、担当は既定でバックグラウンドで動くため、長い作業が10分で打ち切られることが分かった。途中の発言を最終報告と取り違えて、成否が逆に出ることもあった。「成功」という自己申告を確かめていないので、何もコミットされていなくても成功として終わっていた | 担当が終わるまで待ち、最終報告だけから成否を読むようにした。成功の報告は、ブランチ・コミット・要件ファイル・担当の動きと、コマンド表の再実行（`scripts/harness-check.sh` を追加）で確かめ、違えば終了コード 4 にする。無人モードでは、要件ファイルとハーネスのファイルの編集を拒否する | scripts/run-loop.sh, scripts/harness-check.sh, create-new.sh, make-zip.sh, docs/harness-loop.md, gui.html, tests/, README.md |
 | 2026-12-31 | Codex で hook を承認するとき、押すキーも、承認できたかの見分け方も書いておらず、未承認のまま次へ進みそうになった | 承認の手順（`t` を押す）と、承認後の表示、`/hooks` での確かめ方を書き足した | README.md |
 | 2026-12-31 | Codex では、`CLAUDE.md` も `.claude/` の設定も読まれず、禁止事項や担当の分け方が効かなかった。Codex の取り込み機能で変換したファイルは、hook の場所がそのパソコンの絶対パスになり、Claude Code 専用の書き方も残っていた | Codex 用の入口・担当・スキル・権限・規則・hook の登録を追加。指示の本文は `CLAUDE.md` と `.claude/` に一本化し、Codex 側は読み替えだけにした。`run-loop.sh --codex` で無人実行もできる。Claude Code の許可範囲は変えていない | AGENTS.md, .codex/, .agents/, .claude/hooks/guard-push.sh, create-new.sh, make-zip.sh, scripts/run-loop.sh, docs/harness-loop.md, gui.html, tests/, README.md |

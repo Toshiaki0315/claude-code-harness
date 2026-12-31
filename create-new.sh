@@ -835,6 +835,7 @@ allow_rule() {
 
 # .claude/settings.json: 種別に合わせて allow / ask を調整して生成する。
 # deny（プッシュ禁止など）は種別によらず固定。
+# The type generic gets exactly the file of the master (tests/check_zip.sh compares them).
 write_settings() {
   ALLOW_EXTRA=""
   ASK_EXTRA=""
@@ -932,6 +933,15 @@ write_settings() {
   cat > .claude/settings.json <<EOF
 {
   "\$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "env": {
+    "GIT_CONFIG_COUNT": "3",
+    "GIT_CONFIG_KEY_0": "url.push-disabled://.pushInsteadOf",
+    "GIT_CONFIG_VALUE_0": "https://",
+    "GIT_CONFIG_KEY_1": "url.push-disabled://.pushInsteadOf",
+    "GIT_CONFIG_VALUE_1": "ssh://",
+    "GIT_CONFIG_KEY_2": "url.push-disabled://.pushInsteadOf",
+    "GIT_CONFIG_VALUE_2": "git@"
+  },
   "permissions": {
     "defaultMode": "acceptEdits",
     "allow": [
@@ -939,18 +949,23 @@ write_settings() {
       "Bash(git diff:*)",
       "Bash(git log:*)",
       "Bash(git show:*)",
-      "Bash(git branch:*)",
       "Bash(git switch:*)",
-      "Bash(git checkout:*)",
       "Bash(git add:*)",
       "Bash(git commit:*)",
-      "Bash(git stash:*)",
       "Bash(mkdir:*)",
 ${ALLOW_EXTRA}      "Bash(ls:*)"
     ],
     "ask": [
 ${ASK_EXTRA}      "Bash(git merge:*)",
-      "Bash(git rebase:*)"
+      "Bash(git rebase:*)",
+      "Edit(/requirements/**)",
+      "Edit(/CLAUDE.md)",
+      "Edit(/AGENTS.md)",
+      "Edit(/.codex/**)",
+      "Edit(/.agents/**)",
+      "Edit(/docs/harness-loop.md)",
+      "Edit(/scripts/run-loop.sh)",
+      "Edit(/scripts/harness-check.sh)"
     ],
     "deny": [
       "Bash(git push:*)",
@@ -959,8 +974,13 @@ ${ASK_EXTRA}      "Bash(git merge:*)",
       "Bash(git reset --hard:*)",
       "Bash(git clean:*)",
       "Bash(sudo:*)",
-      "Read(./.env)",
-      "Read(./.env.*)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(!.env.example)",
+      "Read(!.env.sample)",
+      "Read(!.env.template)",
+      "Read(*.key)",
+      "Read(*.pem)",
       "Read(~/.ssh/**)"
     ]
   },
@@ -971,7 +991,8 @@ ${ASK_EXTRA}      "Bash(git merge:*)",
         "hooks": [
           {
             "type": "command",
-            "command": "\"\$CLAUDE_PROJECT_DIR/.claude/hooks/guard-push.sh\""
+            "command": "\"\$CLAUDE_PROJECT_DIR/.claude/hooks/guard-push.sh\"",
+            "onFailure": "block"
           }
         ]
       }

@@ -30,10 +30,11 @@ for t in ${1#A-}; do
   ok "$t harness readme kept" "head -1 docs/harness-readme.md | grep -q ハーネス"
   ok "$t setup requirement committed" "git ls-files --error-unmatch requirements/$D-setup.md >/dev/null 2>&1"
   ok "$t scripts executable" "[ -x scripts/run-loop.sh ] && [ -x scripts/harness-check.sh ] && [ -x .claude/hooks/guard-push.sh ]"
-  ok "$t descriptions in Japanese" "[ \$(grep -lF '必ず日本語で付ける' CLAUDE.md .claude/agents/*.md | wc -l) -eq 5 ]"
+  ok "$t descriptions in Japanese" "[ \$(grep -lF '必ず日本語で付ける' CLAUDE.md .claude/agents/*.md | wc -l) -eq 4 ]"  # the reviewer runs no commands
   ok "$t no other remote" "[ -z \"\$(git remote)\" ]"
   ( cd "$W" && mkdir -p "n-$t" && ./harness/create-new.sh my-app --type $t --dir "$W/n-$t" >/dev/null 2>"$W/n-$t.err" )
   ok "$t named = in place" "[ \"\$(diff -r -x .git '$W/n-$t/my-app' . | grep -E '^([<>]|Only|Binary)')\" = '> /claude-code-harness*.zip' ]"
+  if [ $t = generic ]; then ok "settings.json = the one of the master" "cmp .claude/settings.json '$SRC/.claude/settings.json'"; fi
   if [ $t != generic ]; then ok "$t setup has no placeholder" "! grep -q '{{' requirements/$D-setup.md"; fi
 done
 

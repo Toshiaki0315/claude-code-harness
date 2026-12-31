@@ -138,7 +138,7 @@
       <h3>🔍 reviewer（レビュー）</h3>
       <span class="badge readonly">読み取り専用</span><span class="badge">model: inherit</span>
       <p>差分をレビューし、バグ・要件逸脱・セキュリティ問題を重大度（高／中／低）付きで指摘する。
-      ファイルは一切変更しない。</p>
+      読むツールだけを持ち、Bash も使えないので、ファイルを変更できない。</p>
     </div>
     <div class="card">
       <h3>✅ requirements-verifier（要件照合）</h3>
@@ -176,12 +176,12 @@
     <tr><td class="allow"><strong>allow</strong></td><td>確認なしで実行してよい</td>
         <td><code>git status / diff / add / commit</code>、<code>cargo test</code>、<code>npm test</code> など</td></tr>
     <tr><td class="ask"><strong>ask</strong></td><td>毎回人間に確認する</td>
-        <td><code>npm install</code>、<code>cargo add</code>（依存追加）、<code>git merge / rebase</code></td></tr>
+        <td><code>npm install</code>、<code>cargo add</code>（依存追加）、<code>git merge / rebase</code>、要件ファイルや <code>CLAUDE.md</code> の編集</td></tr>
     <tr><td class="deny"><strong>deny</strong></td><td>実行禁止</td>
-        <td><code>git push</code>、<code>gh pr create</code>、<code>git reset --hard</code>、<code>.env</code> の読み取り</td></tr>
+        <td><code>git push</code>、<code>gh pr create</code>、<code>git reset --hard</code>、<code>.env</code> や鍵ファイルの読み取り</td></tr>
   </table>
-  <p class="lead" style="margin-top:12px">プッシュ禁止は3層で守っています：
-  ① CLAUDE.md の指示 → ② settings.json の deny → ③ PreToolUse hook によるコマンド検査。
+  <p class="lead" style="margin-top:12px">プッシュ禁止は4層で守っています：
+  ① CLAUDE.md の指示 → ② settings.json の deny → ③ PreToolUse hook によるコマンド検査 → ④ git のプッシュ先の無効化（settings.json の env）。
   それでも完全ではないため、<strong>プッシュ前の diff 確認が最終防衛線</strong>です。
   Codex の権限は <code>.codex/</code> に別に書きます（ハーネスの README「Codex で使う」を参照）。</p>
 
@@ -434,7 +434,7 @@ var steps = [
   {icon:"🛠", name:"実装", who:"implementer", cls:"",
    detail:"実装担当サブエージェントがスコープ内だけを実装します。テストを弱めること、要件に無い機能追加は禁止。仕様判断が必要な点は報告に挙げます。"},
   {icon:"🧪", name:"テスト", who:"tester", cls:"",
-   detail:"テスト担当がテスト・lint・型検査を全て実行。受け入れ条件に対応するテストが無ければ追加します。実装コードは直さず、失敗原因の切り分けまでを行います。"},
+   detail:"テスト担当がテスト・lint・型検査を全て実行。受け入れ条件に対応するテストが無ければ追加します。実装コードは直さず、失敗原因の切り分けまでを行います。終わるたびに、ここまでの変更を作業ブランチにコミットします。"},
   {icon:"🔍", name:"レビュー", who:"reviewer", cls:"",
    detail:"読み取り専用のレビュー担当が差分を確認し、バグ・要件逸脱・セキュリティ問題を重大度（高／中／低）付きで指摘します。高・中は修正必須です。"},
   {icon:"✅", name:"要件照合", who:"requirements-verifier", cls:"",
@@ -442,7 +442,7 @@ var steps = [
   {icon:"🔁", name:"修正ループ", who:"メイン（進行役）", cls:"",
    detail:"テスト失敗・レビュー指摘（高・中）・照合NGがあれば、具体的な内容を implementer に渡して修正し、再びテストから回します。最大5反復、同じ失敗が3回続いたら停止して報告します。"},
   {icon:"🛑", name:"プッシュ手前で停止", who:"人間が最終確認", cls:"stop",
-   detail:"全て通過したらローカルコミットして最終報告を出します。git push は絶対にしません（指示・権限設定・hookの3層で禁止）。人間が diff を確認してから自分でプッシュします。"}
+   detail:"全て通過したら、残りの変更をコミットして最終報告を出します。git push は絶対にしません（指示・権限設定・hook・プッシュ先の無効化の4層で禁止）。人間が diff を確認してから自分でプッシュします。"}
 ];
 
 var flow = document.getElementById("flow");

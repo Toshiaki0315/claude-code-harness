@@ -10,8 +10,12 @@
   `gh pr create` などの外部送信も同様に禁止。
 - main / master ブランチへの直接コミットをしない。
 - `git reset --hard`、`git clean -fd`、強制プッシュ等の破壊的操作をしない。
+  `git checkout -- <ファイル>` や `git stash drop` で、未コミットの変更を消すこともしない。
 - テストを削除・skip・期待値を緩めて「通す」ことをしない。
   テスト自体が誤っていると判断した場合は、変更せず理由を報告する。
+- 合否の基準を、開発ループの中で書き換えない（要件ファイル、`CLAUDE.md`、`AGENTS.md`、
+  `docs/harness-loop.md`、`scripts/run-loop.sh`、`scripts/harness-check.sh`）。
+  基準の側に問題があると判断した場合は、変更せず理由を報告する。
 - 要件に書かれていない機能追加・仕様変更を勝手にしない。
   必要だと判断したら、実装せず報告に「提案」として書く。
 - `.env`、鍵ファイル、認証情報を読まない・コミットしない。
@@ -27,6 +31,7 @@
 | サブエージェントに委譲する | `.codex/agents/` にある同じ名前の担当（`implementer`、`tester`、`reviewer`、`requirements-verifier`）を起動して任せる。開発ループでは、必ず起動すること。担当自身は、さらに担当を起動しない |
 | Bash ツールの `description` を日本語で付ける | 承認を求めるときの理由（`justification`）を、日本語の1行で書く。何をするかと、書き換え・インストール・通信の有無を入れる |
 | Read / Grep / Glob、Write / Edit ツールを使う | ファイルを読む・探すときは `cat` や `rg`、編集は `apply_patch` を使う |
+| Bash は使えない（`reviewer`） | ファイルを読む・探すためのコマンドだけを使う |
 | `.claude/settings.json` の allow / ask / deny | `.codex/config.toml` と `.codex/rules/harness.rules` |
 
 ## Codex でのコマンドの実行

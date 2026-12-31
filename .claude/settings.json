@@ -1,1 +1,81 @@
-{"$schema":"https://json.schemastore.org/claude-code-settings.json","hooks":{"PreToolUse":[{"hooks":[{"command":"\"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-push.sh\"","type":"command"}],"matcher":"Bash"}]},"permissions":{"allow":["Bash(git status:*)","Bash(git diff:*)","Bash(git log:*)","Bash(git show:*)","Bash(git branch:*)","Bash(git switch:*)","Bash(git checkout:*)","Bash(git add:*)","Bash(git commit:*)","Bash(git stash:*)","Bash(ls:*)","Bash(mkdir:*)","Bash(cargo test:*)","Bash(cargo build:*)","Bash(cargo clippy:*)","Bash(cargo fmt:*)","Bash(npm test:*)","Bash(npm run build:*)","Bash(npm run lint:*)","Bash(npm run typecheck:*)","Bash(npx tsc:*)","Bash(make test:*)","Bash(make build:*)"],"ask":["Bash(npm install:*)","Bash(cargo add:*)","Bash(git merge:*)","Bash(git rebase:*)"],"defaultMode":"acceptEdits","deny":["Bash(git push:*)","Bash(gh pr create:*)","Bash(gh release:*)","Bash(git reset --hard:*)","Bash(git clean:*)","Bash(sudo:*)","Read(./.env)","Read(./.env.*)","Read(~/.ssh/**)"]}}
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "env": {
+    "GIT_CONFIG_COUNT": "3",
+    "GIT_CONFIG_KEY_0": "url.push-disabled://.pushInsteadOf",
+    "GIT_CONFIG_VALUE_0": "https://",
+    "GIT_CONFIG_KEY_1": "url.push-disabled://.pushInsteadOf",
+    "GIT_CONFIG_VALUE_1": "ssh://",
+    "GIT_CONFIG_KEY_2": "url.push-disabled://.pushInsteadOf",
+    "GIT_CONFIG_VALUE_2": "git@"
+  },
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git switch:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(mkdir:*)",
+      "Bash(cargo test:*)",
+      "Bash(cargo build:*)",
+      "Bash(cargo clippy:*)",
+      "Bash(cargo fmt:*)",
+      "Bash(npm test:*)",
+      "Bash(npm run build:*)",
+      "Bash(npm run lint:*)",
+      "Bash(npm run typecheck:*)",
+      "Bash(npx tsc:*)",
+      "Bash(make test:*)",
+      "Bash(make build:*)",
+      "Bash(ls:*)"
+    ],
+    "ask": [
+      "Bash(npm install:*)",
+      "Bash(cargo add:*)",
+      "Bash(git merge:*)",
+      "Bash(git rebase:*)",
+      "Edit(/requirements/**)",
+      "Edit(/CLAUDE.md)",
+      "Edit(/AGENTS.md)",
+      "Edit(/.codex/**)",
+      "Edit(/.agents/**)",
+      "Edit(/docs/harness-loop.md)",
+      "Edit(/scripts/run-loop.sh)",
+      "Edit(/scripts/harness-check.sh)"
+    ],
+    "deny": [
+      "Bash(git push:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh release:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean:*)",
+      "Bash(sudo:*)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(!.env.example)",
+      "Read(!.env.sample)",
+      "Read(!.env.template)",
+      "Read(*.key)",
+      "Read(*.pem)",
+      "Read(~/.ssh/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-push.sh\"",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

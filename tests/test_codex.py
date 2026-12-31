@@ -60,7 +60,13 @@ if tomllib:
     # sandbox_mode would replace the permissions profile without a word.
     ok("config: a person approves", c["approval_policy"] == "on-request" and c["approvals_reviewer"] == "user" and "sandbox_mode" not in c)
     ok("config: no network", p["extends"] == ":workspace" and "network" not in p)
-    ok("config: protected paths", p["filesystem"][":workspace_roots"] == {".git": "write", ".git/hooks": "read", ".git/config": "read", ".claude": "read"})
+    # What Claude Code asks about before it edits is read-only here, and run-loop.sh knows the
+    # same list. The sandbox protects .codex and .agents by itself.
+    ask = json.loads(read(d / ".claude/settings.json"))["permissions"]["ask"]
+    guarded = {m.group(1) for m in (re.fullmatch(r"Edit\(/(.*?)(?:/\*\*)?\)", e) for e in ask) if m} | {".claude"}
+    ok("config: protected paths", p["filesystem"][":workspace_roots"] == {".git": "write", ".git/hooks": "read", ".git/config": "read", **{g: "read" for g in guarded - {".codex", ".agents"}}}, guarded)
+    loop = re.search(r'^GUARDED="(.*?)"', read(d / "scripts/run-loop.sh"), re.S | re.M).group(1).split()
+    ok("run-loop.sh: the same protected paths", set(loop) == guarded, set(loop) ^ guarded)
 
 for name in ("dev-loop", "verify-only"):
     s = d / ".agents/skills" / name; text = read(s / "SKILL.md"); command = f".claude/commands/{name}.md"
