@@ -8,6 +8,10 @@ trap 'chmod -R u+rwX "$WORK"; rm -rf "$WORK"' EXIT
 # Personal git settings (signing, hooks, templates) must not influence the result.
 printf '[user]\n\tname = Test\n\temail = test@example.com\n' > "$WORK/gitconfig"
 export GIT_CONFIG_GLOBAL=$WORK/gitconfig GIT_CONFIG_SYSTEM=/dev/null
+# Inside Claude Code, "env" in .claude/settings.json keeps git from sending anything. The tests need
+# a starting point without that, as in a terminal: they send only to repositories in $WORK, and
+# check that the harness sets the block again by itself.
+unset GIT_CONFIG_COUNT
 ./make-zip.sh || exit 1
 
 mkdir "$WORK/log"; pids=()
