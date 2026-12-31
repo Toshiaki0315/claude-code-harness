@@ -115,7 +115,7 @@ for f in CLAUDE.md AGENTS.md README.md gui.html \
          .codex/agents/reviewer.toml .codex/agents/requirements-verifier.toml \
          .agents/skills/dev-loop/SKILL.md .agents/skills/dev-loop/agents/openai.yaml \
          .agents/skills/verify-only/SKILL.md .agents/skills/verify-only/agents/openai.yaml \
-         .claude/hooks/guard-push.sh scripts/run-loop.sh; do
+         .claude/hooks/guard-push.sh scripts/run-loop.sh scripts/harness-check.sh; do
   if [ ! -f "$SCRIPT_DIR/$f" ]; then
     echo "エラー: テンプレートが見つかりません: $SCRIPT_DIR/$f" >&2
     echo "create-new.sh はハーネス一式と同じフォルダから実行してください。" >&2
@@ -550,6 +550,7 @@ generate() {
   cp "$SCRIPT_DIR/.claude/commands/verify-only.md" .claude/commands/verify-only.md
   cp "$SCRIPT_DIR/.claude/hooks/guard-push.sh" .claude/hooks/guard-push.sh
   cp "$SCRIPT_DIR/scripts/run-loop.sh" scripts/run-loop.sh
+  cp "$SCRIPT_DIR/scripts/harness-check.sh" scripts/harness-check.sh
   # Codex: thin files that point to CLAUDE.md and .claude/, so nothing here needs filling in.
   cp "$SCRIPT_DIR/AGENTS.md" AGENTS.md
   for f in config.toml hooks.json rules/harness.rules agents/implementer.toml agents/tester.toml \
@@ -561,7 +562,7 @@ generate() {
     mkdir -p "$(dirname -- ".agents/skills/$f")"
     cp "$SCRIPT_DIR/.agents/skills/$f" ".agents/skills/$f"
   done
-  chmod +x .claude/hooks/guard-push.sh scripts/run-loop.sh
+  chmod +x .claude/hooks/guard-push.sh scripts/run-loop.sh scripts/harness-check.sh
 
   # 種別ごとのディレクトリ（EXTRA_DIRS は tauri の crates/ tests/ 等）
   for d in "$DIR1" "$DIR2" $EXTRA_DIRS; do
@@ -674,7 +675,9 @@ write_setup_requirement() {
       ;;
     typescript)
       SETUP_SCOPE='- `package.json`（scripts に build / test / typecheck / format を定義）と `tsconfig.json` を作る
-- `npm test` は監視モードにせず、1回実行して終了する設定にする'
+- `npm test` は監視モードにせず、1回実行して終了する設定にする
+- `prettier` はハーネスのファイルと文書も書き換えるため、対象から外す
+  （`.prettierignore` に `*.md`、`gui.html`、`.claude/`、`.codex/`、`.agents/` を書く）'
       SETUP_DEPS='- 追加してよい依存は、開発用の `typescript`、`vitest`、`prettier`、`@types/node` のみ'
       if [ -n "$FRAMEWORK" ]; then
         SETUP_DEPS="- 追加してよい依存は、${FRAMEWORK} を使うのに必要な公式パッケージ（型定義を含む）と、
@@ -685,7 +688,9 @@ write_setup_requirement() {
       SETUP_SCOPE='- Tauri v2 の最小アプリ（`package.json`、`src/`、`src-tauri/`）を作る
 - 公式雛形（`npm create tauri-app@latest`）を使う場合は、別フォルダに生成してから取り込む
 - `package.json` の scripts に build / test / typecheck / format を定義する
-- `npm test` は監視モードにせず、1回実行して終了する設定にする'
+- `npm test` は監視モードにせず、1回実行して終了する設定にする
+- `prettier` はハーネスのファイルと文書も書き換えるため、対象から外す
+  （`.prettierignore` に `*.md`、`gui.html`、`.claude/`、`.codex/`、`.agents/` を書く）'
       SETUP_DEPS='- 追加してよい依存は、公式雛形（vanilla-ts）に含まれるものと、開発用の `vitest`、`prettier` のみ
 - Tauri の権限（capabilities）は公式雛形の初期値から広げない'
       SETUP_EXTRA_CHECKS='- [ ] Rust 側のテストと lint が通る
@@ -790,7 +795,7 @@ $SETUP_SCOPE
 ## やらないこと（非スコープ）
 
 - アプリ固有の機能は作らない
-- ハーネスのファイル（CLAUDE.md、AGENTS.md、.claude/、.codex/、.agents/、docs/、scripts/run-loop.sh、gui.html）は変更しない
+- ハーネスのファイル（CLAUDE.md、AGENTS.md、.claude/、.codex/、.agents/、docs/、scripts/run-loop.sh、scripts/harness-check.sh、gui.html）は変更しない
 
 ## 受け入れ条件
 
@@ -1136,9 +1141,9 @@ echo "  docs/（harness-loop.md, harness-readme.md）"
 echo "  .claude/（agents 4種, commands 2種, settings.json, hooks/guard-push.sh）"
 echo "  .codex/ と .agents/（Codex 用。担当4種, スキル2種, 権限と規則, hook の登録）"
 if [ -n "$EXTRA_DIRS" ]; then
-  echo "  scripts/run-loop.sh / $DIR1 / $DIR2 / $EXTRA_DIRS"
+  echo "  scripts/（run-loop.sh, harness-check.sh） / $DIR1 / $DIR2 / $EXTRA_DIRS"
 else
-  echo "  scripts/run-loop.sh / $DIR1 / $DIR2"
+  echo "  scripts/（run-loop.sh, harness-check.sh） / $DIR1 / $DIR2"
 fi
 echo
 

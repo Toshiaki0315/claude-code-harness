@@ -9,7 +9,7 @@ pass=0; fail=0
 ok() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "NG: $1   [$2]"; fi; }
 fresh() { rm -rf "$1"; mkdir -p "$1"; unzip -q "$ZIP" -d "$1"; }
 D=$(date +%Y-%m-%d)
-mkdir bin; printf '#!/bin/sh\necho HARNESS_RESULT=success\n' > bin/claude; chmod +x bin/claude
+mkdir bin
 
 export PATH="$W/bin:$PATH"
 fresh "$W/harness"
@@ -29,7 +29,7 @@ for t in ${1#A-}; do
   ok "$t project name" "grep -q '^- 名前: my-app$' CLAUDE.md && head -1 README.md | grep -q '^# my-app$'"
   ok "$t harness readme kept" "head -1 docs/harness-readme.md | grep -q ハーネス"
   ok "$t setup requirement committed" "git ls-files --error-unmatch requirements/$D-setup.md >/dev/null 2>&1"
-  ok "$t scripts executable" "[ -x scripts/run-loop.sh ] && [ -x .claude/hooks/guard-push.sh ]"
+  ok "$t scripts executable" "[ -x scripts/run-loop.sh ] && [ -x scripts/harness-check.sh ] && [ -x .claude/hooks/guard-push.sh ]"
   ok "$t descriptions in Japanese" "[ \$(grep -lF '必ず日本語で付ける' CLAUDE.md .claude/agents/*.md | wc -l) -eq 5 ]"
   ok "$t no other remote" "[ -z \"\$(git remote)\" ]"
   ( cd "$W" && mkdir -p "n-$t" && ./harness/create-new.sh my-app --type $t --dir "$W/n-$t" >/dev/null 2>"$W/n-$t.err" )
@@ -41,10 +41,14 @@ done
 ;;
 B)
 echo "== B. run-loop.sh with an uncommitted requirement (stub claude)"
+printf '#!/bin/sh\ngit switch -qc harness/x; echo 1 > src/a.ts; git add -A; git commit -qm x; echo HARNESS_RESULT=success\n' > "$W/bin/claude"
+printf '#!/bin/sh\n' > "$W/bin/npm"; chmod +x "$W/bin/claude" "$W/bin/npm"
 fresh "$W/my-app"; cd "$W/my-app"; ./create-new.sh --type typescript >/dev/null
-cp requirements/example.md "requirements/要件 1.md"
 for r in "requirements/要件 1.md" "./requirements/要件 1.md" "$PWD/requirements/要件 1.md"; do
-  scripts/run-loop.sh "$r" >/dev/null 2>&1; rc=$?; ok "only requirement dirty: $r" "[ $rc -eq 0 ]"; done
+  cp requirements/example.md "requirements/要件 1.md"
+  scripts/run-loop.sh "$r" >/dev/null 2>"$W/b.err"; rc=$?; ok "only requirement dirty: $r" "[ $rc -eq 0 ] && [ ! -s '$W/b.err' ]"
+  git switch -q main; git branch -qD harness/x; done
+cp requirements/example.md "requirements/要件 1.md"
 echo x > stray.txt; scripts/run-loop.sh "requirements/要件 1.md" >/dev/null 2>"$W/b.err"; rc=$?
 ok "stray file stops" "[ $rc -eq 1 ] && grep -q stray.txt '$W/b.err'"; rm stray.txt
 echo >> CLAUDE.md; scripts/run-loop.sh "requirements/要件 1.md" >/dev/null 2>&1; rc=$?; ok "modified CLAUDE.md stops" "[ $rc -eq 1 ]"
@@ -131,6 +135,8 @@ fresh "$W/i-app"; cd "$W/i-app"; ./create-new.sh --type rust >/dev/null 2>&1
 cargo init --offline --quiet >/dev/null 2>&1; printf '\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn works() {\n        assert_eq!(1 + 1, 2);\n    }\n}\n' >> src/main.rs
 for c in "cargo build" "cargo test" "cargo clippy -- -D warnings" "cargo fmt"; do $c >"$W/i.out" 2>&1; rc=$?; ok "$c" "[ $rc -eq 0 ]"; done
 ok "target/ ignored" "! git status --porcelain | grep -q target"
+ok "harness-check.sh" "scripts/harness-check.sh > '$W/i.out' && [ \$(grep -c '^OK' '$W/i.out') -eq 3 ]"
+sed -i.bak 's/1 + 1, 2/1 + 1, 3/' src/main.rs; ok "harness-check.sh: a failing test" "! scripts/harness-check.sh > '$W/i.out' 2>&1 && grep -q '^NG: cargo test' '$W/i.out'"
 
 ;;
 L)
@@ -150,6 +156,7 @@ X=$(sed -n 's/.*`\(exclude = [^`]*\)`.*/\1/p' "$R"); ok "requirement: markdown" 
 printf '\n[tool.ruff.format]\n%s\n' "$X" >> pyproject.toml; printf '```python\nx = {  "a":1 }\n```\n' > docs/note.md; cp docs/note.md "$W/note"
 sed -n 's/^| .* | `\(uv [^`]*\)` |$/\1/p' CLAUDE.md > "$W/cmds"; ok "four commands" "[ \$(wc -l < '$W/cmds') -eq 4 ]"
 while IFS= read -r c; do $c > "$W/l.out" 2>&1 < /dev/null; rc=$?; ok "$c" "[ $rc -eq 0 ]"; done < "$W/cmds"
+ok "harness-check.sh" "scripts/harness-check.sh > '$W/l.out' 2>&1 && [ \$(grep -c '^OK' '$W/l.out') -eq 3 ]"
 ok "uv keeps the project's files" "cmp -s .gitignore '$W/ignore' && cmp -s README.md '$W/readme'"
 ok "documents not reformatted" "cmp -s docs/note.md '$W/note'"
 ok "importable outside the tests" "grep -q uv_build pyproject.toml && ! grep -q pythonpath pyproject.toml && uv run python -c 'import py_app.core'"
@@ -167,7 +174,7 @@ for from in clone zipped; do
   ok "$from: rc" "[ $rc -eq 0 ]"
   ok "$from: history kept" "[ \$(git -C '$t' rev-parse HEAD) = $head ] && [ -z \"\$(git -C '$t' remote)\" ]"
   ok "$from: user's files kept" "[ -z \"\$(git -C '$t' status --porcelain | grep -v '^??')\" ]"
-  ok "$from: harness copied" "[ -x '$t/.claude/hooks/guard-push.sh' ] && [ -f '$t/docs/harness-loop.md' ]"
+  ok "$from: harness copied" "[ -x '$t/.claude/hooks/guard-push.sh' ] && [ -x '$t/scripts/harness-check.sh' ] && [ -f '$t/docs/harness-loop.md' ]"
   ok "$from: codex files copied" "[ -f '$t/AGENTS.md' ] && [ -f '$t/.codex/rules/harness.rules' ] && [ -f '$t/.agents/skills/dev-loop/SKILL.md' ]"
   ok "$from: nothing of the master copy" "! ls -A '$t' | grep -qE '^(create-new.sh|make-zip.sh|tests|.github|.gitattributes|dist)\$'"
 done

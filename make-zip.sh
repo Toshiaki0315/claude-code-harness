@@ -19,6 +19,7 @@ requirements/_template.md
 requirements/example.md
 docs/harness-loop.md
 scripts/run-loop.sh
+scripts/harness-check.sh
 .claude/settings.json
 .claude/agents/implementer.md
 .claude/agents/tester.md
@@ -58,7 +59,7 @@ TMP=$(mktemp -d "${TMPDIR:-/tmp}/harness-zip.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT
 trap 'exit 130' INT TERM
 
-chmod +x create-new.sh scripts/run-loop.sh .claude/hooks/guard-push.sh
+chmod +x create-new.sh scripts/run-loop.sh scripts/harness-check.sh .claude/hooks/guard-push.sh
 printf '%s\n' "$FILES" | zip -q -X "$TMP/harness.zip" -@
 
 # Rehearse the real use before replacing the previous zip: extract and initialise.

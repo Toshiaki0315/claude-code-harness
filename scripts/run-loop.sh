@@ -17,7 +17,15 @@
 # 環境変数（Claude Code だけ。Codex には同じ上限が無い）:
 # - MAX_TURNS   : ターン数上限（既定 200）
 # - MAX_BUDGET  : 予算上限 USD（既定 10。空にしても 10 のまま。増やすときは金額を指定する）
+# - BASH_DEFAULT_TIMEOUT_MS : 1つのコマンドを打ち切るまでのミリ秒（既定 600000 = 10分）
+#
+# 終了コード: 0 成功 / 2 要件を満たせず終了 / 3 結果の行が無い /
+#             4 成功という報告が実際の状態と食い違う / それ以外 途中で止まった
 set -eu
+
+# 合否の基準と権限を決めるファイル。ループの中では書き換えさせない。
+GUARDED="requirements CLAUDE.md AGENTS.md .claude .codex .agents
+docs/harness-loop.md scripts/run-loop.sh scripts/harness-check.sh"
 
 AI=claude
 AI_NAME="Claude Code"
@@ -33,6 +41,15 @@ if ! command -v "$AI" >/dev/null 2>&1; then
   echo "エラー: $AI コマンドが見つかりません。$AI_NAME をインストールしてください。" >&2
   exit 1
 fi
+
+# Settings, hooks and the rules for GUARDED only apply when the AI starts in the folder that has them.
+REQ="$(CDPATH='' cd -- "$(dirname -- "$REQ")" && pwd -P)/$(basename -- "$REQ")"
+CDPATH='' cd -- "$(dirname -- "$0")/.."
+ROOT=$(pwd -P)
+case "$REQ" in
+  "$ROOT"/*) REQ=${REQ#"$ROOT"/} ;;
+  *) echo "エラー: 要件ファイルが、このスクリプトのあるプロジェクト（${ROOT}）の中にありません。" >&2; exit 1 ;;
+esac
 
 # Codex silently ignores .codex/ in a folder that is not trusted, and the loop would only
 # find out at its first commit. Opening .git/HEAD for appending changes nothing.
@@ -52,6 +69,12 @@ if [ -n "$DIRTY" ]; then
   printf '%s\n' "$DIRTY" >&2
   exit 1
 fi
+
+# What a reported success is compared with afterwards.
+START=$(git rev-parse HEAD)
+START_BRANCH=$(git branch --show-current)
+BRANCHES=$(git for-each-ref --format='%(refname) %(objectname)' refs/heads)
+REQ_SUM=$(git hash-object -- "$REQ")
 
 mkdir -p .harness-logs
 STAMP=$(date +%Y%m%d-%H%M%S)
@@ -93,16 +116,19 @@ if [ "$AI" = codex ]; then
   if [ ! -e "$HOOK_MARK" ]; then
     echo "警告: Codex の hook が一度も動いていません。codex を起動し、/hooks で内容を確認して承認してください。" >&2
   fi
-elif [ -n "$MAX_BUDGET" ]; then
+else
+  # Agents start in the background by default, and `claude -p` stops them 10 minutes after the
+  # last message. Make it wait for them. A long command can then no longer move to the
+  # background either, so it gets more time than the usual 2 minutes.
+  export CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1
+  export BASH_DEFAULT_TIMEOUT_MS="${BASH_DEFAULT_TIMEOUT_MS:-600000}"
+  set --
+  for f in $GUARDED; do set -- "$@" "Edit(./$f)"; done
   claude -p "$PROMPT" \
     --permission-mode acceptEdits \
     --max-turns "$MAX_TURNS" \
     --max-budget-usd "$MAX_BUDGET" \
-    --output-format json > "$LOG" || RC=$?
-else
-  claude -p "$PROMPT" \
-    --permission-mode acceptEdits \
-    --max-turns "$MAX_TURNS" \
+    --disallowedTools "$@" \
     --output-format json > "$LOG" || RC=$?
 fi
 
@@ -131,8 +157,19 @@ print(": ".join(x for x in ("" if kind == "success" else kind, text) if x))
   exit "$RC"
 fi
 
+# The log of Claude Code may also hold the texts of earlier turns (earlier_results), and after
+# the final report at that. They must not be taken for it.
+final_report() {
+  if [ "$AI" = codex ]; then cat "$REPORT"; return; fi
+  python3 -I -c '
+import json, sys
+sys.stdout.reconfigure(encoding="utf-8")
+print(json.load(open(sys.argv[1], encoding="utf-8")).get("result") or "")
+' "$LOG" || sed 's/"earlier_results":\[.*//' "$LOG"  # no python3
+}
+
 # A normal exit only means that the session ended: the loop itself may have given up.
-RESULT=$(grep -oE 'HARNESS_RESULT=(success|failure)' "$REPORT" 2>/dev/null | tail -n 1 || true)
+RESULT=$(final_report 2>/dev/null | grep -oE 'HARNESS_RESULT=(success|failure)' | tail -n 1 || true)
 case "$RESULT" in
   HARNESS_RESULT=success) ;;
   HARNESS_RESULT=failure)
@@ -146,6 +183,59 @@ case "$RESULT" in
     exit 3 ;;
 esac
 
+# --- 「成功」という報告を、実際の状態と照らし合わせる --------------------------
+mismatch() { # <what is wrong> [details]
+  echo "エラー: 成功と報告されましたが、$1" >&2
+  if [ -n "${2:-}" ]; then printf '%s\n' "$2" | sed 's/^/  /' >&2; fi
+  echo "ログ: ${LOG}（最終報告は ${REPORT_AT}）" >&2
+  echo "git status と git log で、実際の状態を確認してください。" >&2
+  exit 4
+}
+
+BRANCH=$(git branch --show-current)
+case "$BRANCH" in
+  harness/*) ;;
+  *) mismatch "作業ブランチ（harness/<要件ID>）にいません: ${BRANCH:-ブランチなし}" ;;
+esac
+if [ -n "$START_BRANCH" ] && [ "$START_BRANCH" != "$BRANCH" ] &&
+   [ "$(git rev-parse -q --verify "refs/heads/$START_BRANCH")" != "$START" ]; then
+  mismatch "${START_BRANCH} に直接コミットされています。"
+fi
+LEFT=$(git status --porcelain --untracked-files=all -- ':/' ':(exclude).harness-logs')
+if [ -n "$LEFT" ]; then mismatch "コミットされていない変更が残っています。" "$LEFT"; fi
+# The work branch may be older than this run: then only what came on top of it counts.
+BASE=$(printf '%s\n' "$BRANCHES" | awk -v b="refs/heads/$BRANCH" '$1 == b { print $2 }')
+BASE="${BASE:-$START}"
+if git diff --quiet "$BASE" HEAD -- ':/' ":(exclude,literal)$REQ"; then
+  mismatch "コミットされた変更がありません（要件ファイルを除く）。"
+fi
+
+# Neither the agents nor a formatter that they ran may have moved the yardstick.
+if [ "$(git hash-object -- "$REQ" 2>/dev/null)" != "$REQ_SUM" ]; then
+  mismatch "要件ファイルが書き換わっています（フォーマットの対象なら、外してください）: ${REQ}"
+fi
+# shellcheck disable=SC2086  # one word per path
+CHANGED=$(git diff --name-only "$BASE" HEAD -- $GUARDED ":(exclude,literal)$REQ")
+if [ -n "$CHANGED" ]; then
+  mismatch "合否の基準か権限のファイルが書き換わっています（フォーマットの対象なら、外してください）。" "$CHANGED"
+fi
+
+# Only Claude Code counts the agents, and only recent versions do.
+AGENTS=$(grep -o '"by_type":{[^}]*}' "$LOG" || true)
+if [ "$AI" = claude ] && [ -n "$AGENTS" ]; then
+  for f in implementer tester reviewer requirements-verifier; do
+    case "$AGENTS" in *"\"$f\":"*) ;; *) mismatch "担当が一度も動いていません: $f" ;; esac
+  done
+fi
+
+echo "確認中...（ビルド・テスト・lint・型検査を、このスクリプトからもう一度実行します）"
+CHECK_LOG=".harness-logs/check-${STAMP}.log"
+CHECK_OPTION=""
+if [ "$AI" = codex ]; then CHECK_OPTION="--codex"; fi
+if ! sh scripts/harness-check.sh ${CHECK_OPTION:+"$CHECK_OPTION"} > "$CHECK_LOG" 2>&1; then
+  mismatch "通らないコマンドがあります。詳細: ${CHECK_LOG}" "$(grep '^NG' "$CHECK_LOG" || tail -n 3 "$CHECK_LOG")"
+fi
+
 echo "完了。結果: ${REPORT}"
-echo "確認: git log --oneline -5 / git diff HEAD~1 --stat"
+echo "確認: git log --oneline $(git rev-parse --short "$BASE")..HEAD / git diff --stat $(git rev-parse --short "$BASE") HEAD"
 echo "プッシュは人間が diff を確認してから行ってください。"
