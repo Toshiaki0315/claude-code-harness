@@ -85,6 +85,7 @@
          padding:10px 18px;font:inherit;font-weight:700;cursor:pointer}
   button.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}
   button.small{padding:6px 12px;font-size:13px}
+  button:disabled{opacity:.45;cursor:default}
   .btnrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
   #output{width:100%;min-height:320px;margin-top:14px;font-family:ui-monospace,Menlo,monospace;
           font-size:13px;white-space:pre}
@@ -92,7 +93,7 @@
           font-size:13px;white-space:pre}
   .msg{color:var(--ok);font-size:14px;align-self:center}
   #copyMsg{color:var(--ok);font-size:14px;align-self:center}
-  .msg.warn,#copyMsg.warn{color:var(--warn);white-space:pre-wrap}
+  .msg.warn,#copyMsg.warn{color:var(--warn)} .msg{white-space:pre-wrap}
   /* タブ */
   .tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin-top:16px}
   .tabs div{display:flex;gap:4px;max-width:1080px;margin:0 auto;padding:0 24px;overflow-x:auto}
@@ -113,10 +114,13 @@
 
   /* 要件のチェックと実行コマンド */
   .checks{margin:10px 0 0;padding:0;list-style:none;font-size:14px}
-  .checks li{padding:4px 0 4px 64px;text-indent:-64px}
-  .checks b{display:inline-block;width:56px;margin-right:8px;text-indent:0;color:var(--warn)}
+  .checks li{padding:4px 0;display:flex;gap:8px}
+  .checks b{flex:0 0 56px;color:var(--warn)} .checks span{white-space:pre-wrap}
+  button.link{background:none;color:inherit;font-weight:400;font-size:14px;padding:0;text-align:left;border-radius:4px;
+              text-decoration:underline dotted;text-underline-offset:3px}
   .checks .ng b{color:var(--ng)} .checks .ok b{color:var(--ok)}
   .cmd{display:flex;gap:8px;align-items:center;margin-top:4px}
+  .cmd select{flex:1;min-width:0}
   .cmd input{flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace !important;font-size:13px !important}
   .cmd button{flex:0 0 auto}
 
@@ -130,13 +134,29 @@
   .verdict.warn{border-left-color:var(--warn)}
   .verdict h3{font-size:18px} .verdict p{margin:0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
   #resultView h3{margin-top:24px} #resultView .verdict h3{margin-top:0}
-  #resultView td{overflow-wrap:anywhere}
-  #resultView td.nowrap{white-space:nowrap}
-  #resultView ul{margin:6px 0;padding-left:20px;font-size:14px}
+  .scroll td{overflow-wrap:anywhere}
+  .scroll td.nowrap{white-space:nowrap}
+  #resultView ul:not(.confirm),#judgeView ul{margin:6px 0;padding-left:20px;font-size:14px}
   .report{background:#0b0f18;border:1px solid var(--line);border-radius:8px;padding:14px;margin:8px 0 0;
           font-family:ui-monospace,Menlo,monospace;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;
           max-height:520px;overflow-y:auto}
   summary{cursor:pointer;font-weight:700;font-size:14px;margin-top:16px}
+
+  /* プロジェクト */
+  .pill{display:inline-block;font-size:12px;border-radius:999px;padding:1px 10px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .pill.ok{color:var(--ok);border-color:var(--ok)} .pill.warn{color:var(--warn);border-color:var(--warn)}
+  .pill.ng{color:var(--ng);border-color:var(--ng)}
+  .small-text{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+  .now{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  td .btnrow{margin-top:0;gap:6px} td button.small{white-space:nowrap}
+  #viewRuns table{min-width:1000px} #viewRuns th{white-space:nowrap} #viewRuns td{overflow-wrap:normal}
+
+  /* 次にすること・自分で確かめる条件 */
+  .next{padding-left:22px;margin:6px 0} .next li{padding:4px 0;font-size:14px}
+  .next .cmd{max-width:720px} .next button.small{margin-top:4px}
+  .confirm{list-style:none;padding:0;margin:6px 0;display:grid;gap:8px}
+  .confirm label{display:flex;gap:10px;margin:0;font-weight:400;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer}
+  .confirm input{width:18px;height:18px;flex:0 0 auto;margin-top:3px}
 
   @media (max-width:640px){
     header{padding:24px 16px 0} main{padding:0 16px 48px} footer{padding:0 16px 32px}
@@ -158,6 +178,7 @@
 
 <nav class="tabs"><div role="tablist" aria-label="ページの内容">
   <button type="button" role="tab" data-tab="guide">はじめに</button>
+  <button type="button" role="tab" data-tab="project">プロジェクト</button>
   <button type="button" role="tab" data-tab="how">仕組み</button>
   <button type="button" role="tab" data-tab="req">要件を作る</button>
   <button type="button" role="tab" data-tab="result">実行結果</button>
@@ -171,7 +192,8 @@
   <ol class="todo">
     <li><h3>1. プロジェクトの説明を埋める</h3>
       <p><code>CLAUDE.md</code> と <code>README.md</code> に <code>{{...}}</code> が残っていれば、書き換えてコミットします。
-      未コミットの変更が残っていると、開発ループは始まりません。</p></li>
+      未コミットの変更が残っていると、開発ループは始まりません。残っている場所は、プロジェクトを開くと一覧で出ます。</p>
+      <button type="button" class="secondary small" data-go="project">プロジェクトを開く</button></li>
     <li><h3>2. フォルダを信頼する</h3>
       <p>プロジェクトのフォルダで <code>claude</code>（または <code>codex</code>）を起動し、フォルダを信頼します。
       Codex では、続けて hook の承認も必要です。</p></li>
@@ -184,20 +206,51 @@
   <h2>2回目からの流れ</h2>
   <ol class="todo">
     <li><h3>1. 要件を書く</h3>
-      <p>作りたいものを1つに絞って書きます。書き忘れやあいまいな条件は、フォームが知らせます。</p>
+      <p>作りたいものを1つに絞って書きます。機能の追加や不具合の修正などの形を選んで、書き始められます。
+      書き忘れやあいまいな条件は、フォームが知らせます。</p>
       <button type="button" class="secondary small" data-go="req">要件を作る</button></li>
     <li><h3>2. 実行する</h3>
-      <p>要件ファイルを <code>requirements/</code> に置き、フォームの下に出るコマンドをターミナルで実行します。</p></li>
+      <p>要件ファイルを <code>requirements/</code> に置き、フォームの下に出るコマンドを実行します。
+      プロジェクトを開いておくと、途中経過が自動で更新されます。</p></li>
     <li><h3>3. 結果を確かめる</h3>
-      <p>無人モードの記録は、このページで読めます。差分を自分の目で確かめてから、プッシュします。</p>
+      <p>無人モードの記録を読み、次にすることを、成功でも失敗でもコマンド付きで表示します。
+      差分を自分の目で確かめてから、プッシュします。</p>
       <button type="button" class="secondary small" data-go="result">実行結果を見る</button></li>
   </ol>
 
   <h2>このページがしないこと</h2>
   <div class="note"><strong>ファイルへの書き込みも、AI の起動も、外部への送信もしません。</strong>
-  作った内容は、コピーかダウンロードをして、自分で対象のファイルへ置いてください。
-  読み込んだファイルは、このブラウザの中だけで処理します。
+  プロジェクトを開いても、読み取るだけです。作った内容は、コピーかダウンロードをして、自分で対象のファイルへ置いてください。
+  要件の下書きと、確かめた条件の印、前に開いたフォルダは、このブラウザの中にだけ残ります。
   くわしい説明は、ハーネスの README（<code>docs/harness-readme.md</code>）にあります。</div>
+</section>
+
+<section data-panel="project">
+  <h2>プロジェクトを開く</h2>
+  <p class="lead">フォルダを1回選ぶと、要件の一覧と状態、実行の履歴、書き残しの <code>{{...}}</code> を表示します。
+  実行中の途中経過は、自動で更新します。読み取りだけで、ファイルは変えません。</p>
+  <div class="form">
+    <div class="drop" id="openDrop">
+      <div class="btnrow" style="margin-top:0">
+        <button type="button" id="openBtn">フォルダを選ぶ</button>
+        <button type="button" class="secondary" id="reopenBtn" hidden>前回のフォルダを開く</button>
+      </div>
+      <p class="lead" style="margin:10px 0 0;font-size:14px">ハーネスを入れたプロジェクトの、一番上のフォルダを選びます。ここへドラッグしても開けます。
+      ブラウザが読み取りの許可を求めたら、フォルダの名前を確かめて許可してください。</p>
+    </div>
+    <div id="openHelp" hidden>
+      <p class="lead" style="margin:12px 0 0;font-size:14px">このブラウザでは、フォルダを開けません。Chrome か Edge で開いてください。
+      このまま使う場合は、「実行結果」と「権限」のタブで、ファイルを1つずつ選べます。</p>
+      <div id="openCmd"></div>
+    </div>
+    <div class="msg" id="openMsg" role="status" style="margin-top:10px"></div>
+  </div>
+  <div id="projectView" hidden>
+    <div id="viewLive"></div>
+    <div id="viewLeft"></div>
+    <div id="viewReqs"></div>
+    <div id="viewRuns"></div>
+  </div>
 </section>
 
 <section data-panel="how">
@@ -253,7 +306,7 @@
     <tr><td><code>AGENTS.md</code>、<code>.codex/</code>、<code>.agents/skills/</code></td><td>Codex で使うための入口・権限・担当・<code>$dev-loop</code>。指示の本文は <code>CLAUDE.md</code> と <code>.claude/</code> を読む</td></tr>
     <tr><td><code>scripts/run-loop.sh</code></td><td>無人実行（ヘッドレス）用スクリプト。ターン数・予算上限付き（<code>--codex</code> では上限なし）</td></tr>
     <tr><td><code>scripts/harness-check.sh</code></td><td><code>CLAUDE.md</code> のビルド・テスト・lint・型検査をまとめて実行する。無人実行の「成功」という報告を確かめるのに使う</td></tr>
-    <tr><td><code>gui.html</code></td><td>このページ。図解、要件の作成・読み込み編集、無人モードの結果の表示、ルール追記・改善履歴・権限ルールの生成</td></tr>
+    <tr><td><code>gui.html</code></td><td>このページ。図解、プロジェクトの状態の表示、要件の作成・読み込み編集、無人モードの結果と次にすることの表示、権限の判定、ルール追記・改善履歴・権限ルールの生成</td></tr>
   </table></div>
 
 </section>
@@ -261,15 +314,33 @@
 <section data-panel="req">
   <h2>要件ファイルを作る・編集する</h2>
   <p class="lead">フォームを埋めると要件ファイル（Markdown）が生成されます。
-  既存の要件ファイルは読み込んでフォームに反映し、編集して再生成できます。
   コピーまたはダウンロードして <code>requirements/</code> に置き、
   <code>/dev-loop requirements/ファイル名.md</code> で実行してください（要件ファイルのコミットは不要です）。
-  入力の途中経過は、このブラウザの中にだけ自動で保存します。どこにも送信されません。</p>
+  書きかけの内容は、このブラウザの中にだけ自動で保存します。下書きは、いくつでも残せます。</p>
 
   <div class="form" id="reqForm">
+    <div class="subbox">
+      <div class="two-col">
+        <div>
+          <label for="tmplPick">新しく書き始める <span class="hint">形を選ぶと、書く所が {{...}} で並びます</span></label>
+          <div class="cmd"><select id="tmplPick"></select>
+          <button type="button" class="small" id="tmplBtn">書き始める</button></div>
+        </div>
+        <div>
+          <label for="draftPick">書きかけの下書き <span class="hint">選ぶと切り替わります</span></label>
+          <select id="draftPick"></select>
+        </div>
+      </div>
+      <div class="btnrow" style="margin-top:12px">
+        <button type="button" class="secondary small" id="copyDraftBtn">この下書きを複製</button>
+        <button type="button" class="secondary small" id="delDraftBtn">この下書きを削除</button>
+        <button type="button" class="secondary small" id="undoReqBtn" hidden>元に戻す</button>
+      </div>
+      <div class="msg" id="loadMsg" role="status" style="margin-top:8px"></div>
+    </div>
     <details class="subbox"><summary style="margin-top:0">既存の要件ファイルを読み込む（任意）</summary>
       <p style="margin-top:8px">
-      ファイルを選ぶか、Markdownを貼り付けて「フォームに反映」を押してください。
+      ファイルを選ぶか、Markdownを貼り付けて「読み込む」を押してください。新しい下書きとして開くので、書きかけの内容は消えません。
       <code>requirements/_template.md</code> と同じ見出し構成のファイルを想定しています。
       フォームに無い見出しのセクションは、再生成時に末尾へそのまま残します。</p>
       <label>ファイルを選択 <span class="hint">.md / .txt</span></label>
@@ -277,14 +348,9 @@
       <label>または貼り付け</label>
       <textarea id="reqPaste" placeholder="# 要件: タイトル&#10;&#10;- ID: 2026-12-30-foo&#10;..."></textarea>
       <div class="btnrow" style="margin-top:12px">
-        <button type="button" class="secondary" id="loadReqBtn">フォームに反映</button>
+        <button type="button" class="secondary" id="loadReqBtn">読み込む</button>
       </div>
     </details>
-    <div class="btnrow" style="margin:12px 0">
-      <button type="button" class="secondary small" id="clearReqBtn">フォームを初期化</button>
-      <button type="button" class="secondary small" id="undoReqBtn" hidden>元に戻す</button>
-      <span class="msg" id="loadMsg" role="status"></span>
-    </div>
 
     <label>タイトル <span class="hint">例: 一時停止機能の追加</span></label>
     <input type="text" id="fTitle" placeholder="一時停止機能の追加">
@@ -353,6 +419,7 @@
 
     <h3 style="margin-top:24px">実行するコマンド</h3>
     <p class="lead" id="cmdLead" style="margin:0;font-size:14px"></p>
+    <ul class="checks" id="placed"></ul>
     <div id="cmdList"></div>
   </div>
 
@@ -360,8 +427,8 @@
 
 <section data-panel="result">
   <h2>無人モードの結果を見る</h2>
-  <p class="lead"><code>scripts/run-loop.sh</code> の記録を読み込むと、成否、条件ごとの判定、拒否された操作、使用量を表示します。
-  読むだけで、ファイルは変えません。</p>
+  <p class="lead"><code>scripts/run-loop.sh</code> の記録を読み込むと、成否、次にすること、条件ごとの判定、拒否された操作、使用量を表示します。
+  「プロジェクト」のタブでフォルダを開くと、自動で読み込みます。読むだけで、ファイルは変えません。</p>
   <div class="form">
     <div class="drop" id="logDrop">
       <label for="logFiles">記録のファイル <span class="hint">run-….json / run-….jsonl / run-….txt / check-….log / &lt;要件ID&gt;.md。まとめて選べます</span></label>
@@ -468,10 +535,39 @@
   それでも完全ではないため、<strong>プッシュ前の diff 確認が最終防衛線</strong>です。
   Codex の権限は <code>.codex/</code> に別に書きます（ハーネスの README「Codex で使う」を参照）。</p>
 
+  <h2>コマンドの判定を確かめる</h2>
+  <p class="lead">今の設定で、コマンドやファイルの操作が、許可・確認・禁止のどれになるかを表示します。
+  「実行結果」のタブの「拒否された操作」からも、ここへ移れます。</p>
+  <div class="form">
+    <div class="drop" id="setDrop">
+      <label for="setFiles">設定のファイル <span class="hint">settings.json。settings.local.json があれば、一緒に選びます</span></label>
+      <input type="file" id="setFiles" multiple accept=".json">
+      <p class="lead" style="margin:6px 0 0;font-size:14px">「プロジェクト」のタブでフォルダを開くと、自動で読み込みます。ファイルを選ぶ場合、<code>.claude</code> は隠しフォルダなので、
+      macOS ではプロジェクトのフォルダで <code>open .claude</code> を実行し、開いた画面からここへドラッグするのが簡単です。</p>
+    </div>
+    <details><summary>ファイルを選べないときは、中身を貼り付ける</summary>
+      <textarea id="setPaste" aria-label="settings.json の中身" placeholder="settings.json の中身"></textarea>
+      <div class="btnrow" style="margin-top:10px"><button type="button" class="secondary" id="setPasteBtn">貼り付けた内容を読む</button></div>
+    </details>
+    <div class="msg" id="setMsg" role="status" style="margin-top:10px"></div>
+
+    <label for="judgeTool">操作</label>
+    <select id="judgeTool">
+      <option value="Bash" selected>コマンドを実行する（Bash）</option>
+      <option value="Read">ファイルを読む（Read）</option>
+      <option value="Edit">ファイルを作る・編集する（Edit）</option>
+    </select>
+    <label for="judgeTarget" id="judgeLabel">コマンド</label>
+    <textarea id="judgeTarget" spellcheck="false" placeholder="npm test && git status"></textarea>
+    <div id="judgeView" aria-live="polite"></div>
+    <p class="lead" style="margin:12px 0 0;font-size:13px">Claude Code 2.1.358 で測った動きをまねた目安です。別の版では変わることがあります。
+    hook（<code>guard-push.sh</code>）が止めるもの（main への直接コミットなど）と、ユーザー共通の設定（<code>~/.claude/</code>）は含みません。</p>
+  </div>
+
   <h2>権限ルール（settings.json）を追加する</h2>
   <p class="lead"><code>.claude/settings.json</code> の <code>permissions</code> に追加するルールを組み立てます。
-  生成したJSON断片は、既存ファイルの該当配列（<code>allow</code> / <code>ask</code> / <code>deny</code>）へ
-  要素としてマージしてください。ファイル全体を置き換えないでください。
+  設定を読み込んでいれば、足した後のファイル全体も作ります。読み込んでいなければ、JSON断片を既存ファイルの該当配列
+  （<code>allow</code> / <code>ask</code> / <code>deny</code>）へ、要素としてマージしてください。
   ルールは <span class="deny">deny → </span><span class="ask">ask → </span><span class="allow">allow</span>
   の順で評価されるため、<code>allow</code> を広げる変更は人間が必ず内容を確認してください。</p>
 
@@ -540,13 +636,31 @@
       <button type="button" class="secondary" id="permDlBtn">ダウンロード (.json)</button>
       <span class="msg" id="permMsg"></span>
     </div>
+
+    <label for="permFull">追加後の settings.json <span class="hint">「コマンドの判定を確かめる」で読み込んだ設定に、上のルールを足した全体</span></label>
+    <div class="warn-text" id="permFullNote" style="margin:0 0 8px"></div>
+    <textarea class="output" id="permFull" rows="10" readonly placeholder="設定を読み込むと、ここに全体が表示されます" style="margin-top:0"></textarea>
+    <div class="btnrow" style="margin-top:10px">
+      <button type="button" class="secondary" id="permFullCopyBtn">全体をコピー</button>
+      <button type="button" class="secondary" id="permFullDlBtn">ダウンロード (settings.json)</button>
+      <span class="msg" id="permFullMsg"></span>
+    </div>
+
+    <label for="permCodex">Codex 用の規則 <span class="hint">.codex/rules/harness.rules の末尾に足す行</span></label>
+    <div class="warn-text" id="permCodexNote" style="margin:0 0 8px"></div>
+    <textarea class="output" id="permCodex" rows="4" readonly placeholder="Bash のルールがあると、ここに表示されます" style="margin-top:0"></textarea>
+    <div class="btnrow" style="margin-top:10px">
+      <button type="button" class="secondary" id="permCodexCopyBtn">規則をコピー</button>
+      <button type="button" class="secondary" id="permCodexDlBtn">ダウンロード (.rules)</button>
+      <span class="msg" id="permCodexMsg"></span>
+    </div>
   </div>
 </section>
 </main>
 
 <footer>
   Claude Code 開発ハーネス テンプレート付属GUI（単一HTML・外部依存なし）。
-  このページは説明・生成・記録の表示のみで、AI の実行や実ファイルへの直接反映は行いません。
+  このページは説明・生成・状態と記録の表示のみで、AI の実行や実ファイルへの直接反映は行いません。
   生成結果はコピー／ダウンロードして、対象ファイルへ自分で貼り付けてください。
 </footer>
 
@@ -645,77 +759,239 @@ steps.forEach(function(s, i){
 });
 showStep(0);
 
-/* ---------- 要件フォーム ---------- */
-var critList = document.getElementById("critList");
-
-function addCrit(cond, verify, checked){
-  var row = document.createElement("div"); row.className = "crit-row";
-  var chk = document.createElement("input"); chk.type="checkbox"; chk.className="crit-done";
-  chk.checked = !!checked; chk.title = "達成済みならチェック";
-  var c = document.createElement("input"); c.type="text"; c.className="crit-cond";
-  c.placeholder = "条件（例: Spaceキーで一時停止／再開できる）"; c.value = cond || "";
-  var v = document.createElement("input"); v.type="text"; v.className="crit-verify";
-  v.placeholder = "検証（例: テスト pause_toggle が通る）"; v.value = verify || "";
-  var del = document.createElement("button"); del.type="button";
-  del.className="secondary small"; del.textContent="削除";
-  del.addEventListener("click", function(){ row.remove(); reqChanged(); });
-  row.appendChild(chk); row.appendChild(c); row.appendChild(v); row.appendChild(del);
-  critList.appendChild(row);
-}
-addCrit("", "");
-addCrit("既存のテストが全て通る", "テストコマンドが終了コード0");
-document.getElementById("addCrit").addEventListener("click", function(){
-  addCrit("", ""); critList.lastChild.querySelector(".crit-cond").focus();
-});
-
-function val(id){ return document.getElementById(id).value.trim(); }
-function setVal(id, v){ document.getElementById(id).value = v || ""; }
-function bullets(text){
-  var lines = text.split("\n").map(function(s){return s.trim();}).filter(Boolean);
-  return lines.length ? lines.map(function(s){return "- " + s;}).join("\n") : "- （未記入）";
-}
-function todayStr(){
-  var d = new Date();
-  function p(n){ return (n < 10 ? "0" : "") + n; }
-  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
-}
-/* 読み込んだ要件のうちフォームに無いセクション（再生成時に末尾へ残す） */
-var preservedSections = "";
-
 /* ---------- 画面に触れない処理（ここから。tests/test_gui.js が単独で実行する） ---------- */
+/* ---- 要件ファイルの読み書き。data は {fields, crits: [[条件, 検証, 達成済み]], preserved} ---- */
+var REQ_SECTIONS = {
+  "目的":"fPurpose", "背景・現状":"fBackground", "背景":"fBackground",
+  "やること（スコープ）":"fScope", "やること":"fScope",
+  "やらないこと（非スコープ）":"fNonScope", "やらないこと":"fNonScope",
+  "制約":"fConstraints", "完了条件":"fDone",
+  "人間に判断してほしい点（あれば）":"fQuestions",
+  "人間に判断してほしい点":"fQuestions", "参考":"fRefs"
+};
+var BULLET_SECTIONS = {fScope:1, fNonScope:1, fConstraints:1, fDone:1, fQuestions:1, fRefs:1};
+var REQ_STATUS = ["未着手", "実行中", "完了", "保留"];
+
+function stripComments(text){
+  return text.replace(/<!--[\s\S]*?-->/g, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+/* 折り返された行をつなぐ。英数字どうしの間だけ空白を入れる */
+function joinWrapped(a, b){
+  return a + (/[\x21-\x7e]$/.test(a) && /^[\x21-\x7e]/.test(b) ? " " : "") + b;
+}
+function sectionToLines(text){
+  var out = [];
+  stripComments(text).split("\n").forEach(function(line){
+    if (!line.trim()) return;
+    if (out.length && /^\s+/.test(line) && !/^\s*[-*]\s+/.test(line)){
+      out[out.length - 1] = joinWrapped(out[out.length - 1], line.trim());
+    } else {
+      out.push(line.replace(/^\s*[-*]\s+/, "").trim());
+    }
+  });
+  return out;
+}
+/* 元の要件にあって、再生成した要件に無い行（フォームに入らず失われるもの） */
+function lostLines(before, after){
+  function squeeze(s){ return s.replace(/\s+/g, ""); }
+  var kept = squeeze(after);
+  return stripComments(before.replace(/\r\n?/g, "\n")).split("\n").filter(function(line){
+    if (/^##?\s/.test(line)) return false;
+    var body = squeeze(line.replace(/^\s*[-*]\s+/, ""));
+    return body && kept.indexOf(body) < 0;
+  });
+}
+
+function readRequirement(md){
+  var data = {fields: {fTitle: "", fId: "", fDate: "", fStatus: "未着手"}, crits: [], preserved: ""};
+  Object.keys(REQ_SECTIONS).forEach(function(k){ data.fields[REQ_SECTIONS[k]] = ""; });
+  var meta = {}, sections = [], current = null, unknown = [];
+  md.replace(/\r\n?/g, "\n").split("\n").forEach(function(line){
+    var h1 = line.match(/^#\s+(.*)$/), h2 = line.match(/^##\s+(.*)$/);
+    if (h2){ current = {name: h2[1].trim(), body: []}; sections.push(current); }
+    else if (h1 && !current) data.fields.fTitle = h1[1].trim().replace(/^要件[:：]\s*/, "");
+    else if (current) current.body.push(line);
+    else {
+      var m = line.match(/^[-*]\s*(ID|作成日|状態)[:：]\s*(.*)$/);
+      if (m) meta[m[1]] = m[2].trim();
+    }
+  });
+  data.fields.fId = meta["ID"] || "";
+  data.fields.fDate = ((meta["作成日"] || "").match(/\d{4}-\d{2}-\d{2}/) || [""])[0];
+  var status = (meta["状態"] || "").split("/")[0].trim();
+  if (REQ_STATUS.indexOf(status) >= 0) data.fields.fStatus = status;
+
+  sections.forEach(function(sec){
+    var body = sec.body.join("\n"), field = REQ_SECTIONS.hasOwnProperty(sec.name) ? REQ_SECTIONS[sec.name] : "", last = null;
+    if (sec.name === "受け入れ条件"){
+      stripComments(body).split("\n").forEach(function(line){
+        var cm = line.match(/^\s*[-*]\s*\[( |x|X)\]\s*(.*)$/), vm = line.match(/^\s*[-*]\s*検証[:：]\s*(.*)$/);
+        if (cm){ last = [cm[2].trim(), "", cm[1] !== " "]; data.crits.push(last); }
+        else if (vm && last) last[1] = vm[1].trim();
+        else if (line.trim() && last && !/^\s*[-*]\s/.test(line)){
+          var at = last[1] ? 1 : 0; last[at] = joinWrapped(last[at], line.trim());
+        }
+      });
+    } else if (field && BULLET_SECTIONS[field]){
+      var items = sectionToLines(body);
+      if (items.length === 1 && items[0] === "なし" && (field === "fQuestions" || field === "fRefs")) items = [];
+      data.fields[field] = items.join("\n");
+    } else if (field) data.fields[field] = stripComments(body);
+    else unknown.push("## " + sec.name + "\n\n" + body.trim());
+  });
+  data.preserved = unknown.join("\n\n");
+  return {data: data, sections: sections.length, crits: data.crits.length, unknown: unknown.length};
+}
+
+function writeRequirement(data, today){
+  function f(name){ return (data.fields[name] || "").trim(); }
+  function bullets(text, none){
+    var lines = text.split("\n").map(function(s){ return s.trim(); }).filter(Boolean);
+    return lines.length ? lines.map(function(s){ return "- " + s; }).join("\n") : "- " + none;
+  }
+  var crits = data.crits.filter(function(c){ return c[0].trim(); }).map(function(c){
+    return "- [" + (c[2] ? "x" : " ") + "] " + c[0].trim() + "\n      - 検証: " + (c[1].trim() || "（未記入）");
+  });
+  if (!crits.length) crits.push("- [ ] （受け入れ条件未記入）\n      - 検証: （未記入）");
+  var md = [
+    "# 要件: " + (f("fTitle") || "（タイトル未記入）"), "",
+    "- ID: " + (f("fId") || "（ID未記入）"),
+    "- 作成日: " + (f("fDate") || today),
+    "- 状態: " + (f("fStatus") || "未着手"), "",
+    "## 目的", "", f("fPurpose") || "（未記入）", "",
+    "## 背景・現状", "", f("fBackground") || "（未記入）", "",
+    "## やること（スコープ）", "", bullets(f("fScope"), "（未記入）"), "",
+    "## やらないこと（非スコープ）", "", bullets(f("fNonScope"), "（未記入）"), "",
+    "## 受け入れ条件", "", crits.join("\n"), "",
+    "## 制約", "", bullets(f("fConstraints"), "（未記入）"), "",
+    "## 完了条件", "", bullets(f("fDone"), "（未記入）"), "",
+    "## 人間に判断してほしい点（あれば）", "", bullets(f("fQuestions"), "なし"), "",
+    "## 参考", "", bullets(f("fRefs"), "なし"), ""
+  ].join("\n");
+  if (data.preserved) md += "\n" + data.preserved.replace(/\s+$/, "") + "\n";
+  return md;
+}
+/* ファイルとフォームの中身が同じか。無い見出しや空行の違いは数えない。フォームに入らない行があれば、違うものとする */
+function sameRequirement(md, data){
+  var own = readRequirement(md).data, text = writeRequirement(own, "");
+  if (!(data.fields.fDate || "").trim()) own.fields.fDate = "";
+  return writeRequirement(own, "") === writeRequirement(data, "") && !lostLines(md, text).length;
+}
+
 /* ID はブランチ名 harness/<ID> とファイル名になるため、どちらでも使える形に限る */
 function validId(id){
   return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) && !/\.\.|\.$|\.lock$/.test(id);
 }
 
-/* 要件の書き方を確かめる。ng は直さないとループが止まるか、条件を判定できないもの */
+/* 要件の書き方を確かめる。ng は直さないとループが止まるか、条件を判定できないもの。
+   at は直す場所（入力欄の id。受け入れ条件は「行の番号:0か1」で、0 は条件、1 は検証） */
 var VAGUE = /適切に|きちんと|ちゃんと|しっかり|いい感じ|使いやす|見やす|分かりやす|わかりやす|読みやす|快適|スムーズ|きれい|綺麗|高速に|速くな|早くな|なるべく|できるだけ|問題な[くい]/;
-function checkRequirement(r){
-  var out = [];
-  function ng(t){ out.push({level: "ng", text: t}); }
-  function warn(t){ out.push({level: "warn", text: t}); }
-  var crits = r.crits.filter(function(c){ return c.cond || c.verify; });
-  if (!r.title) warn("タイトルがありません。");
-  if (!r.id) ng("ID がありません。作業ブランチとファイルの名前に使います。");
-  else if (!validId(r.id)) ng("ID がブランチ名に使えません。英数字で始め、英数字・ハイフン・アンダースコア・ドットだけにしてください。");
-  if (!r.purpose) warn("目的がありません。書いてあると、AI が迷ったときの判断が安定します。");
-  if (!r.scope) ng("「やること」がありません。");
-  if (!r.nonScope) warn("「やらないこと」がありません。書いておくと、AI が範囲を広げにくくなります。");
-  if (!crits.length) ng("受け入れ条件がありません。");
-  crits.forEach(function(c){
-    var name = "条件「" + (c.cond.length > 24 ? c.cond.slice(0, 24) + "…" : c.cond) + "」";
-    var manual = /^手動/.test(c.verify);
-    if (!c.cond){ ng("検証だけが書かれた条件があります。条件を書かないと、生成した要件に入りません。"); return; }
-    if (!c.verify) ng(name + "に検証方法がありません。テスト名、コマンド、または「手動: 手順と期待する結果」を書いてください。");
-    else if (manual && !/^手動[:：]/.test(c.verify)) ng(name + "の検証は「手動:」で始めてください。コロンが無いと、人間が確かめる条件として扱われません。");
-    else if (manual && !c.verify.replace(/^手動[:：]\s*/, "")) ng(name + "の「手動:」の後に、手順と期待する結果を書いてください。");
-    var vague = c.cond.match(VAGUE);
-    if (vague && !manual) warn(name + "の「" + vague[0] + "」は、人によって判断が分かれます。数値や、画面に出る内容で書いてください。");
+var LEFT = /\{\{[^{}]*\}\}|\{\{|\}\}/g;
+function checkRequirement(data){
+  var out = [], count = 0, left = [], first = "";
+  function ng(t, at){ out.push({level: "ng", text: t, at: at}); }
+  function warn(t, at){ out.push({level: "warn", text: t, at: at}); }
+  function f(name){ return (data.fields[name] || "").trim(); }
+  ["fTitle","fId","fPurpose","fBackground","fScope","fNonScope"].forEach(look);
+  data.crits.forEach(function(c, i){ look(i + ":0", c[0]); look(i + ":1", c[1]); });
+  ["fConstraints","fDone","fQuestions","fRefs"].forEach(look);
+  function look(at, text){
+    var found = (typeof text === "string" ? text : f(at)).match(LEFT);
+    if (!found) return;
+    left = left.concat(found); if (!first) first = at;
+  }
+  if (left.length) ng("まだ書いていない {{...}} が " + left.length + " か所あります。次は " + (left[0].length > 40 ? left[0].slice(0, 40) + "…" : left[0]) + " です。", first);
+
+  if (!f("fTitle")) warn("タイトルがありません。", "fTitle");
+  if (!f("fId")) ng("ID がありません。作業ブランチとファイルの名前に使います。", "fId");
+  else if (!validId(f("fId"))) ng("ID がブランチ名に使えません。英数字で始め、英数字・ハイフン・アンダースコア・ドットだけにしてください。", "fId");
+  else if (/[-_]$/.test(f("fId"))) ng("ID の最後に、短い英数字の名前を足してください（例: " + f("fId") + "pause）。", "fId");
+  if (!f("fPurpose")) warn("目的がありません。書いてあると、AI が迷ったときの判断が安定します。", "fPurpose");
+  if (!f("fScope")) ng("「やること」がありません。", "fScope");
+  if (!f("fNonScope")) warn("「やらないこと」がありません。書いておくと、AI が範囲を広げにくくなります。", "fNonScope");
+
+  data.crits.forEach(function(c, i){
+    var cond = c[0].trim(), verify = c[1].trim(), manual = /^手動/.test(verify);
+    if (!cond && !verify) return;
+    count++;
+    var name = "条件「" + (cond.length > 24 ? cond.slice(0, 24) + "…" : cond) + "」";
+    if (!cond){ ng("検証だけが書かれた条件があります。条件を書かないと、生成した要件に入りません。", i + ":0"); return; }
+    if (!verify) ng(name + "に検証方法がありません。テスト名、コマンド、または「手動: 手順と期待する結果」を書いてください。", i + ":1");
+    else if (manual && !/^手動[:：]/.test(verify)) ng(name + "の検証は「手動:」で始めてください。コロンが無いと、人間が確かめる条件として扱われません。", i + ":1");
+    else if (manual && !verify.replace(/^手動[:：]\s*/, "")) ng(name + "の「手動:」の後に、手順と期待する結果を書いてください。", i + ":1");
+    var vague = cond.match(VAGUE);
+    if (vague && !manual) warn(name + "の「" + vague[0] + "」は、人によって判断が分かれます。数値や、画面に出る内容で書いてください。", i + ":0");
   });
-  if (crits.length > 10) warn("受け入れ条件が" + crits.length + "件あります。要件を分けると、失敗したときに直しやすくなります。");
-  if (/\{\{|\}\}/.test([r.title, r.id, r.purpose, r.scope, r.nonScope, r.other || ""].concat(
-      crits.map(function(c){ return c.cond + c.verify; })).join("\n"))) ng("ひな型の {{...}} が残っています。");
+  if (!count) ng("受け入れ条件がありません。", "0:0");
+  if (count > 10) warn("受け入れ条件が" + count + "件あります。要件を分けると、失敗したときに直しやすくなります。", "");
   return out;
+}
+
+/* 書き始めの形。{{...}} は書き手が埋める所で、残っていると上の確認が知らせる。
+   <テスト> は、開いているプロジェクトのテストのコマンドに置き換える */
+var OLD_TESTS = ["既存のテストが全て通る", "<テスト>"];
+var TEMPLATES = [
+  {key: "blank", name: "白紙から書く"},
+  {key: "add", name: "機能を追加する", fields: {
+    fTitle: "{{追加する機能}}の追加",
+    fPurpose: "{{だれが}}が{{何を}}できるようにする。今は{{困っていること}}。",
+    fBackground: "{{今の動き。関係するファイルや画面が分かれば書く}}",
+    fScope: "{{追加する動き。1行に1つ}}\n追加した動きを確かめるテストを書く",
+    fNonScope: "{{似ているが、今回は作らないもの}}\n関係のない部分の書き直しはしない",
+    fConstraints: "新規依存ライブラリは追加しない"},
+   crits: [["{{操作}}すると、{{画面や出力に出る結果}}になる", "テスト `{{テスト名}}` が通る"],
+           ["{{正しくない入力や操作}}のときは、{{表示や動き}}になる", "テスト `{{テスト名}}` が通る"], OLD_TESTS]},
+  {key: "fix", name: "不具合を直す", fields: {
+    fTitle: "{{どこで何が起きるか}}の修正",
+    fPurpose: "{{操作}}すると{{起きてしまうこと}}のを直し、{{正しい動き}}ようにする。",
+    fBackground: "再現の手順: {{1. ○○を開く 2. △△を押す}}\n起きること: {{エラーの文や、間違った表示}}\n正しい動き: {{本来どうなるか}}\n分かっている原因: {{無ければ「不明」}}",
+    fScope: "原因を調べて直す\n同じ不具合が戻ったら失敗するテストを追加する",
+    fNonScope: "不具合と関係のない部分は変えない",
+    fConstraints: "新規依存ライブラリは追加しない"},
+   crits: [["{{再現の手順}}をしても、{{正しい動き}}になる", "テスト `{{テスト名}}` が、直す前のコードでは失敗し、直した後は通る"], OLD_TESTS]},
+  {key: "tidy", name: "動きを変えずに作り直す・整理する", fields: {
+    fTitle: "{{対象のファイルや機能}}の整理",
+    fPurpose: "{{対象}}を整理し、{{これから何を}}しやすくする。使う人から見た動きは変えない。",
+    fBackground: "{{今の問題。例: src/app.ts に3つの役割が混ざっている}}",
+    fScope: "{{何をどう分けるか、まとめるか}}\n今の動きを確かめるテストが足りなければ、整理する前に追加する",
+    fNonScope: "機能の追加や、動きの変更はしない\n外から使っている関数の名前と引数は変えない",
+    fConstraints: "新規依存ライブラリは追加しない"},
+   crits: [["{{整理した後の形。例: src/app.ts が200行以下になる}}", "{{確かめる方法。例: `wc -l src/app.ts` の結果}}"],
+           ["前からあるテストが、書き換えなしで全て通る", "<テスト>。`git diff main...HEAD` で、前からあるテストが変わっていない"]]},
+  {key: "look", name: "画面の見た目を直す", fields: {
+    fTitle: "{{画面の名前}}の見た目の修正",
+    fPurpose: "{{画面の名前}}の{{見えにくい、押しにくいなど、今の問題}}を直す。",
+    fBackground: "{{今の見た目。関係するファイルが分かれば書く}}",
+    fScope: "{{変える所と、変えた後の形。1行に1つ}}",
+    fNonScope: "ボタンを押したときの動きや、保存するデータは変えない",
+    fConstraints: "新規依存ライブラリは追加しない"},
+   crits: [["{{要素}}が{{数値や文言で書ける形。例: 文字の大きさが16px以上}}になる", "テスト `{{テスト名}}` が通る"],
+           ["{{画面の名前}}を狭い幅で開いても、横にはみ出さない", "手動: `{{起動するコマンド}}` で開き、幅を375pxにする。横のスクロールが出ず、文字が重ならないこと"], OLD_TESTS]},
+  {key: "lib", name: "ライブラリを追加・更新する", note: "依存の追加には確認が出るので、無人モードではなく対話モードで実行してください。", fields: {
+    fTitle: "{{ライブラリ名}}の{{追加または更新}}",
+    fPurpose: "{{何のために必要か。自分で書かずに使う理由}}",
+    fBackground: "{{今はどうしているか。更新なら、今のバージョン}}",
+    fScope: "`{{ライブラリ名}}` の{{バージョン}}を入れる\n{{使う場所}}で使う",
+    fNonScope: "ほかの依存は変えない",
+    fConstraints: "追加・更新してよい依存は `{{ライブラリ名}}` だけ\nライセンスは{{例: MIT か Apache-2.0}}に限る"},
+   crits: [["{{ライブラリを使って、できるようになること}}", "テスト `{{テスト名}}` が通る"], OLD_TESTS]},
+  {key: "test", name: "テストを足す", fields: {
+    fTitle: "{{対象}}のテストの追加",
+    fPurpose: "{{対象}}の今の動きをテストで確かめ、次の変更で壊れたら気づけるようにする。",
+    fBackground: "{{テストが足りない所。例: 日付の計算にテストが無い}}",
+    fScope: "{{テストで確かめる動き。1行に1つ}}",
+    fNonScope: "テストのために、アプリの動きを変えない\n見つかった不具合は直さずに報告する",
+    fConstraints: "新規依存ライブラリは追加しない"},
+   crits: [["{{確かめる動き}}のテストがあり、通る", "テスト `{{テスト名}}` が通る"], OLD_TESTS]}
+];
+function fillTemplate(key, empty, today, test){
+  var t = TEMPLATES.filter(function(x){ return x.key === key; })[0], data = JSON.parse(JSON.stringify(empty));
+  var verify = test ? "`" + test + "` が終了コード0" : "テストコマンドが終了コード0";
+  if (!t.fields) return data;
+  Object.keys(t.fields).forEach(function(k){ data.fields[k] = t.fields[k]; });
+  data.fields.fId = today + "-" + t.key + "-";
+  data.crits = t.crits.map(function(c){ return [c[0], c[1].replace("<テスト>", verify), false]; });
+  return data;
 }
 
 function runCommands(id){
@@ -728,6 +1004,7 @@ function runCommands(id){
   ];
 }
 
+/* ---- 無人モードの記録 ---- */
 /* 記録を、同じ実行のものどうしにまとめる。名前で分からなければ中身で見分ける */
 function readLog(name, text){
   var m = name.match(/^(run|check)-(.+)\.(jsonl?|txt|log)$/);
@@ -744,8 +1021,8 @@ function groupRuns(logs){
   var runs = {}, order = [];
   logs.forEach(function(l){
     if (l.kind === "note") return;
-    if (!runs[l.run]){ runs[l.run] = {run: l.run}; order.push(l.run); }
-    runs[l.run][l.kind] = l.text;
+    if (!runs[l.run]){ runs[l.run] = {run: l.run, modified: 0}; order.push(l.run); }
+    runs[l.run][l.kind] = l.text; runs[l.run].modified = Math.max(runs[l.run].modified, l.modified || 0);
   });
   return order.sort().reverse().map(function(k){ return runs[k]; });
 }
@@ -784,29 +1061,47 @@ function countLines(list){
   return order.map(function(t){ return t + (n[t] > 1 ? "（" + n[t] + "回）" : ""); });
 }
 
+/* 最後まで実行できなかったときの、理由の種類 */
+function stopCause(reason){
+  if (/error_max_turns/.test(reason)) return "turns";
+  if (/error_max_budget/.test(reason)) return "budget";
+  if (/authenticat|not logged in|log ?in again|login expired|oauth|invalid api key|\b401\b/i.test(reason)) return "login";
+  if (/hit your|usage limit|limit reached|reached your|rate limit|credit balance|\b429\b/i.test(reason)) return "limit";
+  if (/overloaded|network|connection|fetch failed|ECONN|ENOTFOUND|ETIMEDOUT|timed out|\b5\d\d\b/i.test(reason)) return "network";
+  return "other";
+}
+
 /* 1回分の記録を、画面に出す内容にまとめる */
 function analyzeRun(run){
-  var r = {report: run.report || "", ended: true, reason: "", denied: null, failed: [], usage: [], checks: null};
+  var r = {report: run.report || "", ended: true, running: false, reason: "", cause: "", session: "", minutes: "", cost: "",
+           denied: null, refused: [], failed: [], last: "", usage: [], checks: null};
   function num(n){ return Number(n || 0).toLocaleString("ja-JP"); }
+  function uuid(t){ return /^[0-9a-f-]{36}$/i.test(t || "") ? t : ""; }
   if (run.claude !== undefined){
     var d = null;
     try { d = JSON.parse(run.claude); } catch (e) { /* 途中で切れた記録 */ }
     if (!d || typeof d !== "object" || Array.isArray(d)){
-      r.ended = false; r.reason = "記録を JSON として読めません。実行中か、途中で切れている可能性があります。";
+      /* run-loop.sh は、始めに空のファイルを作り、終わったときに中身を書く */
+      r.ended = false; r.running = !run.claude.trim();
+      r.reason = "記録を JSON として読めません。途中で切れている可能性があります。";
     } else {
       var text = typeof d.result === "string" ? d.result : "";
+      r.session = uuid(d.session_id);
       if (d.is_error || (d.subtype && d.subtype !== "success")){
         r.ended = false;
         r.reason = [d.subtype === "success" ? "" : d.subtype, text || (d.errors || []).join("; ")].filter(Boolean).join(": ");
       } else r.report = text;
-      r.denied = countLines((d.permission_denials || []).map(function(p){
+      var ops = (d.permission_denials || []).map(function(p){
         var i = p.tool_input || {};
-        return p.tool_name + ": " + String(i.command || i.file_path || i.url || "").split("\n")[0].slice(0, 160);
-      }));
+        return {tool: p.tool_name, target: String(i.command || i.file_path || i.url || "")};
+      });
+      function label(o){ return o.tool + ": " + o.target.split("\n")[0].slice(0, 160); }
+      r.denied = countLines(ops.map(label));
+      r.refused = ops.filter(function(o, i){ return ops.findIndex(function(x){ return label(x) === label(o); }) === i; });
       var u = d.usage || {};
-      if (d.duration_ms) r.usage.push(["時間", Math.floor(d.duration_ms / 60000) + "分" + Math.round(d.duration_ms % 60000 / 1000) + "秒"]);
+      if (d.duration_ms) r.usage.push(["時間", r.minutes = Math.floor(d.duration_ms / 60000) + "分" + Math.round(d.duration_ms % 60000 / 1000) + "秒"]);
       if (d.num_turns) r.usage.push(["ターン数", num(d.num_turns)]);
-      if (d.total_cost_usd !== undefined) r.usage.push(["API 料金に換算した額", "$" + Number(d.total_cost_usd).toFixed(2) + "（定額プランの請求額ではありません）"]);
+      if (d.total_cost_usd !== undefined) r.usage.push(["API 料金に換算した額", (r.cost = "$" + Number(d.total_cost_usd).toFixed(2)) + "（定額プランの請求額ではありません）"]);
       if (d.usage) r.usage.push(["トークン（進行役）", "入力 " + num((u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0)) +
         "（うちキャッシュの読み込み " + num(u.cache_read_input_tokens) + "）、出力 " + num(u.output_tokens)]);
       if (d.modelUsage && Object.keys(d.modelUsage).length) r.usage.push(["モデル", Object.keys(d.modelUsage).join("、")]);
@@ -816,18 +1111,23 @@ function analyzeRun(run){
     var done = null, error = "", last = "";
     run.codex.split("\n").forEach(function(line){
       var e; try { e = JSON.parse(line); } catch (x) { return; }
-      var i = (e && e.item) || {};
+      var i = (e && e.item) || {}, cmd = String(i.command || "").replace(/^\/bin\/\w+ -lc /, "").split("\n")[0].slice(0, 160);
+      if (e.type === "thread.started") r.session = uuid(e.thread_id);
       if (e.type === "turn.completed"){ done = e.usage || {}; error = ""; }
+      /* 通信が切れると、つなぎ直すたびに error を書いて続けることがある。後に動きがあれば、終わりの理由ではない */
+      if (/^item\./.test(e.type) && i.type !== "error") error = "";
+      if (e.type === "error" && /^reconnecting/i.test(e.message)) return;
       if (e.type === "error" || e.type === "turn.failed"){ error = e.message || (e.error || {}).message || "理由の記録がありません。"; if (e.type === "turn.failed") done = null; }
-      if (e.type === "item.completed" && i.type === "agent_message") last = i.text || last;
-      if (e.type === "item.completed" && i.type === "command_execution" && (i.status === "failed" || i.status === "declined" || i.exit_code > 0))
-        r.failed.push(String(i.command || "").replace(/^\/bin\/\w+ -lc /, "").split("\n")[0].slice(0, 160));
+      if (e.type === "item.completed" && i.type === "agent_message"){ last = i.text || last; r.last = last.split("\n")[0].slice(0, 160); }
+      if (i.type === "command_execution" && cmd) r.last = cmd;
+      if (e.type === "item.completed" && i.type === "command_execution" && (i.status === "failed" || i.status === "declined" || i.exit_code > 0)) r.failed.push(cmd);
     });
     r.failed = countLines(r.failed);
-    if (!done){ r.ended = false; r.reason = error || "終わりの記録がありません。実行中か、途中で止まった可能性があります。"; }
+    /* 最終報告のファイルは、最後にだけ書かれる。あれば、終わりの印が無くても終わっている */
+    if (error || !(done || r.report)){ r.ended = false; r.running = !error; r.reason = error; }
     else {
       if (!r.report) r.report = last;
-      r.usage.push(["トークン（進行役の記録）", "入力 " + num(done.input_tokens) + "（うちキャッシュ " + num(done.cached_input_tokens) + "）、出力 " + num(done.output_tokens)]);
+      if (done) r.usage.push(["トークン（進行役の記録）", "入力 " + num(done.input_tokens) + "（うちキャッシュ " + num(done.cached_input_tokens) + "）、出力 " + num(done.output_tokens)]);
     }
   }
   if (run.check !== undefined) r.checks = run.check.split("\n").map(function(l){
@@ -839,22 +1139,615 @@ function analyzeRun(run){
   r.report = r.report.replace(/^HARNESS_RESULT=.*$/gm, "").trim();
   r.verdicts = findVerdicts(r.report);
   var bad = (r.checks || []).filter(function(c){ return !c.ok; }).length;
-  if (!r.ended) r.state = ["ng", "最後まで実行できませんでした", r.reason];
-  else if (mark === "failure") r.state = ["ng", "要件を満たせないまま終わりました", "何で止まったかは、下の最終報告にあります。途中までの変更は、作業ブランチに残っています。"];
-  else if (bad) r.state = ["ng", "成功と報告されましたが、再確認で通らないコマンドがあります", "報告を信じずに、下の「スクリプトによる再確認」を確かめてください。"];
+  function state(kind, cls, title, detail){ r.kind = kind; r.state = [cls, title, detail]; }
+  if (r.running) state("running", "warn", "まだ終わっていません", "終わりの記録がありません。実行中か、途中で止まっています。");
+  else if (!r.ended){ r.cause = stopCause(r.reason); state("stopped", "ng", "最後まで実行できませんでした", r.reason); }
+  else if (mark === "failure") state("failure", "ng", "要件を満たせないまま終わりました", "何で止まったかは、下の最終報告にあります。途中までの変更は、作業ブランチに残っています。");
+  else if (bad) state("check", "ng", "成功と報告されましたが、再確認で通らないコマンドがあります", "報告を信じずに、下の「スクリプトによる再確認」を確かめてください。");
   else if (mark === "success" && r.verdicts.some(function(v){ return /^(未達成|判定不能)$/.test(v.verdict); }))
-    r.state = ["warn", "成功と報告されましたが、達成していない条件があるようです", "下の「条件ごとの判定」と最終報告を読み比べてください。"];
-  else if (mark === "success" && r.checks && r.checks.length) r.state = ["ok", "成功と報告され、再確認も通りました", (r.verdicts.some(function(v){ return v.verdict === "人間の確認待ち"; }) ? "「人間の確認待ち」の条件を、自分で確かめてください。" : "") +
-    "プッシュの前に、差分を自分の目で確かめてください。"];
-  else if (mark === "success") r.state = ["warn", "成功と報告されましたが、再確認の記録がありません",
-    "同じ番号の check-….log も読み込んでください。ファイルが無ければ、その前の確認（ブランチ、コミット、要件ファイルなど）で止まっています。理由はターミナルに表示されています。"];
-  else if (r.report) r.state = ["warn", "成否の記録がありません", "最終報告に結果の行がありません。下の内容を読んで判断してください。"];
-  else r.state = bad || !r.checks ? ["warn", "成否を判定できません", "run-… の記録も読み込んでください。"] : ["warn", "再確認の記録だけがあります", "成否を見るには、run-… の記録も読み込んでください。"];
+    state("doubt", "warn", "成功と報告されましたが、達成していない条件があるようです", "下の「条件ごとの判定」と最終報告を読み比べてください。");
+  else if (mark === "success" && r.checks && r.checks.length) state("success", "ok", "成功と報告され、再確認も通りました",
+    (r.verdicts.some(function(v){ return v.verdict === "人間の確認待ち"; }) ? "「人間の確認待ち」の条件を、自分で確かめてください。" : "") + "プッシュの前に、差分を自分の目で確かめてください。");
+  else if (mark === "success") state("unchecked", "warn", "成功と報告されましたが、再確認の記録がありません",
+    "同じ番号の check-….log も読み込んでください。ファイルが無ければ、その前の確認（ブランチ、コミット、要件ファイルなど）で止まっています。理由はターミナルに表示されています。");
+  else if (r.report) state("doubt", "warn", "成否の記録がありません", "最終報告に結果の行がありません。下の内容を読んで判断してください。");
+  else if (bad || !r.checks) state("", "warn", "成否を判定できません", "run-… の記録も読み込んでください。");
+  else state("", "warn", "再確認の記録だけがあります", "成否を見るには、run-… の記録も読み込んでください。");
   return r;
+}
+
+/* 人が確かめる条件。要件の「手動:」から拾い、要件が無ければ、報告の「人間の確認待ち」から拾う */
+function manualItems(requirement, verdicts){
+  var items = requirement ? readRequirement(requirement).data.crits.filter(function(c){ return /^手動[:：]/.test(c[1]); })
+    .map(function(c){ return {cond: c[0], how: c[1].replace(/^手動[:：]\s*/, "")}; }) : [];
+  return items.length ? items : verdicts.filter(function(v){ return v.verdict === "人間の確認待ち"; })
+    .map(function(v){ return {cond: v.cond, how: v.why}; });
+}
+
+/* 結果に合わせて、次にすることを並べる。ctx は {id, base, manual, trust}。
+   コマンドに入れるのは、形を確かめた ID と会話の番号だけ（記録の文章は入れない） */
+function nextSteps(run, r, ctx){
+  var codex = run.codex !== undefined, id = validId(ctx.id || "") ? ctx.id : "", base = ctx.base || "main", out = [];
+  var start = "scripts/run-loop.sh " + (codex ? "--codex " : ""), req = id ? "requirements/" + id + ".md" : "";
+  function step(text, cmds, go){ out.push({text: text, cmds: cmds || [], go: go || ""}); }
+  function again(text, before){ step(text, id ? [(before || "") + start + req] : []); }
+  function leftovers(){ step("途中の変更が残っていないかを見る。何も表示されなければ、残っていない。", ["git status --short"]); }
+  var resume = codex ? "codex resume" + (r.session ? " " + r.session : " --include-non-interactive") : "claude " + (r.session ? "--resume " + r.session : "--continue");
+
+  if (r.kind === "success"){
+    if (ctx.manual) step("下の「自分で確かめる条件」を、1つずつ確かめる。");
+    step("差分を読む。要件に無い変更や、テストを弱める変更が無いかを見る。", ["git diff " + base + "..." + (id ? "harness/" + id : "HEAD")]);
+    step("問題が無ければ、自分のターミナルからプッシュし、GitHub でプルリクエストを作る。", ["git push -u origin " + (id ? "harness/" + id : "HEAD")]);
+    step("次の要件を始める前に、" + base + " へ戻る。", ["git switch " + base]);
+  } else if (r.kind === "running"){
+    step("実行したターミナルを見る。まだ動いていれば、そのまま待つ。");
+    step("止まっていれば、プロジェクトのフォルダで会話を開き直し、「続けて」と送る。最初から実行し直すと、途中の変更が残っているために止まる。", [codex ? "codex resume --include-non-interactive" : "claude --continue"]);
+  } else if (r.kind === "stopped" && r.cause === "login"){
+    step("ログインし直す。", [codex ? "codex login" : "claude auth login"]);
+    leftovers();
+    again("残っていなければ、もう一度実行する。");
+    step("残っていれば、会話を開き直し、「続けて」と送る。", [resume]);
+  } else if (r.kind === "stopped" && r.cause === "limit"){
+    step("利用枠がリセットされるまで待つ。" + (codex ? "" : "残りは、Claude Code の /usage で分かる。"));
+    step("リセットの後、プロジェクトのフォルダで会話を開き直し、「続けて」と送る。最初から実行し直すと、途中の変更が残っているために止まる。", [resume]);
+  } else if (r.kind === "stopped" && (r.cause === "turns" || r.cause === "budget")){
+    step((r.cause === "turns" ? "ターン数（MAX_TURNS）" : "予算（MAX_BUDGET、USD）") + "の上限に達した。要件が大きすぎないかを見る。大きければ、2つに分ける。", [], "req");
+    step("続きから進めるなら、会話を開き直し、「続けて」と送る。", [resume]);
+    leftovers();
+    again("残っていなければ、上限を増やして、もう一度実行してもよい。", r.cause === "turns" ? "MAX_TURNS=400 " : "MAX_BUDGET=20 ");
+  } else if (r.kind === "stopped"){
+    if (r.cause === "network") step("通信の失敗か、サービス側の混雑とみられる。少し時間をおく。");
+    else step("上の理由を確かめる。");
+    step("会話を開き直し、「続けて」と送る。", [resume]);
+    leftovers();
+    again("残っていなければ、もう一度実行してもよい。");
+  } else if (r.kind === "failure"){
+    step("下の最終報告で、何で止まったかを確かめる。");
+    if (r.refused.length) step("拒否された操作に、開発に必要なものがあれば、allow のルールを足す。" + (ctx.trust ? "許可済みのはずのコマンドも拒否されているので、先に、フォルダを信頼しているかを確かめる（claude を起動すると、信頼するか聞かれる）。" : ""), ctx.trust ? ["claude"] : [], "perm");
+    step("要件があいまいだったなら、受け入れ条件を書き直す。", [], "req");
+    step("要件ファイルのほかに直したものがあれば、コミットする。残っていると、ループは始まらない。", ["git status --short"]);
+    again("作業ブランチのまま、同じ要件をもう一度実行する。");
+  } else if (r.kind === "check"){
+    step("通らないコマンドの理由を見る。ビルド・テスト・lint・型検査を、まとめて実行する。", ["scripts/harness-check.sh" + (codex ? " --codex" : "")]);
+    step("コードの問題なら、作業ブランチのまま、同じ要件をもう一度実行する。", id ? [start + req] : []);
+  } else if (r.kind === "unchecked"){
+    step("実行したターミナルに出ている理由を読む。閉じてしまったら、次のコマンドで状態を見る。", ["git status --short", "git branch --show-current", "git log --oneline " + base + "..HEAD"]);
+    step("直したら、もう一度実行する。", id ? [start + req] : []);
+  } else if (r.kind === "doubt"){
+    step("照合だけをやり直し、条件を1つずつ確かめる（" + (codex ? "Codex" : "Claude Code") + " の中で送る）。", id ? [(codex ? "$" : "/") + "verify-only " + req] : []);
+    step("達成していない条件があれば、同じ要件をもう一度実行する。", id ? [start + req] : []);
+  }
+  return out;
+}
+
+/* ---- 権限の判定。Claude Code の動きをまねた目安。
+   tests/judge_cases.json の答えは、tests/test_claude.py が本物の Claude Code と突き合わせる ---- */
+
+/* シェルの入力を、順に動くコマンドに分ける。$(...) や ( ) の中身は nested に、
+   実行前に中身を確かめられない書き方があれば、その説明を why に入れる */
+function splitShell(text){
+  var out = {parts: [], nested: [], why: ""}, cur = "", q = "", i;
+  function push(){ if (cur.trim()) out.parts.push(cur.trim()); cur = ""; }
+  function hidden(why){ if (!out.why) out.why = why; }
+  /* i の位置から、対になる close までを nested に入れる */
+  function inner(open, close, why){
+    var start = i, depth = 1, inside = "";
+    for (; i < text.length; i++){
+      var c = text[i];
+      if (c === "\\" && inside !== "'"){ i++; continue; }
+      if (inside){ if (c === inside) inside = ""; continue; }
+      if (c === "'" || c === '"') inside = c;
+      else if (c === open) depth++;
+      else if (c === close && --depth === 0) break;
+    }
+    out.nested.push(text.slice(start, i)); hidden(why);
+  }
+  for (i = 0; i < text.length; i++){
+    var c = text[i], next = text[i + 1] || "";
+    if (q === "'"){ cur += c; if (c === "'") q = ""; continue; }
+    if (c === "\\"){ if (/\s/.test(next)) hidden("\\ を空白や改行の前に置いた書き方は、確かめられません"); cur += c + next; i++; continue; }
+    if (text.slice(i, i + 3) === "$((" && text.indexOf("))", i) > 0){ i = text.indexOf("))", i) + 1; cur += "0"; continue; }
+    if (c === "$" && next === "("){ i += 2; inner("(", ")", "$( ) の中身は、実行する前に確かめられません"); cur += "_"; continue; }
+    if (c === "`"){ i++; inner("", "`", "` ` の中身は、実行する前に確かめられません"); cur += "_"; continue; }
+    if (q){ cur += c; if (c === q) q = ""; continue; }
+    if (c === "'" || c === '"'){ q = c; cur += c; continue; }
+    if (c === "#" && /(^|\s)$/.test(cur)){ while (i + 1 < text.length && text[i + 1] !== "\n") i++; continue; }
+    if ((c === "<" || c === ">") && next === "("){ i += 2; inner("(", ")", "<( ) の中身は、実行する前に確かめられません"); cur += "_"; continue; }
+    if (text.slice(i, i + 3) === "<<<"){ cur += "<<<"; i += 2; continue; }
+    if (c === "<" && next === "<"){
+      /* << の後の本文は、コマンドではないので取り除く */
+      var mark = text.slice(i).match(/^<<-?\s*(['"]?)(\w+)\1([^\n]*)\n?/);
+      var body = mark ? text.slice(i + mark[0].length).split("\n") : [], end = body.findIndex(function(l){ return l.trim() === mark[2]; });
+      if (end < 0){ hidden("<< の本文が、途中で終わっています"); break; }
+      if (!mark[1]) hidden("<< の目印を引用符で囲まないと、本文からもコマンドを動かせるため、確かめられません");
+      text = text.slice(0, i) + mark[3] + "\n" + body.slice(end + 1).join("\n"); i--; continue;
+    }
+    if (!cur.trim() && (c === "(" || (c === "{" && /\s/.test(next)))){
+      i++; inner(c, c === "(" ? ")" : "}", "( ) や { } のまとまりは、実行する前に確かめられません"); continue;
+    }
+    if (c === "&" && (next === ">" || /[<>]$/.test(cur))){ cur += c; continue; }
+    if (c === "&" && next !== "&"){ push(); hidden("& を付けて裏で動かすコマンドは、確かめられません"); continue; }
+    if (c === "&" || c === "|" || c === ";" || c === "\n"){
+      push(); if (c !== "\n" && (next === c || (c === "|" && next === "&"))) i++; continue;
+    }
+    cur += c;
+  }
+  push();
+  if (q || /(&&|\|)\s*$/.test(text)) hidden("コマンドが途中で終わっています");
+  return out;
+}
+
+/* 1つのコマンドを単語に分ける。raw は書いたまま、text は引用符を外したもの。
+   hidden は、実行前に中身が分からない書き方の説明。home は、引用符の外の $HOME があるかどうか */
+function shellWords(cmd){
+  var out = {words: [], redirects: [], hidden: "", home: false}, w = null, q = "", op = "", i;
+  function add(raw, text){ if (!w) w = {raw: "", text: "", glob: false}; w.raw += raw; w.text += text; }
+  function end(){
+    if (!w) return;
+    if (op){ out.redirects.push({op: op, to: w}); op = ""; }
+    else {
+      if (out.redirects.some(function(r){ return !/<$/.test(r.op); })) out.hidden = "> の書き込み先の後ろに引数がある書き方は、確かめられません";
+      out.words.push(w);
+    }
+    w = null;
+  }
+  for (i = 0; i < cmd.length; i++){
+    var c = cmd[i], next = cmd[i + 1] || "", m;
+    if (q !== "'" && c === "$" && /[\w{@*#?!$-]/.test(next) || !q && c === "$" && /['"]/.test(next)){
+      if (!q && /^\$HOME\b/.test(cmd.slice(i))) out.home = true; else out.hidden = "変数の中身は、実行する前に確かめられません";
+    }
+    if (!q && /^\{[^{}\s]*(,|\.\.)[^{}\s]*\}/.test(cmd.slice(i))) out.hidden = "{ } を使った展開は、実行する前に確かめられません";
+    if (q){
+      if (c === "\\" && q === '"' && /["\\$`]/.test(next)){ add(c + next, next); i++; continue; }
+      add(c, c === q ? "" : c); if (c === q) q = ""; continue;
+    }
+    if (c === "\\"){ add(c + next, next); i++; continue; }
+    if (c === "'" || c === '"'){ q = c; add(c, ""); continue; }
+    if (/\s/.test(c)){ end(); continue; }
+    m = w && /\d/.test(c) ? null : cmd.slice(i).match(/^(?:&>>?|\d*>>?\|?|<<<|\d*<)(&(?:\d|-))?/);
+    if (m){ end(); if (!m[1]) op = m[0]; i += m[0].length - 1; continue; }
+    add(c, c); if (/[*?[]/.test(c)) w.glob = true;
+  }
+  end();
+  return out;
+}
+
+function escapeRe(t){ return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+
+/* Bash(...) のかっこの中と、コマンドを比べる。末尾の :* は「 *」と同じ意味 */
+function matchBash(spec, cmd){
+  if (spec === "" || spec === "*") return true;
+  if (/:\*$/.test(spec)) spec = spec.slice(0, -2) + " *";
+  if (spec.indexOf("*") < 0) return cmd === spec;
+  if (/^[^*]* \*$/.test(spec) && cmd === spec.slice(0, -2)) return true;
+  return new RegExp("^" + spec.split("*").map(escapeRe).join("[\\s\\S]*") + "$").test(cmd);
+}
+
+/* プロジェクトの直下から見た形にそろえる。外に出る場所と、絶対パスは null */
+function insidePath(path){
+  if (/^([\/~]|[A-Za-z]:)/.test(path)) return null;
+  var out = [], parts = path.split("/");
+  for (var i = 0; i < parts.length; i++){
+    if (parts[i] === "..") { if (!out.length) return null; out.pop(); }
+    else if (parts[i] && parts[i] !== ".") out.push(parts[i]);
+  }
+  return out.join("/");
+}
+
+/* 絶対パスと ~ は、プロジェクトの場所がこのページに分からないので、中か外かを決められない */
+function unsurePath(path){
+  return /^([\/~]|[A-Za-z]:)/.test(path) && !/^\/(etc|usr|bin|sbin|opt|var|tmp|private|dev|System|Library|Applications)(\/|$)/.test(path);
+}
+var UNSURE_PATH = "プロジェクトの中か外か、このページには分かりません。外なら確認が出ます。中のファイルは、相対パスで書いてください";
+
+/* Read(...) と Edit(...) のかっこの中と、パスを比べる。書き方は .gitignore と同じで、途中に / があれば直下から比べる。
+   anywhere が真（deny と ask）なら、src/** は src と同じ扱いになり、どの深さの src にも一致する */
+function matchPath(spec, path, anywhere){
+  var home = /^~/.test(spec) || /^\/\//.test(spec), abs = /^[\/~]/.test(path);
+  if (home !== abs) return false;
+  var p = home ? spec.replace(/^\/\//, "/") : spec.replace(/^\.\//, ""), rooted = home || p[0] === "/";
+  if (!home) p = p.replace(/^\//, "");
+  p = p.replace(/\/$/, "");
+  if (anywhere) p = p.replace(/([^\/*])\/\*\*$/, "$1");
+  if (p.indexOf("/") >= 0 && !/^\*\*\//.test(p)) rooted = true;
+  var re = p.split(/(\/\*\*\/|^\*\*\/|\/\*\*$|\*\*|\*|\?)/).map(function(t){
+    var special = {"/**/": "/(?:.*/)?", "**/": "(?:.*/)?", "/**": "/.*", "**": ".*", "*": "[^/]*", "?": "[^/]"}[t];
+    return special !== undefined ? special : escapeRe(t);
+  }).join("");
+  return new RegExp("^" + (rooted ? "" : "(?:.*/)?") + re + "(?:/.*)?$").test(path);
+}
+
+/* ルールを順に見て、一致したものを返す。! で始まるものは、それまでの一致を取り消す */
+function findRule(rules, tool, test){
+  var hit = "";
+  (rules || []).forEach(function(rule){
+    var m = String(rule).match(/^(\w+)(?:\(([\s\S]*)\))?$/);
+    if (!m || m[1] !== tool) return;
+    var spec = m[2] || "";
+    if (tool !== "Bash" && spec[0] === "!"){ if (test(spec.slice(1))) hit = ""; }
+    else if ((!spec || test(spec)) && !hit) hit = rule;
+  });
+  return hit;
+}
+function pathRule(rules, tool, path, anywhere){
+  return findRule(rules, tool, function(spec){ return matchPath(spec, path, anywhere); });
+}
+
+/* 許可のルールがあっても、書き込む前に必ず確認が出る場所 */
+var SENSITIVE = /^(\.git|\.claude|\.vscode|\.idea|\.husky|\.cargo|\.devcontainer|\.yarn|\.mvn)(\/|$)|(^|\/)(\.gitconfig|\.gitmodules|\.mcp\.json|\.claude\.json|\.npmrc|\.yarnrc|\.bashrc|\.zshrc|\.profile|\.bash_profile|\.zprofile)$/;
+/* 許可のルールの判定で無視される、害の無い環境変数（公式に全部の一覧は無い。実測したもの） */
+var SAFE_ENV = /^(NODE_ENV|CI|LANG|LC_ALL|TZ|FORCE_COLOR|NO_COLOR|RUST_BACKTRACE)=/;
+/* 中身を読むコマンド。Read の deny は、これらに渡したファイルにも効く */
+var READERS = /^(cat|head|tail|grep|rg|wc|diff|cmp|comm|paste|fold|rev|stat|ls|find|sort|cut|jq|sed|awk|nl|od|hexdump|strings|file|tree)$/;
+
+/* ルールが無くても確認なしで動く、読むだけのコマンド（2.1.358 で実測したもの） */
+function readOnly(w){
+  var c = w[0], rest = w.slice(1), sub = rest[0] || "", more = rest.slice(1);
+  function onlyFlags(list){ return list.every(function(a){ return /^-/.test(a); }); }
+  if (c === "git"){
+    if (/^(status|log|diff|show|blame|describe|cat-file|for-each-ref|grep|shortlog|rev-parse|ls-files)$/.test(sub)) return true;
+    if (sub === "branch") return (onlyFlags(more) || /^(-l|--list)$/.test(more[0])) && !/ -(-delete|d|D|m|M|c|C|f|u)/.test(" " + more.join(" "));
+    if (sub === "tag") return !more.length || /^(-l|--list)$/.test(more[0]);
+    if (sub === "remote") return !more.length || more.join(" ") === "-v";
+    if (sub === "stash") return /^(list|show)$/.test(more[0] || "");
+    if (sub === "worktree") return more.join(" ") === "list";
+    return sub === "reflog" && !more.length;
+  }
+  if (c === "find") return true;
+  if (c === "sort") return !/ (-o|--output)/.test(" " + rest.join(" "));
+  if (c === "sed") return sub === "-n" && /^[\d,$]+p$/.test(more[0] || "");
+  if (c === "date") return rest.every(function(a){ return /^\+/.test(a); });
+  if (c === "hostname") return onlyFlags(rest);
+  if (c === "node") return /^(--version|-v)$/.test(rest.join(" "));
+  if (c === "python3") return rest.join(" ") === "--version";
+  return /^(cat|head|tail|grep|rg|wc|diff|cmp|comm|paste|fold|rev|tr|stat|du|df|ls|cut|jq|nl|od|hexdump|strings|file|tree|basename|dirname|realpath|readlink|echo|printf|pwd|cd|true|false|which|type|test|\[|\[\[|sleep|seq|expr|id|groups|uname|arch|whoami|uptime|ps|locale|cal)$/.test(c);
+}
+
+/* ファイルを読む・書く操作の判定。path はプロジェクトの直下からの相対パス */
+function judgeFile(perm, tool, path){
+  var p = insidePath(path) === null ? path : insidePath(path), deny = pathRule(perm.deny, tool, p, true), rule;
+  if (!deny && tool === "Edit") deny = pathRule(perm.deny, "Read", p, true);
+  if (deny) return {result: "deny", rule: deny, why: "deny のルールに一致します"};
+  if ((rule = pathRule(perm.ask, tool, p, true))) return {result: "ask", rule: rule, why: "ask のルールに一致します"};
+  if (unsurePath(p)) return {result: "unknown", rule: "", why: UNSURE_PATH};
+  if (tool === "Edit" && SENSITIVE.test(p)) return {result: "ask", rule: "", why: "Claude Code が保護している場所なので、許可のルールがあっても確認が出ます"};
+  if ((rule = pathRule(perm.allow, tool, p, false))) return {result: "allow", rule: rule, why: "allow のルールに一致します"};
+  if (insidePath(path) === null) return {result: "ask", rule: "", why: "プロジェクトの外です"};
+  if (tool === "Read") return {result: "allow", rule: "", why: "プロジェクトの中は、ルールが無くても読めます"};
+  if (perm.mode === "acceptEdits") return {result: "allow", rule: "", why: "acceptEdits なので、プロジェクトの中の編集には確認が出ません"};
+  return {result: "ask", rule: "", why: "一致するルールがありません"};
+}
+
+/* 分けた後の、1つのコマンドの判定。moved は、前に cd があったかどうか */
+function judgePart(perm, text, moved){
+  function is(result, why, rule){ return {text: text, result: result, why: why, rule: rule || ""}; }
+  var t = text.replace(/^(?:(?:do|then|else|elif|if|while|until|!)\s+)+/, "");
+  if (/^(done|fi|esac)$|^for\s+\w+\s+in(\s|$)/.test(t)) return null;
+  if (/^(case|select|function)\b|^\w+\s*\(\)/.test(t)) return is("ask", "case や関数は、実行する前に確かめられません");
+  if (/^(done|fi)\b/.test(t)) return is("unknown", "この書き方は判定できません。中のコマンドを分けて入れてください");
+
+  var shell = shellWords(t), words = shell.words, safe = true, rule, i;
+  while (words.length && /^[A-Za-z_]\w*=/.test(words[0].raw)){ if (!SAFE_ENV.test(words[0].raw)) safe = false; words = words.slice(1); }
+  if (!words.length) return shell.redirects.length ? is("ask", "一致するルールがありません") : is("allow", "変数に入れるだけです");
+  function join(list){ return list.map(function(w){ return w.raw; }).join(" "); }
+  var written = join(words);
+  /* ほかのコマンドを包むだけのものは、外してから比べる */
+  for (;;){
+    var c = words.length ? words[0].text : "", n = 1;
+    var arg = function(k){ return words[k] ? words[k].text : ""; };
+    if (c === "timeout"){ while (/^-/.test(arg(n))) n += /^(-s|-k|--signal|--kill-after)$/.test(arg(n)) ? 2 : 1; n++; }
+    else if (c === "nice"){ if (arg(1) === "-n") n = 3; else if (/^-/.test(arg(1))) n = 2; }
+    else if (c === "stdbuf"){ while (/^-/.test(arg(n))) n++; }
+    else if (c === "command" || c === "builtin" || c === "xargs"){ if (!arg(1) || /^-/.test(arg(1))) break; }
+    else if (c !== "time" && c !== "nohup") break;
+    if (!words[n]) break;
+    words = words.slice(n);
+  }
+  var cmd = join(words), plain = words.map(function(w){ return w.text; }), name = plain[0] || "", args = words.slice(1);
+  function bashRule(rules){
+    return findRule(rules, "Bash", function(spec){ return matchBash(spec, cmd) || matchBash(spec, written); });
+  }
+  if (cmd && (rule = bashRule(perm.deny))) return is("deny", "deny のルールに一致します", rule);
+
+  /* 渡したファイルのうち、読むことを禁止しているもの。検索する言葉や、sed と jq の式は、ファイルではない */
+  var files = args.filter(function(w){ return w.text && !/^-/.test(w.text); }).map(function(w){ return w.text; });
+  if (/^(grep|rg|sed|awk|jq)$/.test(name)) files = files.slice(1);
+  if (name === "git" && plain[1] === "diff") files = files.slice(1);
+  var reader = READERS.test(name) || (name === "git" && plain[1] === "diff");
+  var reads = (reader ? files : []).concat(shell.redirects.filter(function(r){ return /<$/.test(r.op); }).map(function(r){ return r.to.text; }));
+  for (i = 0; i < reads.length; i++){
+    var inside = insidePath(reads[i]);
+    if ((rule = pathRule(perm.deny, "Read", inside === null ? reads[i] : inside, true))) return is("deny", "読むことを禁止しているファイルです", rule);
+  }
+  /* cat .env* のように * や ? を使うと、読み取りの禁止が効かない（2.1.358 で実測） */
+  var passes = "", globs = (reader ? args : []).filter(function(w){ return w.glob; });
+  (perm.deny || []).forEach(function(r){
+    var spec = (r.match(/^Read\(([^\/!~]+)\)$/) || [])[1];
+    if (spec && globs.some(function(w){
+      var g = w.text.replace(/^.*\//, "").replace(/\[[^\]]*\]/g, "?");
+      return (g[0] === ".") === (spec[0] === ".") && matchPath(g, spec.replace(/\*/g, "x"), true);
+    })) passes = r;
+  });
+  if (cmd && (rule = bashRule(perm.ask))) return is("ask", "ask のルールに一致します", rule);
+
+  if (shell.hidden) return is("ask", shell.hidden);
+  if (shell.home && !/^(echo|printf)$/.test(name)) return is("ask", "変数の中身は、実行する前に確かめられません");
+  if (moved && name === "git") return is("ask", "cd の後の git は、別のリポジトリを操作するかもしれないため、確認が出ます");
+  if (moved && READERS.test(name) && (perm.deny || []).some(function(r){ return /^Read\(/.test(r); }))
+    return is("ask", "cd の後では、どのファイルを読むのか確かめられません");
+
+  /* 読むコマンドと cd は、allow のルールがあっても、プロジェクトの外には確認が出る */
+  var out = READERS.test(name) || name === "cd" ? files.filter(function(f){ return insidePath(f) === null && !pathRule(perm.allow, "Read", f, false); }) : [];
+  if (out.length) return out.some(unsurePath) ? is("unknown", UNSURE_PATH) : is("ask", name === "cd" ? "プロジェクトの外へ移ります" : "プロジェクトの外を読みます");
+  if (name === "find" && / -(exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls)( |$)/.test(cmd)) return is("ask", "find の -exec や -delete は、ほかのコマンドを動かしたりファイルを変えたりできるため、find の許可では通りません");
+
+  var best = null;
+  if (cmd){
+    if (safe && (rule = findRule(perm.allow, "Bash", function(spec){ return matchBash(spec, cmd); }))) best = is("allow", "allow のルールに一致します", rule);
+    else if (safe && readOnly(plain)) best = is("allow", "読むだけのコマンドなので、ルールが無くても動きます");
+    else if (perm.mode === "acceptEdits" && /^(mkdir|touch|rm|rmdir|mv|cp|sed)$/.test(name)){
+      for (i = 0; i < files.length; i++){
+        var p = insidePath(files[i]), edit = p === null ? "" : pathRule(perm.deny, "Edit", p, true);
+        if (edit) return is("deny", "書き換えを禁止しているファイルです", edit);
+        if (p === null) return unsurePath(files[i]) ? is("unknown", UNSURE_PATH) : is("ask", "プロジェクトの外を書き換えます");
+        if (SENSITIVE.test(p)) return is("ask", "Claude Code が保護している場所です");
+        if ((edit = pathRule(perm.ask, "Edit", p, true) || pathRule(perm.deny, "Read", p, true)))
+          return is("unknown", "Edit や Read のルールがある場所です。コマンドでの書き換えに効くかどうかは、確かめられていません", edit);
+      }
+      if (!safe || args.some(function(w){ return w.glob; })) return is("unknown", "この書き方で確認が出るかどうかは、確かめられていません");
+      best = is("allow", "acceptEdits なので、プロジェクトの中のファイル操作には確認が出ません（公式の説明による）");
+    }
+    else return is("ask", safe ? "一致するルールがありません" : "先頭の環境変数があるため、allow のルールに一致しません");
+    if (best && passes) best = is("allow", "注意: * や ? を使った書き方には、このルールが効きません。確認なしで読まれます", passes);
+  }
+
+  /* 書き込み先。Edit の ask と Read の deny は、> での書き込みには効かない（2.1.358 で実測） */
+  for (i = 0; i < shell.redirects.length; i++){
+    var r = shell.redirects[i], to = insidePath(r.to.text);
+    if (/<$/.test(r.op) || r.to.text === "/dev/null") continue;
+    if (moved) return is("ask", "cd の後では、書き込み先を確かめられません");
+    if (/\$/.test(r.to.raw)) return is("ask", "書き込み先に変数があると、確かめられません");
+    if (to === null) return unsurePath(r.to.text) ? is("unknown", UNSURE_PATH) : is("ask", "プロジェクトの外に書き込みます");
+    if ((rule = pathRule(perm.deny, "Edit", to, true))) return is("deny", "書き込みを禁止しているファイルです", rule);
+    if (SENSITIVE.test(to)) return is("ask", "Claude Code が保護している場所に書き込みます");
+    if (perm.mode !== "acceptEdits" && !pathRule(perm.allow, "Edit", to, false)) return is("ask", "ファイルに書き込みます");
+    if ((rule = pathRule(perm.ask, "Edit", to, true) || pathRule(perm.deny, "Read", to, true)))
+      best = is("allow", "注意: このルールは、> での書き込みには効きません。確認なしで上書きされます", rule);
+    else if (!best) best = is("allow", "プロジェクトの中のファイルに書き込みます");
+  }
+  return best || is("unknown", "判定できません");
+}
+
+/* perm は {allow, ask, deny, mode}。tool は Bash / Read / Edit。
+   result は allow（確認なし）/ ask（確認が出る）/ deny（禁止）/ unknown（判定できない） */
+function judge(perm, tool, target){
+  target = target.trim();
+  if (!/^(default|acceptEdits|dontAsk)$/.test(perm.mode)) return {result: "unknown", why: "defaultMode が " + perm.mode + " の設定は判定できません", rule: "", parts: []};
+  if (tool !== "Bash"){ var f = judgeFile(perm, tool, target); f.parts = []; return f; }
+  var shell = splitShell(target), parts = [], moved = false, order = ["deny", "ask", "unknown", "allow"];
+  shell.parts.forEach(function(text){
+    var p = judgePart(perm, text, moved); if (p) parts.push(p);
+    if (!/^cd(\s|$)/.test(text)) return;
+    if (moved) parts.push({text: text, result: "ask", why: "cd が2回以上あると、どこで動くのか確かめられません", rule: ""});
+    moved = true;
+  });
+  /* 中身を確かめられないまとまりでも、禁止のルールだけは中まで効く */
+  shell.nested.forEach(function(text){
+    var n = judge(perm, "Bash", text);
+    if (n.result === "deny") parts = parts.concat(n.parts.filter(function(p){ return p.result === "deny"; }));
+  });
+  if (shell.why) parts.unshift({text: target, result: "ask", why: shell.why, rule: ""});
+  if (!parts.length) return {result: "unknown", why: "判定できません", rule: "", parts: []};
+  parts.sort(function(a, b){ return order.indexOf(a.result) - order.indexOf(b.result); });
+  return {result: parts[0].result, why: parts[0].why, rule: parts[0].rule, parts: parts};
+}
+
+/* 無人モード（run-loop.sh）で編集を禁止しているもの。run-loop.sh の GUARDED と同じ */
+var LOOP_GUARDED = ["requirements", "CLAUDE.md", "AGENTS.md", ".claude", ".codex", ".agents",
+                    "docs/harness-loop.md", "scripts/run-loop.sh", "scripts/harness-check.sh"];
+function loopPerm(perm){
+  return {allow: perm.allow, ask: perm.ask, mode: "acceptEdits",
+          deny: perm.deny.concat(LOOP_GUARDED.map(function(f){ return "Edit(./" + f + ")"; }))};
+}
+
+/* settings.json の中身を読む。2つ目以降（settings.local.json）は、ルールを足し合わせる */
+function readSettings(texts){
+  var out = {allow: [], ask: [], deny: [], mode: "default", hook: false, error: ""};
+  texts.forEach(function(text){
+    var d;
+    try { d = JSON.parse(text); } catch (e) { out.error = "JSON として読めません（" + e.message + "）"; return; }
+    var p = (d && d.permissions) || {};
+    if (!d || typeof d !== "object" || Array.isArray(d) || typeof p !== "object"){ out.error = "settings.json の形ではありません"; return; }
+    ["allow", "ask", "deny"].forEach(function(k){ if (Array.isArray(p[k])) out[k] = out[k].concat(p[k]); });
+    if (p.defaultMode) out.mode = p.defaultMode;
+    if (d.hooks && d.hooks.PreToolUse) out.hook = true;
+  });
+  return out;
+}
+
+/* 今の settings.json にルールを足した、ファイル全体を作る */
+function mergeRules(text, items){
+  var out = {text: "", added: [], already: [], blocked: [], error: ""}, d;
+  try { d = JSON.parse(text); } catch (e) { out.error = "settings.json を JSON として読めません（" + e.message + "）"; return out; }
+  if (!d || typeof d !== "object" || Array.isArray(d)){ out.error = "settings.json の形ではありません"; return out; }
+  if (!d.permissions || typeof d.permissions !== "object") d.permissions = {};
+  items.forEach(function(i){
+    if (!Array.isArray(d.permissions[i.kind])) d.permissions[i.kind] = [];
+    var list = d.permissions[i.kind];
+    if (list.indexOf(i.rule) >= 0) out.already.push(i); else { list.push(i.rule); out.added.push(i); }
+  });
+  out.text = JSON.stringify(d, null, 2) + "\n";
+  /* deny は ask と allow に、ask は allow に勝つ。負けるルールは、足しても効かない */
+  var perm = readSettings([out.text]);
+  items.forEach(function(i){
+    var m = i.rule.match(/^(Bash|Read|Edit)\(([\s\S]+)\)$/), rank = {allow: 0, ask: 1, deny: 2};
+    if (!m || /\*/.test(m[2].replace(/:\*$| \*$/, ""))) return;
+    var j = judge(perm, m[1], m[2].replace(/:\*$| \*$/, ""));
+    if (j.rule && rank[j.result] > rank[i.kind]) out.blocked.push({item: i, by: j.rule, kind: j.result});
+  });
+  return out;
+}
+
+/* 同じルールを、Codex の .codex/rules/harness.rules の書き方にする */
+function codexRules(items){
+  var out = {text: "", skipped: [], notes: []}, lines = [];
+  items.forEach(function(i){
+    var m = i.rule.match(/^Bash\(([\s\S]*)\)$/), prefix = m && /(:| )\*$/.test(m[1]), base = m ? m[1].replace(/:\*$| \*$/, "").trim() : "";
+    if (!base || /[*?"'\\$`;|&<>(){}（）]/.test(base)){ out.skipped.push(i.rule); return; }
+    var words = base.split(/\s+/);
+    lines.push("prefix_rule(pattern = [" + words.map(function(w){ return JSON.stringify(w); }).join(", ") + '], decision = "' +
+      {allow: "allow", ask: "prompt", deny: "forbidden"}[i.kind] + '")');
+    if (!prefix) out.notes.push(i.rule + " は、Codex では後ろに引数が付いたものにも一致します（完全一致は書けません）。");
+    if (i.kind === "allow" && words.length < 2) out.notes.push('["' + base + '"] だけでは範囲が広すぎます。後ろに何が続いても許可されるので、サブコマンドまで書いてください。');
+  });
+  if (/"allow"\)/.test(lines.join("\n"))) out.notes.unshift("Codex の allow は、サンドボックスの外で確認なしに動かす、という意味です。サンドボックスの中で動くコマンドには要りません。");
+  out.text = lines.length ? lines.join("\n") + "\n" : "";
+  return out;
+}
+
+/* ---- 開いたプロジェクト。読み取った中身から、画面に出す内容をまとめる ---- */
+/* 書き残しの {{...}}。GitHub Actions などの ${{ ... }} は数えない */
+function findLeft(path, text){
+  var out = [];
+  text.split("\n").forEach(function(line, i){
+    (line.match(/(^|[^$])\{\{[^{}]*\}\}/g) || []).forEach(function(t){ out.push({path: path, line: i + 1, text: t.slice(t.indexOf("{{"))}); });
+  });
+  return out;
+}
+
+/* CLAUDE.md のコマンド表から、テストのコマンドを読む（scripts/harness-check.sh と同じ形） */
+function testCommand(text){
+  var m = (text || "").match(/^\| *[^|\n]*テスト[^|\n]*\| *`([^`\n]+)`/m);
+  return m && !/\{\{|^なし$/.test(m[1]) ? m[1] : "";
+}
+
+/* 反復の経過（.harness-logs/<要件ID>.md）から、いまの反復と、書かれた段階を拾う */
+function readNote(text){
+  var round = 0, body = text;
+  text.split(/^##\s+/m).forEach(function(part){
+    var m = part.match(/^反復\s*(\d+)/); if (m){ round = Number(m[1]); body = part; }
+  });
+  function has(name){ return round > 0 && new RegExp("^\\s*[-*]\\s*\\**(要件)?" + name, "m").test(body); }
+  var lines = text.split("\n").filter(function(l){ return l.trim(); });
+  return {round: round, steps: ["実装", "テスト", "レビュー", "照合"].map(function(n){ return [n, has(n)]; }),
+          last: (lines[lines.length - 1] || "").replace(/^[\s#*-]+/, "").slice(0, 200)};
+}
+
+/* 記録の番号（20261230-215500 で始まる）を日時にする */
+function runTime(run){
+  var m = run.match(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/);
+  return m ? new Date(m[1], m[2] - 1, m[3], m[4], m[5], m[6]).getTime() : 0;
+}
+function timeText(ms){
+  var d = new Date(ms); function p(n){ return (n < 10 ? "0" : "") + n; }
+  return ms ? d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) : "";
+}
+function agoText(ms){
+  var m = Math.floor(ms / 60000);
+  return m < 1 ? "たった今" : m < 60 ? m + "分前" : m < 1440 ? Math.floor(m / 60) + "時間前" : Math.floor(m / 1440) + "日前";
+}
+
+/* 報告の「要件ID」の欄、ブランチ名、ファイル名から、要件IDを探す。プロジェクトにある ID を優先する */
+function findId(text, ids){
+  var first = "", re = /(?:harness\/|requirements\/|要件\s*ID\W{0,3}[:：]\W{0,4})([A-Za-z0-9][\w.-]*)/g, m;
+  while ((m = re.exec(text))){
+    var id = m[1].replace(/\.+$/, "").replace(/\.md$/, "");
+    if (ids.indexOf(id) >= 0) return id;
+    if (!first && validId(id) && id !== "example") first = id;
+  }
+  return first;
+}
+
+/* p は {files: {パス: 中身}, reqs: [{path, text}], logs: [readLog の結果と modified], head, branches: {名前: 更新時刻}}。
+   analyze は、同じ記録を何度も読み直さないための、analyzeRun の代わり（省ける） */
+function describeProject(p, analyze){
+  var view = {left: [], reqs: [], runs: [], live: null, test: testCommand(p.files["CLAUDE.md"]), base: p.branches.main || !p.branches.master ? "main" : "master"};
+  ["CLAUDE.md", "README.md"].forEach(function(f){ if (p.files[f]) view.left = view.left.concat(findLeft(f, p.files[f])); });
+  p.reqs.forEach(function(q){ view.left = view.left.concat(findLeft(q.path, q.text)); });
+
+  var notes = {}, here = p.head.indexOf("harness/") === 0 ? p.head.slice(8) : "";
+  p.logs.forEach(function(l){ if (l.kind === "note") notes[l.name.replace(/\.md$/, "")] = l; });
+  view.reqs = p.reqs.map(function(q){
+    var data = readRequirement(q.text).data, name = q.path.replace(/^.*\//, "").replace(/\.md$/, "");
+    return {id: validId(data.fields.fId) ? data.fields.fId : name, path: q.path, text: q.text, title: data.fields.fTitle, written: data.fields.fStatus,
+            issues: checkRequirement(data).filter(function(c){ return c.level === "ng"; }).length};
+  });
+  var ids = view.reqs.map(function(q){ return q.id; });
+
+  view.runs = groupRuns(p.logs).filter(function(r){ return r.claude !== undefined || r.codex !== undefined || r.report !== undefined; }).map(function(run, i){
+    var r = (analyze || analyzeRun)(run), start = runTime(run.run);
+    /* 報告が無いまま止まった記録には、要件の名前が残らない。その間に書かれた経過か、今のブランチから推し量る */
+    var id = findId([r.report, run.codex || ""].join("\n"), ids) || Object.keys(notes).filter(function(k){
+      return notes[k].modified >= start && (r.running || notes[k].modified <= run.modified);
+    })[0] || (i === 0 && r.running ? here : "");
+    return {run: run.run, log: run, result: r, id: id, ai: run.codex !== undefined ? "Codex" : "Claude Code", start: start, end: run.modified,
+            time: r.minutes || (run.codex !== undefined && !r.running && run.modified > start ? "約" + Math.max(1, Math.round((run.modified - start) / 60000)) + "分" : "")};
+  });
+
+  /* 実行中のもの。無人モードは終わっていない記録で、対話モードは作業ブランチと経過で見分ける */
+  var top = view.runs[0], note;
+  if (top && top.result.running){
+    note = notes[top.id];
+    view.live = {id: top.id, ai: top.ai, unattended: true, start: top.start, said: top.result.last,
+                 note: note && note.modified >= top.start ? readNote(note.text) : null,
+                 last: Math.max(top.start, top.end, note ? note.modified : 0, p.branches["harness/" + top.id] || 0)};
+  } else if (here && notes[here] && !view.runs.some(function(r){ return r.id === here && r.end >= notes[here].modified; })){
+    view.live = {id: here, ai: "", unattended: false, start: 0, said: "", note: readNote(notes[here].text),
+                 last: Math.max(notes[here].modified, p.branches["harness/" + here] || 0)};
+  }
+
+  view.reqs.forEach(function(q){
+    var run = view.runs.filter(function(r){ return r.id === q.id; })[0];
+    q.run = run ? run.run : "";
+    if (view.live && view.live.id === q.id) q.state = view.live.unattended ? ["warn", "実行中か、途中"] : ["warn", "作業中"];
+    else if (/^(完了|保留)$/.test(q.written)) q.state = ["", q.written];
+    else if (run) q.state = [run.result.state[0], {success: "成功", failure: "失敗", stopped: "途中で停止", check: "再確認で失敗", running: "途中で停止"}[run.result.kind] || "要確認"];
+    else if (p.branches["harness/" + q.id]) q.state = ["warn", "作業ブランチあり"];
+    else if (notes[q.id]) q.state = ["", "経過の記録あり"];
+    else q.state = ["", q.written];
+  });
+  view.reqs.sort(function(a, b){ return a.path < b.path ? 1 : -1; });
+  return view;
 }
 /* ---------- 画面に触れない処理（ここまで） ---------- */
 
-/* ---------- 共通: コピー / ダウンロード ---------- */
+/* ---------- 共通: 画面の部品、コピー、ダウンロード ---------- */
+function byId(id){ return document.getElementById(id); }
+function el(tag, cls, text){
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function button(text, onclick, cls){
+  var b = el("button", cls || "secondary small", text); b.type = "button"; b.addEventListener("click", onclick); return b;
+}
+function say(id, text, warn){ var m = byId(id); m.classList.toggle("warn", !!warn); m.textContent = text; }
+/* 表。cells の中身は、文字か、画面の部品。1列目の色は color が決める */
+function makeTable(head, rows, color){
+  var box = el("div", "scroll"), t = el("table"), h = el("tr");
+  head.forEach(function(x){ h.appendChild(el("th", "", x)); }); t.appendChild(h);
+  rows.forEach(function(r){
+    var tr = el("tr");
+    r.forEach(function(x, i){
+      var td = el("td", i === 0 && color ? "nowrap " + color(x) : "");
+      if (x && x.nodeType) td.appendChild(x); else td.textContent = x;
+      tr.appendChild(td);
+    });
+    t.appendChild(tr);
+  });
+  box.appendChild(t); return box;
+}
+/* コピーのボタンが付いたコマンド。見出しは省ける */
+var cmdCount = 0;
+function makeCommand(text, label){
+  var box = el("div"), row = el("div", "cmd"), t = el("input"), m = el("span", "msg"), n = ++cmdCount;
+  t.type = "text"; t.readOnly = true; t.value = text; t.id = "cmd" + n; m.id = "cmdMsg" + n;
+  if (label){ var l = el("label", "", label); l.htmlFor = t.id; box.appendChild(l); } else t.setAttribute("aria-label", "コマンド");
+  var b = button("コピー", function(){ copyText(text, t.id, m.id); }); b.setAttribute("aria-label", (label || text) + " をコピー");
+  row.appendChild(t); row.appendChild(b); box.appendChild(row); box.appendChild(m);
+  return box;
+}
 function copyText(text, outputId, msgId){
   var msg = document.getElementById(msgId);
   function done(){ msg.classList.remove("warn"); msg.textContent = "コピーしました";
@@ -881,241 +1774,47 @@ function downloadText(filename, text, mime){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
 }
-
-function generate(){
-  var title = val("fTitle") || "（タイトル未記入）";
-  var id = val("fId") || "（ID未記入）";
-  document.getElementById("idMsg").textContent = !val("fId") || validId(val("fId")) ? "" :
-    "この ID はブランチ名に使えません。英数字で始め、英数字・ハイフン・アンダースコア・ドットだけにしてください。";
-  var date = val("fDate") || todayStr();
-  var status = document.getElementById("fStatus").value || "未着手";
-
-  var crits = [];
-  critList.querySelectorAll(".crit-row").forEach(function(row){
-    var c = row.querySelector(".crit-cond").value.trim();
-    var v = row.querySelector(".crit-verify").value.trim();
-    var done = row.querySelector(".crit-done").checked;
-    if (c) crits.push("- [" + (done ? "x" : " ") + "] " + c +
-                      "\n      - 検証: " + (v || "（未記入）"));
-  });
-  if (!crits.length) crits.push("- [ ] （受け入れ条件未記入）\n      - 検証: （未記入）");
-
-  var md = [
-    "# 要件: " + title,
-    "",
-    "- ID: " + id,
-    "- 作成日: " + date,
-    "- 状態: " + status,
-    "",
-    "## 目的", "",
-    val("fPurpose") || "（未記入）",
-    "",
-    "## 背景・現状", "",
-    val("fBackground") || "（未記入）",
-    "",
-    "## やること（スコープ）", "",
-    bullets(val("fScope")),
-    "",
-    "## やらないこと（非スコープ）", "",
-    bullets(val("fNonScope")),
-    "",
-    "## 受け入れ条件", "",
-    crits.join("\n"),
-    "",
-    "## 制約", "",
-    bullets(val("fConstraints")),
-    "",
-    "## 完了条件", "",
-    bullets(val("fDone")),
-    "",
-    "## 人間に判断してほしい点（あれば）", "",
-    val("fQuestions") ? bullets(val("fQuestions")) : "- なし",
-    "",
-    "## 参考", "",
-    val("fRefs") ? bullets(val("fRefs")) : "- なし",
-    ""
-  ].join("\n");
-  if (preservedSections){
-    md += "\n" + preservedSections.replace(/\s+$/, "") + "\n";
-  }
-
-  document.getElementById("output").value = md;
-  return md;
+/* このブラウザの中に覚える。保存できない設定なら false。値を null にすると消す */
+function remember(key, value){
+  try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); return true; }
+  catch (e) { return false; }
 }
+function recall(key){ try { return localStorage.getItem(key); } catch (e) { return null; } }
 
-document.getElementById("genBtn").addEventListener("click", generate);
+/* 開いているプロジェクト（「プロジェクト」のタブが入れる）。{name, view: describeProject の結果, …} */
+var project = null;
 
-document.getElementById("copyBtn").addEventListener("click", function(){
-  copyText(generate(), "output", "copyMsg");
+/* ---------- 要件フォーム ---------- */
+var critList = document.getElementById("critList");
+
+function addCrit(cond, verify, checked){
+  var row = document.createElement("div"); row.className = "crit-row";
+  var chk = document.createElement("input"); chk.type="checkbox"; chk.className="crit-done";
+  chk.checked = !!checked; chk.title = "達成済みならチェック";
+  var c = document.createElement("input"); c.type="text"; c.className="crit-cond";
+  c.placeholder = "条件（例: Spaceキーで一時停止／再開できる）"; c.value = cond || "";
+  var v = document.createElement("input"); v.type="text"; v.className="crit-verify";
+  v.placeholder = "検証（例: テスト pause_toggle が通る）"; v.value = verify || "";
+  var del = document.createElement("button"); del.type="button";
+  del.className="secondary small"; del.textContent="削除";
+  del.addEventListener("click", function(){ row.remove(); reqChanged(); });
+  row.appendChild(chk); row.appendChild(c); row.appendChild(v); row.appendChild(del);
+  critList.appendChild(row);
+}
+addCrit("", "");
+addCrit("既存のテストが全て通る", "テストコマンドが終了コード0");
+document.getElementById("addCrit").addEventListener("click", function(){
+  addCrit("", ""); critList.lastChild.querySelector(".crit-cond").focus();
 });
 
-document.getElementById("dlBtn").addEventListener("click", function(){
-  var id = val("fId").replace(/[^A-Za-z0-9._-]/g, "-") || "requirement";
-  downloadText(id + ".md", generate());
-});
+function val(id){ return document.getElementById(id).value.trim(); }
+function setVal(id, v){ document.getElementById(id).value = v || ""; }
+function todayStr(){ return timeText(Date.now()).slice(0, 10); }
 
-/* ---------- 要件ファイルの読み込み・編集 ---------- */
-var KNOWN_SECTIONS = {
-  "目的":"fPurpose", "背景・現状":"fBackground", "背景":"fBackground",
-  "やること（スコープ）":"fScope", "やること":"fScope",
-  "やらないこと（非スコープ）":"fNonScope", "やらないこと":"fNonScope",
-  "制約":"fConstraints", "完了条件":"fDone",
-  "人間に判断してほしい点（あれば）":"fQuestions",
-  "人間に判断してほしい点":"fQuestions", "参考":"fRefs"
-};
-var BULLET_SECTIONS = {fScope:1, fNonScope:1, fConstraints:1, fDone:1, fQuestions:1, fRefs:1};
-
-function stripComments(text){
-  return text.replace(/<!--[\s\S]*?-->/g, "").replace(/\n{3,}/g, "\n\n").trim();
-}
-/* 折り返された行をつなぐ。英数字どうしの間だけ空白を入れる */
-function joinWrapped(a, b){
-  return a + (/[\x21-\x7e]$/.test(a) && /^[\x21-\x7e]/.test(b) ? " " : "") + b;
-}
-function sectionToLines(text){
-  var out = [];
-  stripComments(text).split("\n").forEach(function(line){
-    if (!line.trim()) return;
-    if (out.length && /^\s+/.test(line) && !/^\s*[-*]\s+/.test(line)){
-      out[out.length - 1] = joinWrapped(out[out.length - 1], line.trim());
-    } else {
-      out.push(line.replace(/^\s*[-*]\s+/, "").trim());
-    }
-  });
-  return out;
-}
-/* 元の要件にあって、再生成した要件に無い行（フォームに入らず失われるもの） */
-function lostLines(before, after){
-  function squeeze(s){ return s.replace(/\s+/g, ""); }
-  var kept = squeeze(after);
-  return stripComments(before.replace(/\r\n?/g, "\n")).split("\n").filter(function(line){
-    if (/^##?\s/.test(line)) return false;
-    var body = squeeze(line.replace(/^\s*[-*]\s+/, ""));
-    return body && kept.indexOf(body) < 0;
-  });
-}
-
-function parseRequirement(md){
-  var lines = md.replace(/\r\n?/g, "\n").split("\n");
-  var title = "", meta = {}, sections = [], current = null;
-  lines.forEach(function(line){
-    var h1 = line.match(/^#\s+(.*)$/);
-    var h2 = line.match(/^##\s+(.*)$/);
-    if (h2){
-      current = {name: h2[1].trim(), body: []};
-      sections.push(current);
-    } else if (h1 && !current){
-      title = h1[1].trim().replace(/^要件[:：]\s*/, "");
-    } else if (current){
-      current.body.push(line);
-    } else {
-      var m = line.match(/^[-*]\s*(ID|作成日|状態)[:：]\s*(.*)$/);
-      if (m) meta[m[1]] = m[2].trim();
-    }
-  });
-
-  setVal("fTitle", title);
-  setVal("fId", meta["ID"] || "");
-  var dateMatch = (meta["作成日"] || "").match(/\d{4}-\d{2}-\d{2}/);
-  setVal("fDate", dateMatch ? dateMatch[0] : "");
-  var statusSel = document.getElementById("fStatus");
-  var status = (meta["状態"] || "").split("/")[0].trim();
-  statusSel.value = ["未着手","実行中","完了","保留"].indexOf(status) >= 0 ? status : "未着手";
-
-  ["fPurpose","fBackground","fScope","fNonScope","fConstraints","fDone","fQuestions","fRefs"]
-    .forEach(function(id){ setVal(id, ""); });
-  critList.innerHTML = "";
-  var unknown = [], critCount = 0;
-
-  sections.forEach(function(sec){
-    var body = sec.body.join("\n");
-    if (sec.name === "受け入れ条件"){
-      var last = null;
-      stripComments(body).split("\n").forEach(function(line){
-        var cm = line.match(/^\s*[-*]\s*\[( |x|X)\]\s*(.*)$/);
-        var vm = line.match(/^\s*[-*]\s*検証[:：]\s*(.*)$/);
-        if (cm){
-          last = {cond: cm[2].trim(), verify: "", done: cm[1].toLowerCase() === "x"};
-          addCrit(last.cond, "", last.done); critCount++;
-        } else if (vm && last){
-          last.verify = vm[1].trim();
-          critList.lastChild.querySelector(".crit-verify").value = last.verify;
-        } else if (line.trim() && last && !/^\s*[-*]\s/.test(line)){
-          var el = critList.lastChild.querySelector(last.verify ? ".crit-verify" : ".crit-cond");
-          el.value = joinWrapped(el.value, line.trim());
-        }
-      });
-    } else if (KNOWN_SECTIONS[sec.name]){
-      var field = KNOWN_SECTIONS[sec.name];
-      if (BULLET_SECTIONS[field]){
-        var items = sectionToLines(body);
-        if (items.length === 1 && items[0] === "なし" &&
-            (field === "fQuestions" || field === "fRefs")) items = [];
-        setVal(field, items.join("\n"));
-      } else {
-        setVal(field, stripComments(body));
-      }
-    } else {
-      unknown.push("## " + sec.name + "\n\n" + body.trim());
-    }
-  });
-  if (!critCount) addCrit("", "");
-  preservedSections = unknown.join("\n\n");
-  return {sections: sections.length, crits: critCount, unknown: unknown.length};
-}
-
-function applyLoadedRequirement(md, sourceLabel){
-  var msg = document.getElementById("loadMsg");
-  if (!md.trim()){
-    msg.textContent = "読み込む内容がありません。ファイルを選ぶか貼り付けてください。";
-    return;
-  }
-  var before = snapshotReq();
-  var r = parseRequirement(md);
-  var lost = lostLines(md, generate());
-  msg.classList.toggle("warn", lost.length > 0);
-  msg.textContent = sourceLabel + "を反映しました（セクション" + r.sections +
-    "件・受け入れ条件" + r.crits + "件" +
-    (r.unknown ? "・フォーム外セクション" + r.unknown + "件は再生成時に末尾へ保持" : "") + "）" +
-    (lost.length ? "\n注意: 次の" + lost.length + "行はフォームに入らず、再生成した要件には残りません。" +
-      "必要なら出力に手で書き足してください。\n" + lost.slice(0, 10).join("\n") +
-      (lost.length > 10 ? "\n…ほか" + (lost.length - 10) + "行" : "") : "");
-  offerUndo(before);
-}
-
-document.getElementById("reqFile").addEventListener("change", function(ev){
-  var file = ev.target.files && ev.target.files[0];
-  if (!file) return;
-  var reader = new FileReader();
-  reader.onload = function(){
-    setVal("reqPaste", String(reader.result || ""));
-    applyLoadedRequirement(String(reader.result || ""), file.name);
-  };
-  reader.onerror = function(){
-    document.getElementById("loadMsg").textContent = "ファイルの読み込みに失敗しました。";
-  };
-  reader.readAsText(file);
-});
-document.getElementById("loadReqBtn").addEventListener("click", function(){
-  applyLoadedRequirement(document.getElementById("reqPaste").value, "貼り付け内容");
-});
-document.getElementById("clearReqBtn").addEventListener("click", function(){
-  var before = snapshotReq();
-  restoreReq(JSON.parse(EMPTY_REQ));
-  ["reqPaste","reqFile","output"].forEach(function(id){ setVal(id, ""); });
-  document.getElementById("idMsg").textContent = "";
-  document.getElementById("loadMsg").classList.remove("warn");
-  document.getElementById("loadMsg").textContent = "初期化しました";
-  offerUndo(before);
-});
-
-/* ---------- 要件の自動保存・チェック・実行コマンド ---------- */
+/* 読み込んだ要件のうちフォームに無いセクション（再生成時に末尾へ残す） */
+var preservedSections = "";
 var REQ_FIELDS = ["fTitle","fId","fDate","fStatus","fPurpose","fBackground","fScope","fNonScope",
                   "fConstraints","fDone","fQuestions","fRefs"];
-/* file:// では全てのページが保存場所を共有するため、プロジェクトの場所で分ける */
-var DRAFT_KEY = "harness-gui:requirement:" + location.pathname;
-var saveTimer = null;
-
 function snapshotReq(){
   var s = {fields: {}, crits: [], preserved: preservedSections};
   REQ_FIELDS.forEach(function(id){ s.fields[id] = document.getElementById(id).value; });
@@ -1128,78 +1827,200 @@ function restoreReq(s){
   REQ_FIELDS.forEach(function(id){ if (typeof s.fields[id] === "string") document.getElementById(id).value = s.fields[id]; });
   critList.innerHTML = "";
   s.crits.forEach(function(c){ addCrit(c[0], c[1], c[2]); });
+  if (!s.crits.length) addCrit("", "");
   preservedSections = s.preserved || "";
 }
 var EMPTY_REQ = JSON.stringify(snapshotReq());
 
+function generate(){
+  var id = val("fId"), md = writeRequirement(snapshotReq(), todayStr());
+  document.getElementById("idMsg").textContent = !id || validId(id) ? "" :
+    "この ID はブランチ名に使えません。英数字で始め、英数字・ハイフン・アンダースコア・ドットだけにしてください。";
+  document.getElementById("output").value = md;
+  return md;
+}
+document.getElementById("genBtn").addEventListener("click", generate);
+document.getElementById("copyBtn").addEventListener("click", function(){
+  copyText(generate(), "output", "copyMsg");
+});
+document.getElementById("dlBtn").addEventListener("click", function(){
+  var id = val("fId").replace(/[^A-Za-z0-9._-]/g, "-") || "requirement";
+  downloadText(id + ".md", generate());
+});
+
+/* ---------- 下書き（このブラウザの中にだけ保存する） ---------- */
+/* file:// では全てのページが保存場所を共有するため、プロジェクトの場所で分ける */
+var DRAFT = "harness-gui:draft:" + location.pathname + ":", CURRENT_DRAFT = "harness-gui:current:" + location.pathname;
+var draftId = "", savedReq = "", saveTimer = null;
+
+function newDraftId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function readDraft(id){
+  try { var d = JSON.parse(recall(DRAFT + id)); return d && d.fields && Array.isArray(d.crits) ? d : null; } catch (e) { return null; }
+}
+/* 新しいものから順に {id, data} を並べる */
+function draftList(){
+  var out = [];
+  try {
+    for (var i = 0; i < localStorage.length; i++){
+      var k = localStorage.key(i), d = k.indexOf(DRAFT) === 0 && readDraft(k.slice(DRAFT.length));
+      if (d) out.push({id: k.slice(DRAFT.length), data: d});
+    }
+  } catch (e) { /* 保存できないブラウザの設定でも、フォームは使える */ }
+  return out.sort(function(a, b){ return a.id < b.id ? 1 : -1; });
+}
 function saveDraft(){
   clearTimeout(saveTimer);
   var now = JSON.stringify(snapshotReq());
-  try {
-    if (now === EMPTY_REQ) localStorage.removeItem(DRAFT_KEY); else localStorage.setItem(DRAFT_KEY, now);
-  } catch (e) { /* 保存できないブラウザの設定でも、フォームは使える */ }
+  /* 変えていないのに保存すると、別の画面で直した同じ下書きを、古い内容に戻してしまう */
+  if (now === savedReq) return;
+  savedReq = now;
+  if (!remember(DRAFT + draftId, now === EMPTY_REQ ? null : now)) say("loadMsg", "このブラウザの設定では、下書きを保存できません。閉じる前に、ダウンロードしてください。", true);
+}
+function showDrafts(){
+  var pick = byId("draftPick"), list = draftList(); pick.innerHTML = "";
+  if (!list.some(function(d){ return d.id === draftId; })) list.unshift({id: draftId, data: null});
+  list.forEach(function(d){
+    var f = d.data ? d.data.fields : {}, o = el("option", "", d.data ? (f.fTitle || "（無題）") + (f.fId ? " — " + f.fId : "") : "（まだ何も書いていない下書き）");
+    o.value = d.id; pick.appendChild(o);
+  });
+  pick.value = draftId;
+}
+/* 今の下書きを保存してから、別の下書きを開く */
+function openDraft(id, data){
+  saveDraft();
+  draftId = id; savedReq = ""; remember(CURRENT_DRAFT, id);
+  restoreReq(data); setVal("output", ""); byId("idMsg").textContent = ""; byId("undoReqBtn").hidden = true;
+  reqChanged();
+}
+document.getElementById("draftPick").addEventListener("change", function(){
+  openDraft(this.value, readDraft(this.value) || JSON.parse(EMPTY_REQ)); say("loadMsg", "下書きを切り替えました");
+});
+document.getElementById("copyDraftBtn").addEventListener("click", function(){
+  var d = snapshotReq();
+  if (JSON.stringify(d) === EMPTY_REQ){ say("loadMsg", "まだ何も書いていないので、複製するものがありません。", true); return; }
+  d.fields.fId = todayStr() + "-"; d.fields.fDate = ""; d.fields.fStatus = "未着手";
+  d.crits.forEach(function(c){ c[2] = false; });
+  openDraft(newDraftId(), d); say("loadMsg", "複製しました。ID の続きを書いてください。"); goToField("fId");
+});
+document.getElementById("delDraftBtn").addEventListener("click", function(){
+  var gone = snapshotReq(), next;
+  if (JSON.stringify(gone) === EMPTY_REQ){ say("loadMsg", "まだ何も書いていないので、削除するものがありません。", true); return; }
+  saveDraft(); remember(DRAFT + draftId, null);
+  next = draftList()[0];
+  /* 消した下書きを保存し直さないように、フォームを先に空にする */
+  restoreReq(JSON.parse(EMPTY_REQ)); savedReq = EMPTY_REQ;
+  openDraft(next ? next.id : newDraftId(), next ? next.data : JSON.parse(EMPTY_REQ));
+  say("loadMsg", "「" + (gone.fields.fTitle || "無題") + "」を削除しました");
+  byId("undoReqBtn").hidden = false;
+  byId("undoReqBtn").onclick = function(){ openDraft(newDraftId(), gone); say("loadMsg", "元に戻しました"); };
+});
+/* 同じページを2つ開いているとき、もう一方で変えた内容に合わせる */
+window.addEventListener("storage", function(ev){
+  if (!ev.key || ev.key.indexOf(DRAFT) !== 0) return;
+  if (ev.key === DRAFT + draftId && ev.newValue && JSON.stringify(snapshotReq()) === savedReq){
+    restoreReq(readDraft(draftId) || JSON.parse(savedReq)); savedReq = JSON.stringify(snapshotReq()); showChecks(); showCommands();
+  }
+  showDrafts();
+});
+
+/* ---------- ひな型と、要件ファイルの読み込み ---------- */
+TEMPLATES.forEach(function(t){ var o = el("option", "", t.name); o.value = t.key; byId("tmplPick").appendChild(o); });
+byId("tmplPick").value = "add";
+document.getElementById("tmplBtn").addEventListener("click", function(){
+  var t = TEMPLATES.filter(function(x){ return x.key === byId("tmplPick").value; })[0];
+  openDraft(newDraftId(), fillTemplate(t.key, JSON.parse(EMPTY_REQ), todayStr(), project ? project.view.test : ""));
+  say("loadMsg", t.fields ? "「" + t.name + "」の形で始めました。{{...}} を書き換えてください。下のチェックの指摘を押すと、次の場所へ移ります。" + (t.note || "") : "白紙から始めました");
+  goToField("fTitle");
+});
+function applyLoadedRequirement(md, sourceLabel){
+  if (!md.trim()){ say("loadMsg", "読み込む内容がありません。ファイルを選ぶか貼り付けてください。", true); return; }
+  var r = readRequirement(md), text = writeRequirement(r.data, ""), lost = lostLines(md, text);
+  var same = draftList().filter(function(d){ return writeRequirement(d.data, "") === text; })[0];
+  openDraft(same ? same.id : newDraftId(), r.data);
+  var other = !same && r.data.fields.fId && draftList().some(function(d){ return d.id !== draftId && d.data.fields.fId === r.data.fields.fId; });
+  say("loadMsg", sourceLabel + (same ? "と同じ内容の下書きを開きました" : "を、新しい下書きとして開きました") + "（セクション" + r.sections +
+    "件・受け入れ条件" + r.crits + "件" +
+    (r.unknown ? "・フォーム外セクション" + r.unknown + "件は再生成時に末尾へ保持" : "") + "）" +
+    (other ? "\n同じ ID の下書きが、違う内容のまま別に残っています。" : "") +
+    (lost.length ? "\n注意: 次の" + lost.length + "行はフォームに入らず、再生成した要件には残りません。" +
+      "必要なら出力に手で書き足してください。\n" + lost.slice(0, 10).join("\n") +
+      (lost.length > 10 ? "\n…ほか" + (lost.length - 10) + "行" : "") : ""), lost.length || other);
+}
+document.getElementById("reqFile").addEventListener("change", function(ev){
+  var file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  file.text().then(function(text){ setVal("reqPaste", text); applyLoadedRequirement(text, file.name); },
+    function(){ say("loadMsg", "ファイルの読み込みに失敗しました。", true); });
+});
+document.getElementById("loadReqBtn").addEventListener("click", function(){
+  applyLoadedRequirement(document.getElementById("reqPaste").value, "貼り付け内容");
+});
+
+/* ---------- 要件のチェックと、実行コマンド ---------- */
+/* 指摘された場所へ移る。{{...}} があれば、すぐ書き換えられるように選ぶ */
+function goToField(at){
+  var m = at.match(/^(\d+):([01])$/), box;
+  if (m && !critList.children[m[1]]) addCrit("", "");
+  box = m ? critList.children[m[1]].querySelector(m[2] === "0" ? ".crit-cond" : ".crit-verify") : byId(at);
+  box.focus();
+  var left = box.value.match(/\{\{[^{}]*\}\}/);
+  if (left) box.setSelectionRange(left.index, left.index + left[0].length);
+  else if (box.type === "text") box.setSelectionRange(box.value.length, box.value.length);
+  box.scrollIntoView({block: "center"});
 }
 function showChecks(){
   var list = document.getElementById("reqChecks"); list.innerHTML = "";
-  function add(cls, mark, text){
-    var li = document.createElement("li"), b = document.createElement("b");
-    li.className = cls; b.textContent = mark; li.appendChild(b); li.appendChild(document.createTextNode(text)); list.appendChild(li);
+  function add(cls, mark, text, at){
+    var li = el("li", cls); li.appendChild(el("b", "", mark));
+    li.appendChild(at ? button(text, function(){ goToField(at); }, "link") : el("span", "", text)); list.appendChild(li);
   }
   if (JSON.stringify(snapshotReq()) === EMPTY_REQ){ add("", "入力待ち", "書き始めると、書き忘れやあいまいな条件をここで知らせます。"); return; }
-  var found = checkRequirement({
-    title: val("fTitle"), id: val("fId"), purpose: val("fPurpose"), scope: val("fScope"), nonScope: val("fNonScope"),
-    other: ["fBackground","fConstraints","fDone","fQuestions","fRefs"].map(val).join("\n"),
-    crits: snapshotReq().crits.map(function(c){ return {cond: c[0].trim(), verify: c[1].trim()}; })
-  });
+  var found = checkRequirement(snapshotReq());
   found.sort(function(a, b){ return (a.level === "ng" ? 0 : 1) - (b.level === "ng" ? 0 : 1); });
-  found.forEach(function(f){ add(f.level, f.level === "ng" ? "要修正" : "注意", f.text); });
+  found.forEach(function(f){ add(f.level, f.level === "ng" ? "要修正" : "注意", f.text, f.at); });
   if (!found.length) add("ok", "OK", "書き忘れは見つかりませんでした。内容が正しいかは、自分で確かめてください。");
 }
+/* 書き終えた ID。ひな型の「日付-add-」のように途中のものは、空にする */
+function readyId(){ var id = val("fId"); return validId(id) && !/[-_]$/.test(id) ? id : ""; }
 function showCommands(){
-  var id = val("fId"), ok = validId(id), box = document.getElementById("cmdList");
+  var id = readyId(), ok = !!id, box = document.getElementById("cmdList");
   document.getElementById("cmdLead").textContent = ok ?
     "要件ファイルを requirements/" + id + ".md に置いてから、どれか1つを実行します。" : "使える ID を入力すると、ここに表示します。";
-  box.innerHTML = "";
-  if (!ok) return;
-  runCommands(id).forEach(function(c, i){
-    var l = document.createElement("label"), row = document.createElement("div"), t = document.createElement("input"),
-        b = document.createElement("button"), m = document.createElement("span");
-    t.type = "text"; t.readOnly = true; t.value = c.text; t.id = "cmd" + i;
-    l.textContent = c.label; l.htmlFor = t.id;
-    m.className = "msg"; m.id = "cmdMsg" + i;
-    b.type = "button"; b.className = "secondary small"; b.textContent = "コピー"; b.setAttribute("aria-label", c.label + "のコマンドをコピー");
-    b.addEventListener("click", function(){ copyText(c.text, t.id, m.id); });
-    row.className = "cmd"; row.appendChild(t); row.appendChild(b);
-    box.appendChild(l); box.appendChild(row); box.appendChild(m);
-  });
+  box.innerHTML = ""; showPlaced();
+  if (ok) runCommands(id).forEach(function(c){ box.appendChild(makeCommand(c.text, c.label)); });
+}
+/* 開いているプロジェクトに、フォームと同じ要件が置いてあるかを知らせる */
+function showPlaced(){
+  var list = byId("placed"), id = readyId(); list.innerHTML = "";
+  if (!project || !id) return;
+  var path = "requirements/" + id + ".md", file = project.view.reqs.filter(function(q){ return q.path === path; })[0];
+  var state = !file ? ["warn", "未配置", path + " は、まだありません。ダウンロードして、" + project.name + " の requirements に置いてください。"] :
+    sameRequirement(file.text, snapshotReq()) ? ["ok", "OK", path + " に、同じ内容のファイルがあります。"] :
+    ["warn", "違い", path + " の内容が、フォームと違います。どちらが新しいかを確かめてください。"];
+  var li = el("li", state[0]); li.appendChild(el("b", "", state[1])); li.appendChild(el("span", "", state[2])); list.appendChild(li);
 }
 function reqChanged(){
   /* 生成済みの出力が、フォームより古いまま残らないようにする */
   if (document.getElementById("output").value) generate();
-  saveDraft(); showChecks(); showCommands();
-}
-function offerUndo(before){
-  var btn = document.getElementById("undoReqBtn");
-  btn.hidden = JSON.stringify(before) === EMPTY_REQ;
-  btn.onclick = function(){
-    restoreReq(before); btn.hidden = true; reqChanged();
-    var msg = document.getElementById("loadMsg"); msg.classList.remove("warn"); msg.textContent = "元に戻しました";
-  };
-  reqChanged();
+  saveDraft(); showDrafts(); showChecks(); showCommands();
 }
 document.getElementById("reqForm").addEventListener("input", function(ev){
-  if (/^(reqPaste|reqFile|output)$/.test(ev.target.id)) return;
+  if (/^(reqPaste|reqFile|output|tmplPick|draftPick)$/.test(ev.target.id)) return;
   clearTimeout(saveTimer); saveTimer = setTimeout(reqChanged, 300);
 });
 window.addEventListener("pagehide", saveDraft);
-try {
-  var draft = localStorage.getItem(DRAFT_KEY);
-  if (draft){
-    restoreReq(JSON.parse(draft));
-    document.getElementById("loadMsg").textContent = "前回の入力を復元しました";
-  }
-} catch (e) { restoreReq(JSON.parse(EMPTY_REQ)); }
-showChecks(); showCommands();
+
+(function(){
+  /* 下書きが1つだけだった版の保存場所。新しい場所に写せたときだけ、元を消す */
+  var OLD = "harness-gui:requirement:" + location.pathname, old = recall(OLD), id = newDraftId();
+  if (old && remember(DRAFT + id, old) && recall(DRAFT + id) === old){ remember(CURRENT_DRAFT, id); remember(OLD, null); }
+  var last = recall(CURRENT_DRAFT), data = last && readDraft(last), list = draftList();
+  if (!data && list.length){ last = list[0].id; data = list[0].data; }
+  draftId = data ? last : newDraftId();
+  if (data){ restoreReq(data); say("loadMsg", "前回の下書きを開きました"); }
+  savedReq = JSON.stringify(snapshotReq());
+})();
+showDrafts(); showChecks(); showCommands();
 
 /* ---------- CLAUDE.md ルール追加 ---------- */
 var RULE_CATEGORIES = {
@@ -1268,6 +2089,69 @@ document.getElementById("histDlBtn").addEventListener("click", function(){
   downloadText("improvement-history-row.md", generateHistory());
 });
 
+/* ---------- 権限: コマンドの判定 ---------- */
+/* 読み込んだ設定。texts[0] が settings.json で、2つ目があれば settings.local.json */
+var settings = {texts: [], perm: null, own: false};
+var JUDGED = {allow: ["allow", "確認なしで動く"], ask: ["ask", "確認が出る"], deny: ["deny", "禁止"], unknown: ["ask", "判定できない"]};
+
+function takeSettings(texts, from, own){
+  var perm = readSettings(texts);
+  if (perm.error){ say("setMsg", from + "を読めませんでした。" + perm.error, true); return; }
+  settings = {texts: texts, perm: perm, own: own};
+  say("setMsg", from + "を読み込みました（allow " + perm.allow.length + "件、ask " + perm.ask.length + "件、deny " + perm.deny.length + "件、defaultMode: " + perm.mode + "）");
+  showJudge(); generatePerm();
+}
+function showJudge(){
+  var tool = byId("judgeTool").value, target = val("judgeTarget"), view = byId("judgeView"); view.innerHTML = "";
+  byId("judgeLabel").textContent = tool === "Bash" ? "コマンド" : "ファイル（プロジェクトの直下からの相対パス）";
+  byId("judgeTarget").placeholder = tool === "Bash" ? "npm test && git status" : "src/main.ts";
+  if (!target) return;
+  if (!settings.perm){ view.appendChild(el("p", "msg warn", "先に、設定のファイルを読み込んでください。")); return; }
+  var normal = judge(settings.perm, tool, target), loop = judge(loopPerm(settings.perm), tool, target);
+  function why(j){ var s = el("span", "", j.why); if (j.rule){ s.appendChild(document.createElement("br")); s.appendChild(el("code", "", j.rule)); } return s; }
+  var table = makeTable(["モード", "判定", "理由"], [["対話モード", normal], ["無人モード", loop]].map(function(m, i){
+    /* 無人モードには答える人がいないので、確認が要る操作は拒否される */
+    var mark = i && m[1].result === "ask" ? ["deny", "拒否される"] : JUDGED[m[1].result];
+    return [m[0], el("strong", mark[0], mark[1]), why(i && m[1].result === "ask" ? {why: "確認に答える人がいないため。" + m[1].why, rule: m[1].rule} : m[1])];
+  }));
+  table.style.marginTop = "14px"; view.appendChild(table);
+  if (normal.parts.length > 1){
+    var d = el("details"), ul = el("ul"); d.appendChild(el("summary", "", "コマンドを分けて判定した内訳"));
+    normal.parts.forEach(function(p){
+      var li = el("li"); li.appendChild(el("strong", JUDGED[p.result][0], JUDGED[p.result][1])); li.appendChild(document.createTextNode(" "));
+      li.appendChild(el("code", "", p.text)); li.appendChild(el("span", "small-text", p.why)); ul.appendChild(li);
+    });
+    d.appendChild(ul); view.appendChild(d);
+  }
+  var row = el("div", "btnrow"); row.style.marginTop = "12px";
+  /* 分けて判定した場合は、許可されていない最初のコマンドから作る */
+  var part = normal.parts.filter(function(p){ return p.result !== "allow"; })[0] || normal.parts[0] || {};
+  row.appendChild(button("これに合うルールを、下のフォームに入れる", function(){ fillRule(tool, part.text || target); }));
+  view.appendChild(row);
+}
+/* 判定した操作から、ルールの下書きを作る。コマンドは、サブコマンドまでの範囲にする */
+function fillRule(tool, target){
+  byId("permTool").value = tool; byId("permMatch").value = "prefix";
+  setVal("permPattern", tool === "Bash" ? target.split(/\s+/).filter(function(w, i){ return i === 0 || (i === 1 && /^[\w:.@\/-]+$/.test(w) && w[0] !== "-"); }).join(" ") : target);
+  syncPermForm(); byId("permPattern").focus(); byId("permPattern").scrollIntoView({block: "center"});
+}
+/* ほかのタブから、操作を1つ渡して開く */
+function openJudge(tool, target){
+  byId("judgeTool").value = tool; setVal("judgeTarget", target); showTab("perm"); showJudge();
+  byId("judgeTarget").focus(); byId("judgeTool").scrollIntoView({block: "center"});
+}
+["judgeTool", "judgeTarget"].forEach(function(id){ byId(id).addEventListener("input", function(){ showJudge(); generatePerm(); }); });
+function readSettingFiles(files){
+  var list = [].slice.call(files).filter(function(f){ return /\.json$/.test(f.name); })
+    .sort(function(a, b){ return /local/.test(a.name) - /local/.test(b.name); });
+  if (!list.length){ say("setMsg", "settings.json を選んでください。", true); return; }
+  Promise.all(list.map(function(f){ return f.text(); })).then(function(texts){
+    takeSettings(texts, list.map(function(f){ return f.name; }).join(" と ") + " ", true);
+  }, function(){ say("setMsg", "ファイルの読み込みに失敗しました。フォルダではなく、中のファイルを選んでください。", true); });
+}
+byId("setFiles").addEventListener("change", function(ev){ if (ev.target.files.length) readSettingFiles(ev.target.files); });
+byId("setPasteBtn").addEventListener("click", function(){ takeSettings([byId("setPaste").value], "貼り付けた内容", true); });
+
 /* ---------- 権限ルール追加 ---------- */
 var permRules = [];
 
@@ -1327,6 +2211,24 @@ function renderPermList(){
   });
 }
 
+/* 読み込んだ設定にルールを足した全体と、Codex 用の規則 */
+function showWhole(items){
+  var ready = items.filter(function(i){ return !/未記入）/.test(i.rule); }), m, note = [], c = codexRules(ready);
+  byId("permFull").value = byId("permCodex").value = ""; byId("permFullNote").textContent = byId("permCodexNote").textContent = "";
+  byId("permCodex").value = c.text;
+  byId("permCodexNote").textContent = c.notes.concat(c.skipped.length ? ["Codex の規則にできないもの: " + c.skipped.join("、")] : []).join("\n");
+  if (!ready.length || !settings.texts.length) return;
+  m = mergeRules(settings.texts[0], ready);
+  if (m.error){ byId("permFullNote").textContent = m.error; return; }
+  byId("permFull").value = m.text;
+  if (m.already.length) note.push("すでに入っているルール: " + m.already.map(function(i){ return i.rule; }).join("、"));
+  m.blocked.forEach(function(b){ note.push("⚠ " + b.item.rule + " を足しても、" + b.kind + " の " + b.by + " が先に効くので、変わりません。"); });
+  if (val("judgeTarget")){
+    var after = judge(readSettings([m.text].concat(settings.texts.slice(1))), byId("judgeTool").value, val("judgeTarget"));
+    note.push("この設定にすると、「" + val("judgeTarget").split("\n")[0].slice(0, 60) + "」は、対話モードで「" + JUDGED[after.result][1] + "」になります。");
+  }
+  byId("permFullNote").textContent = note.join("\n");
+}
 function generatePerm(){
   var current = buildPermRule();
   document.getElementById("permWarn").textContent = current.warn;
@@ -1341,6 +2243,7 @@ function generatePerm(){
   });
   var json = JSON.stringify({permissions: grouped}, null, 2) + "\n";
   document.getElementById("permOutput").value = json;
+  showWhole(items);
   return {rules: document.getElementById("permRuleOutput").value, json: json};
 }
 
@@ -1395,37 +2298,87 @@ document.getElementById("permCopyBtn").addEventListener("click", function(){
 document.getElementById("permDlBtn").addEventListener("click", function(){
   downloadText("settings-permission-snippet.json", generatePerm().json, "application/json");
 });
+byId("permFullCopyBtn").addEventListener("click", function(){ generatePerm(); copyText(byId("permFull").value, "permFull", "permFullMsg"); });
+byId("permFullDlBtn").addEventListener("click", function(){
+  generatePerm();
+  if (byId("permFull").value) downloadText("settings.json", byId("permFull").value, "application/json"); else say("permFullMsg", "先に、設定のファイルを読み込んでください。", true);
+});
+byId("permCodexCopyBtn").addEventListener("click", function(){ generatePerm(); copyText(byId("permCodex").value, "permCodex", "permCodexMsg"); });
+byId("permCodexDlBtn").addEventListener("click", function(){ generatePerm(); downloadText("harness-additions.rules", byId("permCodex").value, "text/plain"); });
 renderPermList();
 syncPermForm();
 
 /* ---------- 実行結果 ---------- */
-var logs = [], runs = [];
-function el(tag, cls, text){
-  var e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
+/* own は、自分で選んだ記録を表示しているかどうか。そのときは、プロジェクトの更新で置き換えない */
+var logs = [], runs = [], ownLogs = false, shownRun = "";
+
+/* 確かめた条件の印。このブラウザの中に、新しい30回分だけ覚える */
+var TICKS = "harness-gui:manual:" + location.pathname;
+function readTicks(){ try { return JSON.parse(recall(TICKS)) || {}; } catch (e) { return {}; } }
+function saveTicks(run, list){
+  var all = readTicks(), keys; all[run] = list; keys = Object.keys(all).sort();
+  while (keys.length > 30) delete all[keys.shift()];
+  remember(TICKS, JSON.stringify(all));
 }
+function makeConfirm(items, run){
+  var box = el("div"), ul = el("ul", "confirm"), end = el("p", "msg"), done = readTicks()[run] || [];
+  function show(){ end.textContent = done.length === items.length ? "全て確かめました。" : ""; }
+  items.forEach(function(i){
+    var li = el("li"), l = el("label"), c = el("input"), t = el("span", "", i.cond); c.type = "checkbox";
+    done = done.filter(function(d){ return items.some(function(x){ return x.cond === d; }); });
+    c.checked = done.indexOf(i.cond) >= 0;
+    c.addEventListener("change", function(){
+      done = done.filter(function(d){ return d !== i.cond; }); if (c.checked) done.push(i.cond);
+      if (run) saveTicks(run, done); show();
+    });
+    if (i.how) t.appendChild(el("span", "small-text", i.how));
+    l.appendChild(c); l.appendChild(t); li.appendChild(l); ul.appendChild(li);
+  });
+  show(); box.appendChild(ul); box.appendChild(end); return box;
+}
+/* プロジェクトの中の絶対パスを、直下からの相対パスにする */
+function shortPath(path){
+  var at = project ? path.indexOf("/" + project.name + "/") : -1;
+  return at >= 0 ? path.slice(at + project.name.length + 2) : path;
+}
+
 function showRun(){
   var view = document.getElementById("resultView"); view.innerHTML = "";
   function title(t){ view.appendChild(el("h3", "", t)); }
   function lead(t){ var p = el("p", "lead", t); p.style.margin = "0"; view.appendChild(p); }
-  function table(head, rows, color){
-    var box = el("div", "scroll"), t = el("table"), h = el("tr");
-    head.forEach(function(x){ h.appendChild(el("th", "", x)); }); t.appendChild(h);
-    rows.forEach(function(r){
-      var tr = el("tr");
-      r.forEach(function(x, i){ tr.appendChild(el("td", i === 0 ? "nowrap " + (color ? color(x) : "") : "", x)); });
-      t.appendChild(tr);
-    });
-    box.appendChild(t); view.appendChild(box);
-  }
+  function table(head, rows, color){ view.appendChild(makeTable(head, rows, color || function(){ return ""; })); }
   function list(items){ var ul = el("ul"); items.forEach(function(x){ var li = el("li"); li.appendChild(el("code", "", x)); ul.appendChild(li); }); view.appendChild(ul); }
 
-  if (runs.length){
-    var run = runs[Number(document.getElementById("runSelect").value) || 0], r = analyzeRun(run);
+  var run = runs[Number(document.getElementById("runSelect").value) || 0], id = "";
+  if (run){
+    var r = analyzeRun(run), known = !ownLogs && project ? project.view : null;
+    var seen = known && known.runs.filter(function(x){ return x.run === run.run; })[0];
+    id = seen ? seen.id : findId([r.report, run.codex || ""].join("\n"), project ? project.view.reqs.map(function(q){ return q.id; }) : []);
+    var req = project && project.view.reqs.filter(function(q){ return q.id === id; })[0];
     var top = el("div", "verdict " + r.state[0]);
-    top.appendChild(el("h3", "", r.state[1])); top.appendChild(el("p", "", r.state[2])); view.appendChild(top);
+    top.appendChild(el("h3", "", r.state[1])); top.appendChild(el("p", "", r.state[2]));
+    if (id) top.appendChild(el("span", "small-text", "要件: " + (req && req.title ? req.title + "（" + id + "）" : id)));
+    view.appendChild(top);
+
+    var manual = r.ended && r.kind !== "failure" && r.kind !== "check" ? manualItems(req ? req.text : "", r.verdicts) : [];
+    var steps = nextSteps(run, r, {id: id, base: project ? project.view.base : "main", manual: manual.length > 0,
+      /* 許可済みのコマンドまで拒否されていれば、フォルダを信頼していないとみられる（git は hook も止めるので除く） */
+      trust: !!settings.perm && r.refused.some(function(o){ return o.tool === "Bash" && !/^git\b/.test(o.target) && judge(loopPerm(settings.perm), "Bash", o.target).result === "allow"; })});
+    if (steps.length){
+      title("次にすること"); var ol = el("ol", "next");
+      steps.forEach(function(s){
+        var li = el("li", "", s.text); s.cmds.forEach(function(c){ li.appendChild(makeCommand(c)); });
+        if (s.go === "perm") li.appendChild(button("権限を確かめる", function(){ showTab("perm"); byId("judgeTarget").scrollIntoView({block: "center"}); }));
+        if (s.go === "req") li.appendChild(button(req ? "要件をフォームで開く" : "「要件を作る」を開く", function(){ if (req) applyLoadedRequirement(req.text, req.path); showTab("req"); }));
+        if (s.go) li.insertBefore(document.createElement("br"), li.lastChild);
+        ol.appendChild(li);
+      });
+      view.appendChild(ol);
+    }
+    if (manual.length){
+      title("自分で確かめる条件"); lead("AI が確かめられず、人に任せた条件です。確かめたものに印を付けてください。印は、このブラウザの中にだけ残ります。");
+      view.appendChild(makeConfirm(manual, run.run));
+    }
 
     if (r.report){
       title("条件ごとの判定");
@@ -1441,7 +2394,13 @@ function showRun(){
     }
     if (r.denied){
       title("拒否された操作");
-      if (r.denied.length){ lead("開発に必要なものがあれば、「権限」タブで allow のルールを作れます。広げてよいかは、必ず自分で判断してください。"); list(r.denied); }
+      if (r.denied.length){
+        lead("開発に必要なものがあれば、「権限」タブで allow のルールを作れます。広げてよいかは、必ず自分で判断してください。");
+        table(["操作", ""], r.denied.map(function(text, i){
+          var o = r.refused[i], tool = {Bash: "Bash", Read: "Read", Grep: "Read", Glob: "Read", Edit: "Edit", Write: "Edit", NotebookEdit: "Edit"}[o.tool];
+          return [el("code", "", text), tool ? button("権限を確かめる", function(){ openJudge(tool, tool === "Bash" ? o.target : shortPath(o.target)); }) : ""];
+        }));
+      }
       else lead("ありません。");
     }
     if (run.codex !== undefined){
@@ -1453,26 +2412,32 @@ function showRun(){
     if (r.usage.length){ title("使用量"); table(["項目", "値"], r.usage); }
     if (r.report){ title("最終報告"); view.appendChild(el("div", "report", r.report)); }
   }
-  logs.filter(function(l){ return l.kind === "note"; }).forEach(function(l){
+  logs.filter(function(l){ return l.kind === "note" && (ownLogs || l.name === id + ".md"); }).forEach(function(l){
     var d = el("details"); d.appendChild(el("summary", "", "反復の経過: " + l.name)); d.appendChild(el("div", "report", l.text)); view.appendChild(d);
     if (!runs.length) d.open = true;
   });
 }
-function takeLogs(list){
-  logs = list; runs = groupRuns(logs);
-  var sel = document.getElementById("runSelect"); sel.innerHTML = "";
+/* own は、自分で選んだ記録かどうか。pick は、表示する実行の番号。
+   省くと、最新を見ていれば新しい最新に移り、古いものを見ていればそのままにする */
+function takeLogs(list, own, pick){
+  var sel = document.getElementById("runSelect"), now = Number(sel.value) > 0 && runs[Number(sel.value)];
+  logs = list; runs = groupRuns(logs); ownLogs = own; sel.innerHTML = "";
   runs.forEach(function(r, i){
     var o = el("option", "", (r.run || "番号の無い記録") + (r.codex !== undefined ? "（Codex）" : r.claude !== undefined ? "（Claude Code）" : "")); o.value = i; sel.appendChild(o);
   });
+  var at = runs.findIndex(function(r){ return r.run === (pick || (now && now.run)); });
+  if (at >= 0) sel.value = at;
   document.getElementById("runPick").hidden = runs.length < 2;
-  showRun();
+  /* 中身が同じなら描き直さない。読んでいる場所や、開いた所が変わらないようにするため */
+  var key = JSON.stringify([own, runs[Number(sel.value) || 0], logs.filter(function(l){ return l.kind === "note"; }).map(function(l){ return l.text; }), settings.texts]);
+  if (key !== shownRun){ shownRun = key; showRun(); }
 }
 function readFiles(files){
   var msg = document.getElementById("logMsg"), skipped = [], left = [];
   [].slice.call(files).forEach(function(f){ (/\.(jsonl?|txt|log|md)$/.test(f.name) ? left : skipped).push(f); });
   msg.textContent = skipped.length ? "読まなかったファイル: " + skipped.map(function(f){ return f.name; }).join("、") : "";
   if (!left.length) return;
-  Promise.all(left.map(function(f){ return f.text().then(function(t){ return readLog(f.name, t); }); })).then(takeLogs, function(){
+  Promise.all(left.map(function(f){ return f.text().then(function(t){ return readLog(f.name, t); }); })).then(function(list){ takeLogs(list, true); }, function(){
     msg.textContent = "ファイルの読み込みに失敗しました。フォルダではなく、中のファイルを選んでください。";
   });
 }
@@ -1481,17 +2446,229 @@ document.getElementById("runSelect").addEventListener("change", showRun);
 document.getElementById("logPasteBtn").addEventListener("click", function(){
   var t = document.getElementById("logPaste").value;
   document.getElementById("logMsg").textContent = t.trim() ? "" : "貼り付けた内容がありません。";
-  if (t.trim()) takeLogs([readLog("", t)]);
+  if (t.trim()) takeLogs([readLog("", t)], true);
 });
-(function(){
-  var zone = document.getElementById("logDrop");
-  /* 枠の外に落としたファイルを、ブラウザがこのページの代わりに開かないようにする */
-  ["dragover", "drop"].forEach(function(n){ window.addEventListener(n, function(ev){
-    if (ev.dataTransfer && [].indexOf.call(ev.dataTransfer.types, "Files") >= 0 && ev.target.type !== "file") ev.preventDefault();
-  }); });
+
+/* ---------- ドラッグで渡されたファイル ---------- */
+/* 枠の外に落としたファイルを、ブラウザがこのページの代わりに開かないようにする */
+["dragover", "drop"].forEach(function(n){ window.addEventListener(n, function(ev){
+  if (ev.dataTransfer && [].indexOf.call(ev.dataTransfer.types, "Files") >= 0 && ev.target.type !== "file") ev.preventDefault();
+}); });
+function dropZone(id, take){
+  var zone = byId(id);
   zone.addEventListener("dragover", function(){ zone.classList.add("over"); });
   ["dragleave", "drop"].forEach(function(n){ zone.addEventListener(n, function(){ zone.classList.remove("over"); }); });
-  zone.addEventListener("drop", function(ev){ ev.preventDefault(); if (ev.dataTransfer.files.length) readFiles(ev.dataTransfer.files); });
+  zone.addEventListener("drop", function(ev){ ev.preventDefault(); take(ev.dataTransfer); });
+}
+dropZone("logDrop", function(data){ if (data.files.length) readFiles(data.files); });
+dropZone("setDrop", function(data){ if (data.files.length) readSettingFiles(data.files); });
+
+/* ---------- プロジェクトを開く（読み取りだけ。書き込みの許可は求めない） ---------- */
+var CHECK_EVERY = 5000, RUNS_SHOWN = 20;
+
+/* path のファイルを読む。前に読んだときから変わっていなければ、その結果を使い回す。無ければ null */
+async function readAt(p, path){
+  var names = path.split("/"), last = names.pop(), dir = p.dir, file, old = p.cache[path];
+  try {
+    for (var i = 0; i < names.length; i++) dir = await dir.getDirectoryHandle(names[i]);
+    file = await (await dir.getFileHandle(last)).getFile();
+  } catch (e) {
+    if (e.name === "NotFoundError" || e.name === "TypeMismatchError") return null;
+    throw e;
+  }
+  if (old && old.modified === file.lastModified && old.size === file.size) return old;
+  return p.cache[path] = {modified: file.lastModified, size: file.size, text: await file.text()};
+}
+async function namesIn(p, path){
+  var names = path.split("/"), dir = p.dir, out = [];
+  try {
+    for (var i = 0; i < names.length; i++) dir = await dir.getDirectoryHandle(names[i]);
+    for await (var entry of dir.values()) if (entry.kind === "file") out.push(entry.name);
+  } catch (e) { if (e.name !== "NotFoundError" && e.name !== "TypeMismatchError") throw e; }
+  return out.sort();
+}
+/* describeProject に渡す形に、必要なファイルだけを読む */
+async function readProject(p){
+  var d = {files: {}, reqs: [], logs: [], head: "", branches: {}}, i, f, list;
+  list = ["CLAUDE.md", "README.md", ".claude/settings.json", ".claude/settings.local.json"];
+  for (i = 0; i < list.length; i++) if ((f = await readAt(p, list[i]))) d.files[list[i]] = f.text;
+
+  list = (await namesIn(p, "requirements")).filter(function(n){ return /\.md$/.test(n) && n[0] !== "_" && n !== "example.md"; });
+  for (i = 0; i < list.length; i++) if ((f = await readAt(p, "requirements/" + list[i]))) d.reqs.push({path: "requirements/" + list[i], text: f.text});
+
+  f = await readAt(p, ".git/HEAD"); d.head = f ? (f.text.match(/^ref: refs\/heads\/(\S+)/) || ["", ""])[1] : "";
+  f = await readAt(p, ".git/packed-refs"); (f ? f.text.match(/ refs\/heads\/\S+/g) || [] : []).forEach(function(r){ d.branches[r.slice(12)] = 1; });
+  list = ["main", "master"].concat((await namesIn(p, ".git/refs/heads/harness")).map(function(n){ return "harness/" + n; }));
+  for (i = 0; i < list.length; i++) if ((f = await readAt(p, ".git/refs/heads/" + list[i]))) d.branches[list[i]] = f.modified;
+
+  list = await namesIn(p, ".harness-logs");
+  var recent = {}, ids = list.map(function(n){ return (n.match(/^run-(.+)\.(jsonl?|txt)$/) || [])[1]; }).filter(function(x, k, all){ return x && all.indexOf(x) === k; }).sort().slice(-RUNS_SHOWN);
+  ids.forEach(function(x){ recent[x] = true; });
+  list = list.filter(function(n){ var m = n.match(/^(?:run|check)-(.+)\.(jsonl?|txt|log)$/); return m ? recent[m[1]] : /\.md$/.test(n); });
+  for (i = 0; i < list.length; i++) if ((f = await readAt(p, ".harness-logs/" + list[i]))){
+    if (!f.log) f.log = Object.assign(readLog(list[i], f.text), {modified: f.modified});
+    d.logs.push(f.log);
+  }
+  return d;
+}
+
+/* 変わった所だけを描き直す。押そうとしたボタンや、読んでいる場所が動かないようにするため */
+function redraw(p, id, content, draw){
+  var key = JSON.stringify(content);
+  if (p.shown[id] === key) return;
+  p.shown[id] = key; byId(id).innerHTML = ""; draw(byId(id));
+}
+function openRun(run){ takeLogs(project.data.logs, false, run); showTab("result"); }
+
+function showProject(p){
+  var v = p.view, now = Date.now();
+  byId("projectView").hidden = false;
+  say("openMsg", "「" + p.name + "」を開いています（ブランチ: " + (p.data.head || "不明") + "）。" + timeText(now).slice(11) + " に確認。このページを表示している間、自動で更新します。");
+  byId("openBtn").textContent = "別のフォルダを選ぶ"; byId("openBtn").className = "secondary"; byId("reopenBtn").hidden = true;
+
+  var live = v.live, quiet = live && now - live.last, still = live && live.unattended && quiet > 1800000, req = live && v.reqs.filter(function(q){ return q.id === live.id; })[0];
+  redraw(p, "viewLive", live && [live, agoText(quiet), agoText(now - live.start)], function(box){
+    if (!live) return;
+    box.appendChild(el("h2", "", still ? "終わりの記録が無いもの" : live.unattended ? "実行中のもの" : "作業中のもの"));
+    var card = el("div", "verdict" + (still ? " warn" : " ok"));
+    card.appendChild(el("h3", "", req && req.title ? req.title : live.id || "要件の名前は、まだ記録されていません"));
+    card.appendChild(el("p", "", (live.unattended ? "無人モード（" + live.ai + "）。開始: " + timeText(live.start).slice(now - live.start < 43200000 ? 11 : 0) + "（" + agoText(now - live.start) + "）" : "作業ブランチ: harness/" + live.id) +
+      "。最後の記録: " + agoText(quiet) + "。" + (live.unattended ? "" : "終わったかどうかは、ターミナルの最終報告で確かめてください。")));
+    var row = el("div", "now");
+    if (live.note && live.note.round){
+      row.appendChild(el("span", "pill", "反復 " + live.note.round));
+      live.note.steps.forEach(function(s){ row.appendChild(el("span", "pill" + (s[1] ? " ok" : ""), s[0] + (s[1] ? " 済み" : ""))); });
+    } else row.appendChild(el("span", "pill", "準備"));
+    card.appendChild(row);
+    if (live.note && live.note.last) card.appendChild(el("p", "", "最後に書かれた経過: " + live.note.last));
+    if (live.said) card.appendChild(el("p", "", "最後の動き: " + live.said));
+    if (still) card.appendChild(el("p", "ask", "30分以上、記録が増えていません。止まっているかもしれないので、実行したターミナルを確かめてください。"));
+    box.appendChild(card);
+  });
+
+  redraw(p, "viewLeft", v.left, function(box){
+    box.appendChild(el("h2", "", "書き残しの {{...}}"));
+    if (!v.left.length){ box.appendChild(el("p", "lead", "ありません。")); return; }
+    box.appendChild(el("p", "lead", "エディタで書き換えてください。CLAUDE.md と README.md は、コミットもします。未コミットの変更が残っていると、開発ループは始まりません。"));
+    box.appendChild(makeTable(["場所", "書く内容"], v.left.map(function(l){ return [el("code", "", l.path + ":" + l.line), l.text]; }), function(){ return ""; }));
+  });
+
+  redraw(p, "viewReqs", v.reqs.map(function(q){ return [q.path, q.title, q.state, q.issues, q.run, q.text]; }), function(box){
+    box.appendChild(el("h2", "", "要件"));
+    if (!v.reqs.length) box.appendChild(el("p", "lead", "requirements/ に、まだ要件がありません。"));
+    else box.appendChild(makeTable(["状態", "要件", "操作"], v.reqs.map(function(q){
+      var name = el("span", "", q.title || "（タイトルなし）"), row = el("div", "btnrow");
+      name.appendChild(el("span", "small-text", q.path));
+      if (!q.run && q.issues && q.state[1] !== "完了") name.appendChild(el("span", "small-text ask", "書き方のチェックで、要修正が" + q.issues + "件あります"));
+      row.appendChild(button("フォームで開く", function(){ applyLoadedRequirement(q.text, q.path); showTab("req"); }));
+      if (q.run) row.appendChild(button("結果を見る", function(){ openRun(q.run); }));
+      return [el("span", "pill " + q.state[0], q.state[1]), name, row];
+    }), function(){ return ""; }));
+    var row = el("div", "btnrow"); row.appendChild(button("新しい要件を作る", function(){ showTab("req"); })); box.appendChild(row);
+  });
+
+  redraw(p, "viewRuns", v.runs.map(function(r){ return [r.run, r.end, r.id]; }), function(box){
+    box.appendChild(el("h2", "", "実行の履歴"));
+    box.appendChild(el("p", "lead", v.runs.length ? "無人モードの記録です（新しい" + RUNS_SHOWN + "回分まで）。対話モードの結果は、ターミナルの最終報告で確かめてください。" : "無人モードの記録は、まだありません。"));
+    if (v.runs.length) box.appendChild(makeTable(["日時", "結果", "要件", "AI", "時間", "換算額", ""], v.runs.map(function(r){
+      return [timeText(r.start) || r.run, el("span", "pill " + r.result.state[0], r.result.state[1]), r.id || "不明", r.ai, r.time, r.result.cost, button("結果を見る", function(){ openRun(r.run); })];
+    }), function(){ return ""; }));
+  });
+
+  /* ほかのタブにも反映する。自分で選んだファイルを表示しているときは、置き換えない */
+  var texts = [".claude/settings.json", ".claude/settings.local.json"].map(function(f){ return p.data.files[f]; }).filter(Boolean);
+  if (texts.length && !settings.own && JSON.stringify(texts) !== JSON.stringify(settings.texts)) takeSettings(texts, "「" + p.name + "」の設定", false);
+  if (!ownLogs){
+    say("logMsg", v.runs.length ? "" : "「" + p.name + "」には、無人モードの記録がまだありません。", true);
+    if (v.runs.length) takeLogs(p.data.logs, false);
+  }
+  showPlaced();
+}
+
+async function refresh(p){
+  clearTimeout(p.timer);
+  if (project !== p || p.busy) return;
+  if (!document.hidden){
+    p.busy = true;
+    try {
+      if (!(await readAt(p, "scripts/run-loop.sh"))) throw new Error("「" + p.name + "」が見つかりません。移動したか消した場合は、選び直してください");
+      var data = await readProject(p);
+      if (project !== p) return;
+      p.data = data; p.view = describeProject(data, p.analyze); showProject(p);
+    } catch (e) {
+      if (e.name === "NotAllowedError"){ say("openMsg", "読み取りの許可が切れました。もう一度、フォルダを選んでください。", true); return; }
+      /* ちょうど書き込まれているファイルは読めないことがある。次の回に読み直す */
+      if (e.name !== "NotReadableError") say("openMsg", "読み取りに失敗しました（" + e.message + "）。自動でやり直します。", true);
+    } finally { p.busy = false; }
+  }
+  p.timer = setTimeout(function(){ refresh(p); }, CHECK_EVERY);
+}
+document.addEventListener("visibilitychange", function(){ if (!document.hidden && project) refresh(project); });
+
+async function openProject(dir){
+  var p = {dir: dir, name: dir.name, cache: {}, shown: {}, busy: false, timer: null}, results = {};
+  /* 同じ記録を、更新のたびに読み直さない */
+  p.analyze = function(run){
+    var key = [run.run, run.modified].concat(["claude", "codex", "report", "check"].map(function(k){ return (run[k] || "").length; })).join(":");
+    return results[key] || (results[key] = analyzeRun(run));
+  };
+  say("openMsg", "「" + dir.name + "」を読み込んでいます…");
+  try {
+    if (!(await readAt(p, "scripts/run-loop.sh"))){
+      say("openMsg", "「" + dir.name + "」に、ハーネスのファイル（scripts/run-loop.sh）がありません。プロジェクトの一番上のフォルダを選んでください。", true); return;
+    }
+    p.data = await readProject(p); p.view = describeProject(p.data, p.analyze);
+  } catch (e) { say("openMsg", "フォルダを読めませんでした（" + e.message + "）。", true); return; }
+  if (project) clearTimeout(project.timer);
+  project = p; settings.own = false; ownLogs = false;
+  showProject(p); showCommands(); p.timer = setTimeout(function(){ refresh(p); }, CHECK_EVERY);
+  lastFolder("readwrite", function(store){ return store.put(dir, location.pathname); }).catch(function(){ /* 覚えられなくても、選び直せば使える */ });
+}
+
+/* 開いたフォルダを、次に開き直せるように、このブラウザの中に覚える */
+function lastFolder(mode, use){
+  return new Promise(function(done, failed){
+    var open = indexedDB.open("harness-gui", 1);
+    open.onupgradeneeded = function(){ open.result.createObjectStore("folders"); };
+    open.onerror = function(){ failed(open.error); };
+    open.onsuccess = function(){
+      try {
+        var t = open.result.transaction("folders", mode), r = use(t.objectStore("folders"));
+        t.oncomplete = function(){ open.result.close(); done(r.result); };
+        t.onerror = t.onabort = function(){ open.result.close(); failed(t.error); };
+      } catch (e) { open.result.close(); failed(e); }
+    };
+  });
+}
+
+(function(){
+  var can = typeof window.showDirectoryPicker === "function";
+  byId("openHelp").hidden = can; byId("openBtn").disabled = !can;
+  if (!can && location.protocol === "file:" && /Mac/.test(navigator.platform))
+    byId("openCmd").appendChild(makeCommand('open -a "Google Chrome" ' + "'" + decodeURIComponent(location.pathname).replace(/'/g, "'\\''") + "'", "ターミナルから Chrome で開く"));
+  byId("openBtn").addEventListener("click", function(){
+    window.showDirectoryPicker({id: "harness", mode: "read"}).then(openProject, function(e){
+      if (e.name !== "AbortError") say("openMsg", "フォルダを開けませんでした（" + e.message + "）。", true);
+    });
+  });
+  dropZone("openDrop", function(data){
+    var item = [].filter.call(data.items, function(i){ return i.kind === "file"; })[0];
+    if (!item || !item.getAsFileSystemHandle || !can){ say("openMsg", "このブラウザでは、フォルダを開けません。", true); return; }
+    item.getAsFileSystemHandle().then(function(h){
+      if (h && h.kind === "directory") return openProject(h);
+      say("openMsg", "ファイルではなく、プロジェクトのフォルダをドラッグしてください。", true);
+    }).catch(function(e){ say("openMsg", "フォルダを開けませんでした（" + e.message + "）。", true); });
+  });
+  if (can) lastFolder("readonly", function(store){ return store.get(location.pathname); }).then(function(dir){
+    if (!dir || project) return;
+    return dir.queryPermission({mode: "read"}).then(function(state){
+      if (state === "granted") return openProject(dir);
+      byId("reopenBtn").hidden = false; byId("reopenBtn").textContent = "前回の「" + dir.name + "」を開く";
+      byId("reopenBtn").addEventListener("click", function(){
+        dir.requestPermission({mode: "read"}).then(function(s){ if (s === "granted") return openProject(dir); say("openMsg", "読み取りが許可されませんでした。", true); });
+      });
+    });
+  }).catch(function(){ /* 覚えていなければ、選ぶところから始める */ });
 })();
 </script>
 </body>
