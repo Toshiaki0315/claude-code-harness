@@ -89,4 +89,13 @@ for where in (d, d / "src", W / "no git"):
     ok(f"hook in {where.name}", got == [2, 2, 0, 0, 2], got)
 ok("hook: a commit on main", hook(d, "Bash", "git commit -m x") == 2)
 
+# The other hooks record for the dashboard. They must neither say nor stop anything.
+subprocess.run(["git", "-C", d, "switch", "-qc", "harness/x"]); events = json.loads(read(d / ".codex/hooks.json"))["hooks"]
+for where in (d, d / "src"):
+    said = [subprocess.run(["/bin/sh", "-c", events[e][0]["hooks"][0]["command"]], cwd=where, capture_output=True, text=True, input=json.dumps(
+        {"hook_event_name": e, "session_id": "s", "agent_id": "a", "agent_type": "tester", "tool_name": "Bash", "tool_input": {"command": "x"}})) for e in list(events)[1:]]
+    ok(f"hook that records in {where.name}: silent", [(p.returncode, p.stdout, p.stderr) for p in said] == [(0, "", "")] * 4, said)
+lines = [json.loads(x) for x in read(d / ".harness-logs/progress.jsonl").splitlines()]
+ok("hooks that record", [(x["event"], x["ai"], x["role"]) for x in lines] == [(e, "codex", "tester") for e in ("SubagentStart", "SubagentStop", "PermissionRequest", "Stop")] * 2, lines)
+
 print(f"[codex] passed={total - bad} failed={bad}"); sys.exit(bad > 0)

@@ -29,7 +29,7 @@ for t in ${1#A-}; do
   ok "$t project name" "grep -q '^- 名前: my-app$' CLAUDE.md && head -1 README.md | grep -q '^# my-app$'"
   ok "$t harness readme kept" "head -1 docs/harness-readme.md | grep -q ハーネス"
   ok "$t setup requirement committed" "git ls-files --error-unmatch requirements/$D-setup.md >/dev/null 2>&1"
-  ok "$t scripts executable" "[ -x scripts/run-loop.sh ] && [ -x scripts/harness-check.sh ] && [ -x .claude/hooks/guard-push.sh ]"
+  ok "$t scripts executable" "[ -x scripts/run-loop.sh ] && [ -x scripts/harness-check.sh ] && [ -x scripts/dashboard.sh ] && [ -x .claude/hooks/guard-push.sh ] && [ -x .claude/hooks/record-progress.sh ]"
   ok "$t descriptions in Japanese" "[ \$(grep -lF '必ず日本語で付ける' CLAUDE.md .claude/agents/*.md | wc -l) -eq 4 ]"  # the reviewer runs no commands
   ok "$t conditions for a person" "[ \$(grep -lF 人間の確認待ち CLAUDE.md docs/harness-loop.md .claude/agents/requirements-verifier.md .claude/commands/*.md requirements/_template.md gui.html | wc -l) -eq 7 ]"
   ok "$t no other remote" "[ -z \"\$(git remote)\" ]"

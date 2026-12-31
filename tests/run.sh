@@ -19,6 +19,7 @@ start() { local name=$1; shift; "$@" > "$WORK/log/$name" 2>&1 & pids+=($!); }
 for s in A-rust A-typescript A-python A-tauri A-godot A-generic B C D E F G H I J K L; do start "zip-$s" bash tests/check_zip.sh "$s"; done
 start questions python3 -I tests/test_questions.py
 start hook python3 -I tests/test_hook.py
+start dashboard python3 -I tests/test_dashboard.py
 start codex python3 -I tests/test_codex.py
 start claude python3 -I tests/test_claude.py
 start run-loop bash tests/test_run_loop.sh

@@ -175,6 +175,37 @@ same("stopped without a report", states(v), ["b:途中で停止", "a:未着手"]
 same("the word of a person counts", states(see({ reqs: [{ path: "requirements/a.md", text: text }] })), ["2026-12-31-pause:保留"]);
 same("base branch", [see({}).base, see({ branches: { master: 1 } }).base], ["main", "master"]);
 
+// The record of the loop. tests/test_dashboard.py compares what is read from it with scripts/dashboard.sh; here is what only this page does.
+const SEC = Date.now() / 1000, at = (ago, event, more) => ({ at: SEC - ago, event, role: "", agent: "", session: "s", branch: "harness/a", run: "", ai: "claude", ...more });
+const turn = (ago, more, ...steps) => steps.flatMap(([role, took, found, open]) => { const who = { ...more, role, agent: role + ago }, e = [at(ago, "SubagentStart", who)]; if (took) { ago -= took; e.push(at(ago, "SubagentStop", { ...who, found, open })); } return e; });
+const [I, T, R, V] = g.ROLES, MET = { 達成: 1, 未達成: 0, 判定不能: 0, 人間の確認待ち: 1 }, OPEN = { 達成: 1, 未達成: 1, 判定不能: 0, 人間の確認待ち: 0 }, CLEAN = { 高: 0, 中: 0, 低: 2 };
+const lines = (...e) => g.readEvents(e.map(x => JSON.stringify(x)).join("\n")), board = (events, p) => see({ events, branches: { main: 1, "harness/a": 1 }, head: "harness/a", ...p }), one = (events, p) => board(events, p).reqs.find(q => q.id === "a");
+const good4 = [[I, 60], [T, 30], [R, 20, CLEAN], [V, 10, MET, [["人間の確認待ち", "x"]]]], word = (events, p) => one(events, p).state.join(":");
+same("other lines are left out", g.readEvents('{"at": 2, "event": "Stop"}\nnot json\n[]\n5\n{"at": "x", "event": "Stop"}\n{"at": 1, "event": "SubagentStart", "role": "Explore"}\n{"at": 1, "event": "Stop", "session": 5, "found": 3, "open": "x"}\n{"at": 3, "eve').map(e => [e.at, e.session, e.found, e.open]), [[1, "", null, []], [2, "", null, []]]);
+let ev = lines(...turn(400, {}, [I, 100], [T, 50], [R, 20, CLEAN], [V, 10, OPEN, [["未達成", "y"]]]), ...turn(200, {}, [I, 40], [T, 0]), at(150, "PermissionRequest", { role: T, agent: T + 160, what: "Bash: npm x" })), q = one(ev), w = q.loop;
+same("rounds", g.roundsOf(w).map(r => [r.round, r.why, r.parts.map(t => t.open || Math.round(t.base))]), [[1, "要件照合の結果を受けてやり直し（達成 1・未達成 1）", [100, 50, 20, 10]], [2, "", [40, 1, 0, 0]]]);
+same("history, the newest first", g.historyOf(w, q.events).map(h => [h.kind, h.who, h.what, h.time && (h.time.open || Math.round(h.time.base))]).slice(0, 4), [["going", "テスト 2回目", "実行中", 1], ["waiting", "テスト", "承認を求めた: Bash: npm x", null], ["done", "実装 2回目", "済み", 40], ["done", "要件照合 1回目", "達成 1・未達成 1", 10]].sort((a, b) => (b[0] === "waiting") - (a[0] === "waiting")));
+same("somebody asks for permission", w.asking.map(a => [a.role, a.what]), [[T, "Bash: npm x"]]); same("and has got it", one(ev.concat(lines(at(1, "SubagentStop", { role: T, agent: T + 160 })))).loop.asking, []);
+same("steps", g.ROLES.map(r => { const s = g.stageOf(w, r); return [s.count, ...s.state]; }), [[2, "done", "済み"], [2, "go", "実行中"], [1, "", "これから"], [1, "", "これから"]]);
+same("nothing new for half an hour", [word(ev), word(lines(...turn(1900, {}, [I, 0]))), word(lines(...turn(1900, {}, [I, 0])), { logs: [log("a.md", NOTE, Date.now())] }), word(lines(...turn(1900, {}, [I, 0])), { branches: { "harness/a": Date.now() } })], ["go:実行中", "warn:動きなし", "go:実行中", "go:実行中"]);
+const lost = one(lines(...turn(900, {}, [I, 0]), ...turn(300, {}, [I, 0]))); same("interrupted: nobody knows when, so the time does not count", [lost.loop.steps.map(s => [s.lost, s.unsure]), g.timeOf(lost.loop.steps.slice(0, 1)), lost.loop.round], [[[true, true], [false, false]], { base: 0, open: 0 }, 1]);
+const DONE4 = lines(...turn(300, {}, ...good4), at(100, "Stop"));
+same("done", [word(DONE4), one(DONE4).now.cmd, one(DONE4).now.todo.startsWith("人が確かめる条件を試し、")], ["ok:達成", "git diff main...harness/a", true]);
+same("pushed", [{ "harness/a": "1", "origin/harness/a": "1" }, { "harness/a": "2", "origin/harness/a": "1" }].map(refs => one(DONE4, { refs }).now.detail.endsWith("プッシュ済み。")), [true, false]);
+same("the branch is gone", [DONE4, lines(...turn(300, {}, [I, 9]), at(100, "Stop")), lines(...turn(9000, {}, [I, 0]))].map(e => { const n = one(e, { branches: { main: 1 }, head: "main" }).now; return [n.word, n.detail.endsWith("作業ブランチは、もう無い。"), n.cmd]; }), [["完了", true, ""], ["返事待ち", true, "/dev-loop requirements/a.md"], ["動きなし", true, "/dev-loop requirements/a.md"]]);
+same("a place where branches cannot be read", one(DONE4, { branches: {}, head: "" }).now.word, "達成");
+same("the word of a person counts more than an old record", [DONE4, ev].map(e => board(e, { reqs: [{ path: "requirements/a.md", text: text.replace("2026-12-31-pause", "a") }] }).reqs[0].state[1]), ["保留", "実行中"]);
+const named = f => one(lines(...turn(300, {}, [I, 9]), at(100, "SessionEnd")), { reqs: [{ path: "requirements/" + f, text: req("a").text }] }).now.cmd;
+same("the real file, as one word for a shell", ["a.md", "検索 it's; rm -rf x.md"].map(named), ["/dev-loop requirements/a.md", "/dev-loop 'requirements/検索 it'\\''s; rm -rf x.md'"]);
+v = board(lines(...turn(500, { branch: "harness/away" }, [I, 9]), ...turn(300, { branch: "harness/x;rm" }, [I, 9]), ...turn(200, { branch: "harness/dropped" }, [I, 9]), ...turn(100, { branch: "main" }, [I, 9]), ...turn(400, {}, [I, 9])), { branches: { main: 1, "harness/a": 1, "harness/away": 1, "harness/x;rm": 1 }, limit: 7 });
+same("which requirements are shown", [v.board, v.away.map(x => x.id), v.reqs.filter(x => x.loop).map(x => x.id)], [{ last: "a", limit: 7 }, ["away"], ["a"]]);
+v = board(lines(...turn(300, { run: "20261231-100000" }, [I, 9])), { logs: [log("run-20261231-100000.json", claude({ is_error: true, result: "x" }), T0)] }); same("the record knows the requirement of a run", [v.runs[0].id, v.live], ["a", null]);
+same("one that runs is shown once, and an old one not at all", [lines(...turn(300, { run: "20261231-100000" }, [I, 0])), lines(...turn(300, {}, [I, 9])), []].map(e => { const x = board(e, { logs: [log("run-20261231-100000.json", "", T0)] }); return [!!x.live, !!x.board]; }), [[false, true], [false, true], [true, false]]);
+v = board(lines(...turn(300, {}, [I, 0])), { logs: [log("b.md", NOTE, Date.now())], head: "harness/b", branches: { main: 1, "harness/a": 1, "harness/b": 1 } }); same("a newer one without a record", [v.live.id, v.board.last], ["b", "a"]);
+same("without a record", [see({}).board, see({}).records, see({ files: { ".claude/settings.json": file(".claude/settings.json") } }).records], [null, false, true]);
+same("groups", ["完了", "達成", "成功", "実行中", "準備中", "再確認中", "返事待ち", "失敗", "動きなし", "記録なし", "未着手", "保留"].map(g.groupOf).join(""), "000111222234");
+same("every state of a requirement has a group", [...new Set([...pure.matchAll(/\bstate\("\w+", "\w*", (?:exit \? )?"([^"]+)"/g)].map(m => m[1]))].filter(x => g.GROUPS[g.groupOf(x)][1] === "warn" && /^(実行中|完了|成功|達成|準備中|再確認中|保留|未着手)$/.test(x)), []);
+
 // Permissions. tests/test_claude.py asks the real Claude Code the same questions.
 const perm = g.readSettings([file(".claude/settings.json")]), typescript = { ...perm, allow: perm.allow.concat(["Bash(npm test:*)", "Bash(npm run build)", "Bash(npm run build -- *)", "Bash(make test:*)"]) };
 for (const [command, want] of JSON.parse(file("tests/judge_cases.json"))) same("judge: " + command, g.judge(typescript, "Bash", command).result, want);

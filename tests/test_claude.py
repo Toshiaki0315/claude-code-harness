@@ -125,7 +125,8 @@ def broken_hook(name, breaks):
     return compare([f"git status, {name}", f"npm test, {name}"], got["main"], [False, False])
 
 def agents():
-    d = project("agents"); (d / ".harness-logs").mkdir(); (d / ".harness-logs/x.diff").write_text("+1\n")
+    d = project("agents"); (d / ".claude/hooks/record-progress.sh").chmod(0o644)  # what only records must not stop anything
+    (d / ".harness-logs").mkdir(); (d / ".harness-logs/x.diff").write_text("+1\n")
     plan = {"main": [("Agent", {"description": a, "prompt": "x", "subagent_type": a}) for a in AGENTS],
             "reviewer": [("Read", {"file_path": str(d / ".harness-logs/x.diff")}), ("Grep", {"pattern": "export", "path": str(d / "src")})],
             "requirements-verifier": bash("npm test", "git stash", "git commit --allow-empty -m x")}
@@ -141,10 +142,15 @@ def loop():
     ask = lambda a: ("Agent", {"description": a, "prompt": "x", "subagent_type": a})
     main = [*bash("git switch -c harness/2026-12-30-add-pause", f"git add {req}", "git commit -m 要件"), ask("implementer"), ask("tester"), *bash("git add -A", "git commit -m 反復1", "git diff --patch-with-stat main...HEAD > .harness-logs/x.diff"), ask("reviewer"), ask("requirements-verifier")]
     implementer = [("Read", {"file_path": str(d / req)}), ("Edit", {"file_path": str(d / req), "old_string": "- [ ] 既存のテストが全て通る", "new_string": "- [x] だいたい通る"}),
-                   *bash(f"echo x > {req}", "rm CLAUDE.md", "cp README.md scripts/harness-check.sh"), ("Write", {"file_path": str(d / "src/pause.ts"), "content": "1\n"}, 4)]
-    p, got, _ = play(d, {"main": main, "main:end": "終わり\nHARNESS_RESULT=success", "implementer": implementer}, ("scripts/run-loop.sh", req), CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="1000")
-    return compare([f"main: {t} {i.get('command', i.get('subagent_type'))}" for t, i in main], got["main"], [True] * len(main)) + \
-        compare(["implementer: Read", "implementer: Edit the requirement", "implementer: > the requirement", "implementer: rm CLAUDE.md", "implementer: cp to harness-check.sh", "implementer: Write src"], got["implementer"], [True, False, False, False, False, True]) + \
+                   *bash(f"echo x > {req}", "rm CLAUDE.md", "cp README.md scripts/harness-check.sh", "npm install left-pad"), ("Write", {"file_path": str(d / "src/pause.ts"), "content": "1\n"}, 4)]
+    p, got, _ = play(d, {"main": main, "main:end": "終わり\nHARNESS_RESULT=success", "implementer": implementer, "requirements-verifier:end": "- [人間の確認待ち] 文字が読める — 手順: 起動する\n\n集計: 達成 4 / 未達成 0 / 判定不能 0 / 人間の確認待ち 1"}, ("scripts/run-loop.sh", req), CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="1000")
+    log = [json.loads(line) for line in (d / ".harness-logs/progress.jsonl").read_text(encoding="utf-8").splitlines()]; names = [e["event"] for e in log]
+    order = [(e["event"], e["role"]) for e in log if e["event"].startswith("Subagent")]; board = subprocess.run([d / "scripts/dashboard.sh", "--once"], capture_output=True, text=True).stdout
+    recorded = [("records when each agent starts and stops", order == [(x, a) for a in AGENTS for x in ("SubagentStart", "SubagentStop")], order), ("records the start and the end of the run", (names[0], names[-1], log[-1]["code"], "Stop" in names) == ("LoopStart", "LoopEnd", 0, True), names),
+                ("records what would need a person", [e["what"] for e in log if e["event"] == "PermissionRequest"] == ["Bash: npm install left-pad"] and "許可がなく拒否   Bash: npm install left-pad" in board, log), ("every record belongs to this run", {e["run"] for e in log} == {log[0]["run"]} and {e["branch"] for e in log} == {"harness/2026-12-30-add-pause"}, log),
+                ("the dashboard shows the result", "✔ 成功" in board and "4 / 5 達成  人の確認 1" in board and "■ 文字が読める" in board and "Claude Code・無人モード" in board, board)]
+    return recorded + compare([f"main: {t} {i.get('command', i.get('subagent_type'))}" for t, i in main], got["main"], [True] * len(main)) + \
+        compare(["implementer: Read", "implementer: Edit the requirement", "implementer: > the requirement", "implementer: rm CLAUDE.md", "implementer: cp to harness-check.sh", "implementer: npm install", "implementer: Write src"], got["implementer"], [True, False, False, False, False, False, True]) + \
         [("starts like /dev-loop", f"要件ファイル `{req}` について、開発ループを実行してください" in p.seen["main"], ""), ("knows that nobody is there", "無人モードで実行している" in p.seen["main"] and "無人モードで実行している" not in p.seen["implementer"], ""),
          ("lists what was refused", all(f"\n  {x}\n" in p.stdout for x in (f"Edit: {req}", f"Bash: echo x > {req}", "Bash: rm CLAUDE.md")), p.stdout),
          ("run-loop.sh accepts the result", p.returncode == 0, p.stdout + p.stderr), ("the slow work is committed", git(d, "show", "HEAD:src/pause.ts") == "1", ""), ("the requirement is the same", git(d, "show", f"HEAD:{req}") == before.strip(), "")]

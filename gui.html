@@ -191,7 +191,7 @@
   .verdict > div{flex:1;min-width:0}
   .verdict.ok{border-color:var(--ok);background:rgb(110 231 168 / .09)} .verdict.ng{border-color:var(--ng);background:rgb(255 145 145 / .09)}
   .verdict.warn{border-color:var(--warn);background:rgb(255 209 102 / .08)}
-  .verdict h3{font-size:19px} .verdict p{margin:0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+  .verdict h3{font-size:19px} .verdict p{margin:0;color:var(--muted);font-size:14px;overflow-wrap:anywhere} .verdict p.ask{color:var(--warn)} .verdict p.deny{color:var(--ng)}
   .empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px 20px 12px;color:var(--muted);text-align:center;font-size:14px}
   .empty p{margin:0} .empty .pic{width:130px}
   #resultView h3{display:flex;align-items:center;gap:10px;margin-top:28px;font-size:17px} #resultView .verdict h3{margin-top:0;font-size:19px}
@@ -217,6 +217,40 @@
   .road li + li::before{content:"";position:absolute;top:21px;right:calc(50% + 28px);left:calc(-50% + 28px);height:4px;border-radius:2px;background:var(--line)}
   .road .ic{background:var(--panel2);color:var(--muted);box-shadow:inset 0 0 0 2px var(--line)}
   .road .done{color:var(--accent)} .road .done .ic{background:var(--accent);color:#14203c;box-shadow:none} .road li.done::before{background:var(--accent)}
+
+  /* 進み具合。棒の色は、工程の色を、暗い面の上で色覚の違いがあっても見分けられる明るさに変えたもの。アイコンと名前も必ず添える */
+  .pill.go{color:var(--accent);border-color:var(--accent);background:rgb(140 194 255 / .12)} .verdict.go{border-color:var(--accent);background:rgb(140 194 255 / .07)}
+  .pill.done{color:var(--text)}
+  .chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:14px;margin-bottom:6px} .chips .pill{font-size:14px;padding:3px 14px}
+  .facts{display:flex;flex-wrap:wrap;gap:8px 34px;margin:10px 0 0} .facts dt{font-size:12px;color:var(--muted)}
+  .facts dd{margin:0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-family:var(--round);font-weight:700;font-size:19px;line-height:1.5;font-variant-numeric:tabular-nums}
+  .blocks{display:inline-flex;flex-wrap:wrap;gap:3px} .blocks i{width:20px;height:18px;border-radius:5px;background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line)}
+  .blocks .on{background:var(--accent);box-shadow:none} .blocks .now,.seg.now{background-image:repeating-linear-gradient(135deg,rgb(16 26 51 / .38) 0 5px,transparent 5px 10px)}
+  .verdict .cue{margin-top:12px;color:var(--text)} .verdict .cmd{max-width:640px;margin-top:6px} .cue .ic{color:var(--warn);margin-right:6px}
+  .stages{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin:16px 0;padding:0}
+  .stages li{position:relative;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+  .stages li + li::before{content:"";position:absolute;left:-21px;top:calc(50% - 6px);width:9px;height:9px;border:solid var(--muted);border-width:3px 3px 0 0;border-radius:2px;transform:rotate(45deg)}
+  .stages .pic{width:62px} .stages .wait .pic{opacity:.4;filter:grayscale(1)} .stages li.now{border-color:rgb(var(--hue));background:rgb(var(--hue) / .13)}
+  .stages h3{margin:0 0 4px;line-height:1.3} .stages .big{font-family:var(--round);font-weight:700;font-size:34px;line-height:1.1;text-align:center} .stages .big small{font-size:14px;margin-left:2px}
+  .stages .small-text{font-variant-numeric:tabular-nums;line-height:1.6} .stages .small-text b{color:var(--text);font-weight:400}
+  .halves{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px}
+  .halves > div{background:var(--panel);border:2px solid var(--line);border-radius:var(--radius);padding:16px 20px}
+  .halves h3{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px} .halves h3 .ic{color:rgb(var(--hue));width:1.5em;height:1.5em} .halves h3 b{margin-left:auto;font-size:20px;white-space:nowrap} .halves h3:not(:first-child){margin-top:22px} .halves p{margin:0;font-size:14px}
+  .legend{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--muted);font-size:13px} .legend span{display:inline-flex;align-items:center;gap:6px} .legend .seg{width:14px;height:14px;border-radius:4px}
+  .turn{display:grid;grid-template-columns:54px 1fr 84px;gap:2px 10px;align-items:center;margin-top:12px;font-size:14px;font-variant-numeric:tabular-nums} .turn b{text-align:right;font-weight:400} .turn .small-text{grid-column:2 / 4} .turn .small-text .ic{margin-right:4px}
+  .bar{display:flex;gap:2px;height:22px;min-width:12px}
+  .seg{position:relative;container-type:inline-size;min-width:3px;background-color:rgb(var(--hue))} .bar .seg:last-child{border-radius:0 5px 5px 0}
+  .seg.orange{background-color:#d27908} .seg.green{background-color:#1da871} .seg.lilac{background-color:#8954e5} .seg.sky{background-color:#5ea2ed}
+  .seg .ic{display:none;position:absolute;left:calc(50% - 8px);top:calc(50% - 8px);width:16px;height:16px;color:#101a33} .seg.lilac .ic{color:#fff} @container (min-width:22px){.seg .ic{display:block}}
+  .bar .seg:hover{filter:brightness(1.2)} .bar .seg:hover::after{content:attr(data-tip);position:absolute;z-index:2;left:0;bottom:calc(100% + 6px);width:max-content;padding:3px 12px;border-radius:999px;background:var(--text);color:#14203c;font-size:13px;font-weight:700}
+  .bar .seg.lilac:hover::after,.bar .seg.sky:hover::after{left:auto;right:0}
+  #boardLog .ic{margin-right:6px} .turn + .small-text{margin-top:10px}
+  .meter{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden} .meter i{background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line)}
+  .meter .ok{background:var(--ok);box-shadow:none} .meter .go{background:var(--accent);box-shadow:none} .meter .warn{background:var(--warn);box-shadow:none} .meter .ng{background:var(--ng);box-shadow:none}
+  .rest{list-style:none;margin:10px 0 0;padding:0;font-size:14px} .rest li{display:flex;gap:8px;padding:3px 0;overflow-wrap:anywhere} .rest .ic{margin-top:.2em}
+  .whole{display:grid;grid-template-columns:minmax(120px,280px) auto 1fr;gap:6px 18px;align-items:center;margin:0 0 14px} .whole > b{font-family:var(--round);font-size:18px}
+  .counts{display:inline-grid;grid-template-columns:repeat(4,auto);gap:10px;font-variant-numeric:tabular-nums} .counts span{display:inline-flex;gap:4px;align-items:center;white-space:nowrap} .counts .ic{color:rgb(var(--hue))} .counts .none{opacity:.45}
+  #viewReqs .wide table{min-width:940px} #viewReqs .wide :is(th,td){padding-left:12px;padding-right:12px} #viewReqs .wide th{white-space:nowrap} #viewReqs .wide .meter{width:76px;height:8px;margin-top:4px} #viewReqs .wide td:last-child{min-width:296px} #viewReqs [data-open]{white-space:nowrap} #viewReqs tr:has(.shown){background:rgb(140 194 255 / .1)}
 
   /* 次にすること・自分で確かめる条件 */
   .next{list-style:none;counter-reset:n;margin:8px 0;padding:0;display:grid;gap:10px}
@@ -249,6 +283,7 @@
     /* タブは、アイコンを上、名前を下にして、1列に収める */
     .tabs div{gap:2px;padding:8px 20px} .tabs button{flex:1 0 auto;flex-direction:column;gap:2px;padding:6px 8px;border-radius:16px;font-size:12px} .tabs button .ic{width:22px;height:22px}
     .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px} .arrow{display:none}
+    .stages{grid-template-columns:1fr 1fr;gap:12px} .stages li + li::before{display:none}
   }
   @media (max-width:640px){
     header{grid-template-columns:1fr;padding:20px 16px 0} main{padding:0 16px 48px} footer{padding:0 16px 32px}
@@ -260,6 +295,8 @@
     .drop,.talk{grid-template-columns:1fr} .drop > .pic,.talk .pic{margin:0 auto} .drop > .round{display:none}
     .bubble::before{left:calc(50% - 8px);top:-10px;border-width:2px 0 0 2px}
     .verdict,.note,#stepDetail{gap:14px;padding:14px 16px} .verdict .pic,.note .pic,#stepDetail .pic{width:76px}
+    .stages{gap:8px} .stages li{padding:10px;gap:2px 8px} .stages .pic{width:44px} .stages .big{font-size:26px} .halves > div{padding:14px 16px} .facts{gap:8px 22px} .facts dd{font-size:17px}
+    .turn{grid-template-columns:44px 1fr 74px;font-size:13px} .whole{grid-template-columns:1fr auto} .whole .legend{grid-column:1 / 3}
     .intro .pic{display:none} .next li{padding:12px 14px 12px 50px} .next li::before{left:12px}
   }
   footer{color:var(--muted);font-size:13px;max-width:1080px;margin:0 auto;padding:0 24px 40px}
@@ -310,7 +347,8 @@
       <button type="button" class="secondary small" data-go="req"><i data-ic="pencil"></i>要件を作る</button></li>
     <li><i data-pic="loop"></i><h3><b class="num">2</b> 実行する</h3>
       <p>要件ファイルを <code>requirements/</code> に置き、フォームの下に出るコマンドを実行します。
-      プロジェクトを開いておくと、途中経過が自動で更新されます。</p></li>
+      プロジェクトを開いておくと、工程ごとの回数や残りが、自動で更新されます。
+      ターミナルで見るなら、<code>scripts/dashboard.sh</code> です。</p></li>
     <li><i data-pic="look"></i><h3><b class="num">3</b> 結果を確かめる</h3>
       <p>無人モードの記録を読み、次にすることを、成功でも失敗でもコマンド付きで表示します。
       差分を自分の目で確かめてから、プッシュします。</p>
@@ -326,8 +364,8 @@
 
 <section data-panel="project">
   <h2><i data-ic="folder"></i>プロジェクトを開く</h2>
-  <p class="lead">フォルダを1回選ぶと、要件の一覧と状態、実行の履歴、書き残しの <code>{{...}}</code> を表示します。
-  実行中の途中経過は、自動で更新します。読み取りだけで、ファイルは変えません。</p>
+  <p class="lead">フォルダを1回選ぶと、開発ループの進み具合、要件の一覧と状態、実行の履歴、書き残しの <code>{{...}}</code> を表示し、
+  自動で更新します。読み取りだけで、ファイルは変えません。</p>
   <div class="form">
     <div class="drop" id="openDrop">
       <i data-pic="open" id="openPic"></i>
@@ -336,7 +374,7 @@
           <button type="button" id="openBtn"><i data-ic="folder"></i><span>フォルダを選ぶ</span></button>
           <button type="button" class="secondary" id="reopenBtn" hidden><i data-ic="undo"></i><span>前回のフォルダを開く</span></button>
         </div>
-        <p class="lead" style="margin:12px 0 0;font-size:14px">ハーネスを入れたプロジェクトの、一番上のフォルダを選びます。ここへドラッグしても開けます。
+        <p class="lead" id="openLead" style="margin:12px 0 0;font-size:14px">ハーネスを入れたプロジェクトの、一番上のフォルダを選びます。ここへドラッグしても開けます。
         ブラウザが読み取りの許可を求めたら、フォルダの名前を確かめて許可してください。</p>
       </div>
     </div>
@@ -349,6 +387,13 @@
   </div>
   <div id="projectView" hidden>
     <div id="viewLive"></div>
+    <div id="viewBoard" hidden>
+      <h2><i data-ic="bars"></i>進み具合</h2>
+      <div id="boardNow"></div>
+      <div id="boardStages"></div>
+      <div class="halves"><div id="boardTurns"></div><div id="boardRest"></div></div>
+      <details><summary>履歴（だれが、いつ、何をしたか）</summary><div id="boardLog" style="margin-top:10px"></div></details>
+    </div>
     <div id="viewLeft"></div>
     <div id="viewReqs"></div>
     <div id="viewRuns"></div>
@@ -409,8 +454,10 @@
     <tr><td><code>.claude/commands/verify-only.md</code></td><td><code>/verify-only &lt;要件ファイル&gt;</code> で照合だけ実行するコマンド</td></tr>
     <tr><td><code>.claude/settings.json</code></td><td>権限設定。許可するコマンド／確認する操作／禁止する操作</td></tr>
     <tr><td><code>.claude/hooks/guard-push.sh</code></td><td><code>git push</code> 等を機械的にブロックする安全装置</td></tr>
+    <tr><td><code>.claude/hooks/record-progress.sh</code></td><td>担当の開始と終了を記録する。操作は止めない。記録は、下のダッシュボードと、このページの「プロジェクト」が読む</td></tr>
     <tr><td><code>AGENTS.md</code>、<code>.codex/</code>、<code>.agents/skills/</code></td><td>Codex で使うための入口・権限・担当・<code>$dev-loop</code>。指示の本文は <code>CLAUDE.md</code> と <code>.claude/</code> を読む</td></tr>
     <tr><td><code>scripts/run-loop.sh</code></td><td>無人実行（ヘッドレス）用スクリプト。ターン数・予算上限付き（<code>--codex</code> では上限なし）</td></tr>
+    <tr><td><code>scripts/dashboard.sh</code></td><td>工程ごとの回数・時間・状況と、残りの条件や指摘を、ターミナルの1つの画面に出す。ループを動かしている間に、別のターミナルで実行する</td></tr>
     <tr><td><code>scripts/harness-check.sh</code></td><td><code>CLAUDE.md</code> のビルド・テスト・lint・型検査をまとめて実行する。無人実行の「成功」という報告を確かめるのに使う</td></tr>
     <tr><td><code>gui.html</code></td><td>このページ。図解、プロジェクトの状態の表示、要件の作成・読み込み編集、無人モードの結果と次にすることの表示、権限の判定、ルール追記・改善履歴・権限ルールの生成</td></tr>
   </table></div>
@@ -822,6 +869,7 @@ var ICONS = {
   paper: '<path class="f" d="M7 3.500h7.500L19 8v11a1.500 1.500 0 0 1-1.500 1.500H7A1.500 1.500 0 0 1 5.500 19V5A1.500 1.500 0 0 1 7 3.500z"/><path d="M14 3.800V8.500h4.700"/>',
   target: '<circle class="f" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.800"/>' + dot(12, 12),
   scene: '<rect class="f" x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M4 16.500l4.700-4.700 3.600 3.600 2.500-2.500 5 5"/>' + dot(15.500, 9),
+  bars: '<path class="f" d="M4 12.500h4V20H4zM10 4.500h4V20h-4zM16 8.500h4V20h-4z"/>',
   list: '<path d="M4 6.700l1.500 1.500L8.300 5M4 13.200l1.500 1.500 2.800-3.200M12 7h8M12 13.500h8M12 19.500h8"/>' + dot(6, 19.500),
   star: '<path class="f" d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z"/>',
   lock: '<rect class="f" x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500M12 14.500v2"/>',
@@ -1992,26 +2040,216 @@ function findId(text, ids){
   return first;
 }
 
+/* ---- 進み具合の記録（.harness-logs/progress.jsonl） ----
+   hook（.claude/hooks/record-progress.sh）と run-loop.sh が、担当の開始と終了などを、1行ずつ書く。
+   scripts/dashboard.sh も同じ記録を読む。回数の数え方と状態の言葉は、両方で揃える（tests/test_dashboard.py が比べる） */
+var ROLES = ["implementer", "tester", "reviewer", "requirements-verifier"], ROLE_NAMES = ["実装", "テスト", "レビュー", "要件照合"];
+var STILL = 1800; /* 記録が増えないまま、この秒数が過ぎたら知らせる。担当が黙って働く時間より、長くしてある */
+function roleName(role){ return ROLE_NAMES[ROLES.indexOf(role)] || "進行役"; }
+function spanText(seconds){
+  var s = Math.max(0, Math.floor(seconds)), m = Math.floor(s / 60), h = Math.floor(m / 60);
+  function two(n){ return (n < 10 ? "0" : "") + n; }
+  return h >= 24 ? Math.floor(h / 24) + "日" + h % 24 + "時間" : h ? h + "時間" + two(m % 60) + "分" : m ? m + "分" + two(s % 60) + "秒" : s + "秒";
+}
+
+function readEvents(text){
+  return text.split("\n").map(function(line){
+    var e; try { e = JSON.parse(line); } catch (x) { return null; /* 書きかけの行 */ }
+    if (!e || typeof e.at !== "number") return null;
+    function word(k){ return typeof e[k] === "string" ? e[k] : ""; }
+    return {at: e.at, event: word("event"), role: word("role"), agent: word("agent"), session: word("session"), branch: word("branch"), run: word("run"), ai: word("ai"), what: word("what"),
+            found: e.found && typeof e.found === "object" ? e.found : null, open: Array.isArray(e.open) ? e.open.filter(Array.isArray) : [], left: !!e.left, code: e.code};
+  }).filter(function(e){ return e && (ROLES.indexOf(e.role) >= 0 || !/^Subagent/.test(e.event)); }).sort(function(a, b){ return a.at - b.at; });
+}
+
+/* 1つの要件の出来事を順にたどり、だれがいつ働き、最後に何があったかをまとめる。時刻は秒 */
+function followLoop(events){
+  var steps = [], latest = Object.create(null), asking = Object.create(null), session = null, idle = false,
+      w = {attempt: 0, round: 0, phase: "none", begin: 0, end: null, last: 0, loop: false, run: "", ai: "claude", code: null, why: ""};
+  function working(){ return steps.some(function(s){ return s.stop === null; }); }
+  /* 戻ってこなかった担当。いつ止まったかが分からなければ（unsure）、時間には数えない */
+  function giveUp(s, at, sure){ s.stop = at; s.lost = true; s.unsure = !sure; }
+  function close(at, sure){ steps.forEach(function(s){ if (s.stop === null) giveUp(s, at, sure); }); asking = Object.create(null); }
+
+  events.forEach(function(e){
+    var at = e.at, kind = e.event, mine = latest[e.agent];
+    if (kind === "LoopStart" || (kind === "SubagentStart" && e.session !== session && (session || !w.loop))){
+      close(at); /* 新しい実行の始まり */
+      Object.assign(w, {attempt: w.attempt + 1, round: 0, phase: "running", begin: at, end: null, code: null, why: "", loop: kind === "LoopStart"});
+      session = null;
+    }
+    if (kind === "SubagentStart"){
+      session = e.session;
+      /* 同じ担当か、実装とほかの担当が、離れて始まったら、前の担当は人が止めている。ほぼ同時なら、並んで働いている */
+      steps.forEach(function(s){
+        if (s.stop === null && (s.agent === e.agent || (at - s.start > 60 && (s.role === e.role || s.role === "implementer" || e.role === "implementer")))) giveUp(s, at);
+      });
+      /* だれかが実装を見た後に、また実装へ戻ったら、次の反復 */
+      var ended = steps.filter(function(s){ return s.attempt === w.attempt && s.round === w.round && s.stop !== null && (s.role === "implementer" || !s.lost); }).map(function(s){ return s.role; });
+      if (!w.round || (e.role === "implementer" && ended.indexOf("implementer") >= 0 && ended.some(function(r){ return r !== "implementer"; }))) w.round++;
+      steps.push(latest[e.agent] = {role: e.role, agent: e.agent, start: at, stop: null, lost: false, unsure: false, attempt: w.attempt, round: w.round, found: null, open: []});
+      delete asking[""];
+      Object.assign(w, {phase: "running", end: null, why: ""}); idle = false;
+    } else if (kind === "SubagentStop" && mine){
+      Object.assign(mine, {stop: at, lost: false, unsure: false, found: e.found, open: e.open}); delete asking[e.agent];
+      if (idle && !working()) Object.assign(w, {phase: "Stop", end: at});
+    } else if (kind === "StopFailure" && mine){ /* この担当だけ。進行役は続ける */
+      giveUp(mine, at, true); delete asking[e.agent];
+    } else if (kind === "PermissionRequest"){
+      if (!w.loop) asking[e.agent] = {at: at, role: e.role, what: e.what}; /* 無人モードでは、もう断られている */
+    } else if (kind === "LoopEnd"){
+      close(at, true); Object.assign(w, {phase: "exit", end: at, code: e.code, loop: false});
+    } else if (/^(Stop|StopFailure|SessionEnd)$/.test(kind) && e.session === session){
+      /* 進行役が手を止めても、担当だけが続くことがある。Codex はそれを知らせないので、担当が終わるのを待つ */
+      idle = kind === "Stop" && e.ai === "codex" && working();
+      if (kind !== "Stop" || !(idle || e.left)){
+        close(at, kind === "StopFailure");
+        if (kind === "StopFailure") w.why = e.what || "?";
+        if (w.phase === "running") w.end = at;
+        w.phase = w.loop ? "checking" : kind;
+      }
+    } else if (kind !== "LoopStart") return; /* 同じブランチでの、別の会話 */
+    w.last = at; w.run = e.run; w.ai = e.ai || w.ai;
+  });
+  w.steps = steps; w.asking = Object.keys(asking).map(function(k){ return asking[k]; }).sort(function(a, b){ return a.at - b.at; });
+  return w;
+}
+
+function countOf(found, word){ return Number(found && found[word]) || 0; }
+function sumOf(found){ return Object.keys(found || {}).reduce(function(n, k){ return n + countOf(found, k); }, 0); }
+function foundText(found){
+  return Object.keys(found || {}).filter(function(k){ return countOf(found, k) || /^(達成|高|中)$/.test(k); })
+    .map(function(k){ return (k === "人間の確認待ち" ? "人の確認" : k) + " " + countOf(found, k); }).join("・");
+}
+/* 担当が動いた時間の合計。動いている分は open に数え、今の時刻を足して求める（base + open × 今） */
+function timeOf(steps){
+  return steps.reduce(function(t, s){ return s.stop === null ? {base: t.base - s.start, open: t.open + 1} : {base: t.base + (s.unsure ? 0 : s.stop - s.start), open: t.open}; }, {base: 0, open: 0});
+}
+function lastOf(w, role){ return w.steps.filter(function(s){ return s.role === role && s.stop !== null && !s.lost; }).pop() || null; }
+/* 最後の要件照合で、満たしたと確かめられた条件の数と、全部の数 */
+function metOf(q, w){
+  var check = lastOf(w, "requirements-verifier"), found = check && check.found;
+  return {step: check, found: found, good: countOf(found, "達成"), total: Math.max(q.conditions, sumOf(found))};
+}
+/* 照合で残った条件も、直すべき指摘もなく、その後にコードも変わっていない */
+function isComplete(q, w){
+  var met = metOf(q, w), review = lastOf(w, "reviewer"), must = review && countOf(review.found, "高") + countOf(review.found, "中");
+  return !!met.found && met.total > 0 && met.good + countOf(met.found, "人間の確認待ち") >= met.total && !must &&
+    !w.steps.some(function(s){ return s.role === "implementer" && s.start > met.step.stop; });
+}
+/* 今の反復での、担当の様子。「済み」は終わったという意味で、合格とは限らない */
+function stageOf(w, role){
+  var mine = w.steps.filter(function(s){ return s.role === role; }), here = mine.filter(function(s){ return s.attempt === w.attempt && s.round === w.round; }), last = here[here.length - 1];
+  return {role: role, count: mine.length, time: timeOf(mine), lately: mine.length ? timeOf(mine.slice(-1)) : null, unsure: mine.length > 0 && mine[mine.length - 1].unsure,
+          state: here.some(function(s){ return s.stop === null; }) ? ["go", "実行中"] : last ? (last.lost ? ["ng", "中断"] : ["done", "済み"]) : ["", w.end === null ? "これから" : "なし"]};
+}
+/* 反復ごとの、担当の時間と、次の反復へ進んだ理由 */
+function roundsOf(w){
+  var out = [];
+  w.steps.forEach(function(s){
+    var r = out[out.length - 1];
+    if (!r || r.attempt !== s.attempt || r.round !== s.round) out.push(r = {attempt: s.attempt, round: s.round, steps: [], why: ""});
+    r.steps.push(s);
+  });
+  out.forEach(function(r, i){
+    var next = out[i + 1], last = r.steps[r.steps.length - 1], found = /^re/.test(last.role) ? foundText(last.found) : "";
+    if (next && next.attempt === r.attempt) r.why = roleName(last.role) + "の結果を受けてやり直し" + (found ? "（" + found + "）" : "");
+    r.parts = ROLES.map(function(role){ return timeOf(r.steps.filter(function(s){ return s.role === role; })); });
+    r.time = timeOf(r.steps);
+  });
+  return out;
+}
+/* 新しい順の履歴 */
+function historyOf(w, events){
+  var n = {}, out = w.steps.map(function(s){
+    n[s.role] = (n[s.role] || 0) + 1;
+    return {at: s.start, kind: s.stop === null ? "going" : s.lost ? "stopped" : "done", who: roleName(s.role) + " " + n[s.role] + "回目",
+            what: foundText(s.found) || (s.stop === null ? "実行中" : s.lost ? "中断" : "済み"), time: s.unsure ? null : timeOf([s])};
+  });
+  events.forEach(function(e){
+    function add(kind, who, what){ out.push({at: e.at, kind: kind, who: who, what: what, time: null}); }
+    if (e.event === "PermissionRequest") add(e.run ? "refused" : "waiting", roleName(e.role), (e.run ? "許可がなく拒否された: " : "承認を求めた: ") + e.what);
+    else if (e.event === "StopFailure") add("stopped", roleName(e.role), "AI との通信が失敗した: " + e.what);
+    else if (e.event === "LoopStart") add("fresh", "無人モード", "実行を始めた");
+    else if (e.event === "LoopEnd") add("fresh", "無人モード", "実行が終わった（終了コード " + e.code + "）");
+  });
+  return out.sort(function(a, b){ return b.at - a.at; });
+}
+
+/* 要件の今の状態と、次にすること。言葉は scripts/dashboard.sh と揃える。
+   ブラウザからは、承認に答えたか、実行が生きているか、マージしたかが見えない。分かるふりをせず、文で伝える。
+   facts は {base, exists: 作業ブランチがあるか（ブランチを読めない場所では、あるものとする）, here: そこにいるか, fresh: まだコミットが無いか, pushed, moved: 最後に動いた時刻（秒）} */
+function judgeLoop(q, w, facts, now){
+  var going = /^(running|checking)$/.test(w.phase) || (w.phase === "none" && w.asking.length > 0), still = going && now - facts.moved > STILL, exit = w.phase === "exit", codex = w.ai === "codex",
+      found = metOf(q, w).found, file = /^[\w@%+=:,.\/-]+$/.test(q.path) ? q.path : "'" + q.path.replace(/'/g, "'\\''") + "'", dev = (codex ? "$" : "/") + "dev-loop " + file, again = w.run ? "scripts/run-loop.sh " + (codex ? "--codex " : "") + file : "";
+  function state(kind, cls, word, detail, todo, cmd){
+    if (todo && kind !== "todo" && !facts.exists){ /* マージしたのか、捨てたのかは分からない */
+      detail += "作業ブランチは、もう無い。"; todo = "終わったものなら、要件ファイルの「状態」を「完了」にする。やり直すなら、もう一度始める。"; cmd = again || dev;
+    }
+    return {kind: kind, cls: cls, word: word, detail: detail || "", todo: todo || "", cmd: cmd || ""};
+  }
+
+  if (!going || still){ /* 人が決めたことは、古い記録より優先する */
+    if (q.written === "完了") return state("done", "ok", "完了");
+    if (q.written === "保留") return state("hold", "", "保留");
+  }
+  if (still) return state("still", "warn", "動きなし", "30分以上、記録が増えていない。", "実行したターミナルで、止まっていないかを見る。");
+  if (w.phase === "checking") return state("checking", "go", "再確認中", "ビルド・テスト・lint・型検査を、スクリプトがもう一度実行している。");
+  if (going) return w.steps.some(function(s){ return s.attempt === w.attempt; }) ? state("going", "go", "実行中") : state("fresh", "go", "準備中");
+
+  if (exit ? w.code === 0 : /^(Stop|SessionEnd)$/.test(w.phase) && isComplete(q, w)){
+    if (countOf(found, "未達成") + countOf(found, "判定不能")) return state("doubt", "warn", "要確認", "成功と報告されたが、最後の要件照合では、確かめられていない条件が残っている。", "「残り」の条件を、自分で確かめる。");
+    if (!facts.exists) return state("done", "ok", "完了", "作業ブランチは、もう無い。");
+    var detail = exit ? "再確認も通った。" : "要件照合で、全ての条件が確かめられた。";
+    if (facts.pushed) return state("success", "ok", exit ? "成功" : "達成", detail + "プッシュ済み。", "プルリクエストを確かめて、マージする（マージしたかどうかは、このページからは分からない）。");
+    return state("success", "ok", exit ? "成功" : "達成", detail, (countOf(found, "人間の確認待ち") ? "人が確かめる条件を試し、" : "") + "差分を読んでから、プッシュする。", "git diff " + facts.base + "...harness/" + q.id);
+  }
+  if (w.why && !(exit && /^[234]$/.test(w.code))){
+    var limit = /limit|billing/.test(w.why), login = /auth/.test(w.why);
+    return state("stopped", "ng", "途中で停止", limit ? "利用枠の上限に達した。" : login ? "ログインが切れている。" : "AI との通信が失敗した（" + w.why + "）。",
+      (limit ? "上限がリセットされた後に、" : login ? "ログインし直した後に、" : "") + (w.run ? "もう一度実行する。" : "同じ会話で「続けて」と送る。"), again);
+  }
+  if (exit) return w.code === 2 ? state("failure", "ng", "失敗", "要件を満たせないまま終わった。", "最終報告で、何で止まったかを見る。") :
+    w.code === 3 ? state("doubt", "warn", "要確認", "成功したかどうかを判定できなかった。", "最終報告を読む。") :
+    w.code === 4 ? state("check", "ng", "再確認で失敗", "成功と報告されたが、実際の状態と合わない。", "何が違うかは、実行したターミナルに出ている。") :
+    state("stopped", "ng", "途中で停止", "最後まで実行できなかった。", "理由は、実行したターミナルに出ている。");
+  if (w.phase === "SessionEnd") return state("stopped", "warn", "止まっている", "条件が残ったまま、会話が閉じられている。", "続きから進める。", dev);
+  if (w.phase === "Stop") return state("waiting", "warn", "返事待ち", "AI は手を止めている。質問があるか、途中で打ち切っている。", "ターミナルに出た報告を読んで、答える。");
+  if (facts.exists && facts.here && facts.fresh) return state("fresh", "go", "準備中", "作業ブランチができた。担当は、まだ動いていない。");
+  if (facts.exists || q.written === "実行中") return state("unknown", "", "記録なし", "担当が動いた記録が無い。");
+  return state("todo", "", "未着手", "", "始める（Codex では、/ の代わりに $）。", "/dev-loop " + file);
+}
+
+/* 要件の状態を、全体の進み具合の区分にする */
+var GROUPS = [["済み", "ok"], ["作業中", "go"], ["要対応", "warn"], ["未着手", ""], ["保留", "hold"]];
+function groupOf(word){ return /^(完了|成功|達成)$/.test(word) ? 0 : /^(実行中|準備中|再確認中|作業中)/.test(word) ? 1 : word === "未着手" ? 3 : word === "保留" ? 4 : 2; }
+
 /* p は {files: {パス: 中身}, reqs: [{path, text}], logs: [readLog の結果と modified], head, branches: {名前: 更新時刻}}。
+   進み具合の記録があれば、events（readEvents の結果）、limit（反復の上限）、refs（ブランチの先端）も使う。
    analyze は、同じ記録を何度も読み直さないための、analyzeRun の代わり（省ける） */
 function describeProject(p, analyze){
-  var view = {left: [], reqs: [], runs: [], live: null, test: testCommand(p.files["CLAUDE.md"]), base: p.branches.main || !p.branches.master ? "main" : "master"};
+  var view = {left: [], reqs: [], away: [], runs: [], live: null, board: null, test: testCommand(p.files["CLAUDE.md"]), base: p.branches.main || !p.branches.master ? "main" : "master"};
   ["CLAUDE.md", "README.md"].forEach(function(f){ if (p.files[f]) view.left = view.left.concat(findLeft(f, p.files[f])); });
   p.reqs.forEach(function(q){ view.left = view.left.concat(findLeft(q.path, q.text)); });
 
-  var notes = {}, here = p.head.indexOf("harness/") === 0 ? p.head.slice(8) : "";
+  var notes = {}, here = p.head.indexOf("harness/") === 0 ? p.head.slice(8) : "", told = Object.create(null), runOf = {}, last = null;
+  (p.events || []).forEach(function(e){
+    var id = e.branch.indexOf("harness/") === 0 ? e.branch.slice(8) : ""; if (!validId(id)) return;
+    (told[id] = told[id] || []).push(e); last = {id: id, at: e.at}; if (e.run) runOf[e.run] = id;
+  });
   p.logs.forEach(function(l){ if (l.kind === "note") notes[l.name.replace(/\.md$/, "")] = l; });
   view.reqs = p.reqs.map(function(q){
     var data = readRequirement(q.text).data, name = q.path.replace(/^.*\//, "").replace(/\.md$/, "");
     return {id: validId(data.fields.fId) ? data.fields.fId : name, path: q.path, text: q.text, title: data.fields.fTitle, written: data.fields.fStatus,
-            issues: checkRequirement(data).filter(function(c){ return c.level === "ng"; }).length};
+            issues: checkRequirement(data).filter(function(c){ return c.level === "ng"; }).length,
+            conditions: data.crits.length, manual: data.crits.filter(function(c){ return /^手動[:：]/.test(c[1]); }).length};
   });
   var ids = view.reqs.map(function(q){ return q.id; });
 
   view.runs = groupRuns(p.logs).filter(function(r){ return r.claude !== undefined || r.codex !== undefined || r.report !== undefined; }).map(function(run, i){
     var r = (analyze || analyzeRun)(run), start = runTime(run.run);
     /* 報告が無いまま止まった記録には、要件の名前が残らない。その間に書かれた経過か、今のブランチから推し量る */
-    var id = findId([r.report, run.codex || ""].join("\n"), ids) || Object.keys(notes).filter(function(k){
+    var id = findId([r.report, run.codex || ""].join("\n"), ids) || runOf[run.run] || Object.keys(notes).filter(function(k){
       return notes[k].modified >= start && (r.running || notes[k].modified <= run.modified);
     })[0] || (i === 0 && r.running ? here : "");
     return {run: run.run, log: run, result: r, id: id, ai: run.codex !== undefined ? "Codex" : "Claude Code", start: start, end: run.modified,
@@ -2029,6 +2267,8 @@ function describeProject(p, analyze){
     view.live = {id: here, ai: "", unattended: false, start: 0, said: "", note: readNote(notes[here].text),
                  last: Math.max(notes[here].modified, p.branches["harness/" + here] || 0)};
   }
+  /* 進み具合の記録があれば、そちらで見せる。記録に無い要件のほうが新しければ、上のまま */
+  if (last && view.live && (told[view.live.id] || view.live.last / 1000 < last.at)) view.live = null;
 
   view.reqs.forEach(function(q){
     var run = view.runs.filter(function(r){ return r.id === q.id; })[0];
@@ -2041,6 +2281,22 @@ function describeProject(p, analyze){
     else q.state = ["", q.written];
   });
   view.reqs.sort(function(a, b){ return a.path < b.path ? 1 : -1; });
+
+  /* 要件ファイルが作業ブランチにだけあると、今のフォルダには無い。記録にある ID だけで並べる。どちらも無ければ、捨てたもの */
+  function exists(id){ return p.head === "harness/" + id || !!p.branches["harness/" + id] || !Object.keys(p.branches).length; }
+  view.records = /record-progress\.sh/.test(p.files[".claude/settings.json"] || "");
+  view.away = Object.keys(told).filter(function(id){ return ids.indexOf(id) < 0 && exists(id); }).sort().reverse().map(function(id){
+    return {id: id, path: "requirements/" + id + ".md", text: "", title: "", written: "", issues: 0, conditions: 0, manual: 0, run: (view.runs.filter(function(r){ return r.id === id; })[0] || {run: ""}).run};
+  });
+  view.reqs.concat(view.away).forEach(function(q){
+    if (!told[q.id]) return;
+    var w = q.loop = followLoop(told[q.id]), work = "harness/" + q.id, refs = p.refs || {}, log = view.runs.filter(function(r){ return r.run === w.run; })[0];
+    q.events = told[q.id];
+    if (!view.board || told[view.board.last][told[view.board.last].length - 1].at <= w.last) view.board = {last: q.id, limit: p.limit || 5};
+    q.now = judgeLoop(q, w, {base: view.base, exists: exists(q.id), here: p.head === work, fresh: !!refs[work] && refs[work] === refs[view.base], pushed: !!refs[work] && refs[work] === refs["origin/" + work],
+      moved: Math.max(w.last, (notes[q.id] ? notes[q.id].modified : 0) / 1000, (p.branches[work] || 0) / 1000, log ? log.end / 1000 : 0)}, Date.now() / 1000);
+    q.state = [q.now.cls, q.now.word];
+  });
   return view;
 }
 /* ---------- 画面に触れない処理（ここまで） ---------- */
@@ -2690,7 +2946,10 @@ function shortPath(path){
 
 /* 実行の結果の種類ごとの、絵とアイコン */
 var LOOKS = {success: {pic: "success", icon: "ok"}, running: {pic: "running", icon: "clock"}, failure: {pic: "failure", icon: "ng"}, stopped: {pic: "stopped", icon: "stop"},
-             check: {pic: "check", icon: "alert"}, doubt: {pic: "doubt", icon: "ask"}, unchecked: {pic: "doubt", icon: "ask"}};
+             check: {pic: "check", icon: "alert"}, doubt: {pic: "doubt", icon: "ask"}, unchecked: {pic: "doubt", icon: "ask"},
+             /* ここからは、進み具合の状態 */
+             going: {pic: "leader", icon: "play"}, checking: {pic: "tester", icon: "flask"}, fresh: {pic: "leader", icon: "compass"}, waiting: {pic: "ask", icon: "ask"}, still: {pic: "stopped", icon: "clock"},
+             done: {pic: "smile", icon: "ok"}, hold: {pic: "stopped", icon: "paper"}, todo: {pic: "write", icon: "paper"}, unknown: {pic: "search", icon: "lens"}, refused: {pic: "deny", icon: "ban"}};
 function showRun(){
   var view = document.getElementById("resultView"); view.innerHTML = "";
   function title(ic, t){ view.appendChild(mark("h3", "", ic, t)); }
@@ -2786,7 +3045,8 @@ function takeLogs(list, own, pick){
 }
 function readFiles(files){
   var msg = document.getElementById("logMsg"), skipped = [], left = [];
-  [].slice.call(files).forEach(function(f){ (/\.(jsonl?|txt|log|md)$/.test(f.name) ? left : skipped).push(f); });
+  /* progress.jsonl は、進み具合の記録。1回分の結果ではない */
+  [].slice.call(files).forEach(function(f){ (/\.(jsonl?|txt|log|md)$/.test(f.name) && f.name !== "progress.jsonl" ? left : skipped).push(f); });
   msg.textContent = skipped.length ? "読まなかったファイル: " + skipped.map(function(f){ return f.name; }).join("、") : "";
   if (!left.length) return;
   Promise.all(left.map(function(f){ return f.text().then(function(t){ return readLog(f.name, t); }); })).then(function(list){ takeLogs(list, true); }, function(){
@@ -2841,7 +3101,7 @@ async function namesIn(p, path){
 }
 /* describeProject に渡す形に、必要なファイルだけを読む */
 async function readProject(p){
-  var d = {files: {}, reqs: [], logs: [], head: "", branches: {}}, i, f, list;
+  var d = {files: {}, reqs: [], logs: [], head: "", branches: {}, refs: {}, events: [], limit: 0}, i, f, list;
   list = ["CLAUDE.md", "README.md", ".claude/settings.json", ".claude/settings.local.json"];
   for (i = 0; i < list.length; i++) if ((f = await readAt(p, list[i]))) d.files[list[i]] = f.text;
 
@@ -2849,9 +3109,17 @@ async function readProject(p){
   for (i = 0; i < list.length; i++) if ((f = await readAt(p, "requirements/" + list[i]))) d.reqs.push({path: "requirements/" + list[i], text: f.text});
 
   f = await readAt(p, ".git/HEAD"); d.head = f ? (f.text.match(/^ref: refs\/heads\/(\S+)/) || ["", ""])[1] : "";
-  f = await readAt(p, ".git/packed-refs"); (f ? f.text.match(/ refs\/heads\/\S+/g) || [] : []).forEach(function(r){ d.branches[r.slice(12)] = 1; });
+  /* refs は、ブランチの先端（コミットの番号）。作業ブランチを、main やプッシュ先と比べる */
+  f = await readAt(p, ".git/packed-refs"); (f ? f.text.match(/^\w+ refs\/(heads|remotes)\/\S+/gm) || [] : []).forEach(function(r){
+    var m = r.match(/^(\w+) refs\/(heads|remotes)\/(.+)/); d.refs[m[3]] = m[1]; if (m[2] === "heads") d.branches[m[3]] = 1;
+  });
   list = ["main", "master"].concat((await namesIn(p, ".git/refs/heads/harness")).map(function(n){ return "harness/" + n; }));
-  for (i = 0; i < list.length; i++) if ((f = await readAt(p, ".git/refs/heads/" + list[i]))) d.branches[list[i]] = f.modified;
+  for (i = 0; i < list.length; i++) if ((f = await readAt(p, ".git/refs/heads/" + list[i]))){ d.branches[list[i]] = f.modified; d.refs[list[i]] = f.text.trim(); }
+  list = await namesIn(p, ".git/refs/remotes/origin/harness");
+  for (i = 0; i < list.length; i++) if ((f = await readAt(p, ".git/refs/remotes/origin/harness/" + list[i]))) d.refs["origin/harness/" + list[i]] = f.text.trim();
+
+  f = await readAt(p, ".harness-logs/progress.jsonl"); if (f) d.events = f.events || (f.events = readEvents(f.text));
+  f = await readAt(p, "docs/harness-loop.md"); d.limit = Number(((f ? f.text : "").match(/反復が \**(\d+)回/) || [])[1]);
 
   list = await namesIn(p, ".harness-logs");
   var recent = {}, ids = list.map(function(n){ return (n.match(/^run-(.+)\.(jsonl?|txt)$/) || [])[1]; }).filter(function(x, k, all){ return x && all.indexOf(x) === k; }).sort().slice(-RUNS_SHOWN);
@@ -2871,14 +3139,159 @@ function redraw(p, id, content, draw){
   p.shown[id] = key; byId(id).innerHTML = ""; draw(byId(id));
 }
 /* 状態の札。state は [色, 文字]。アイコンは、渡さなければ色で決める */
-function pill(state, ic){ return mark("span", "pill " + state[0], ic || {ok: "ok", ng: "ng", warn: state[1] === "要確認" ? "ask" : "clock"}[state[0]] || "paper", state[1]); }
+function pill(state, ic){ return mark("span", "pill " + state[0], ic || {ok: "ok", ng: "ng", go: "play", done: "check", warn: state[1] === "要確認" ? "ask" : "clock"}[state[0]] || "paper", state[1]); }
 function openRun(run){ takeLogs(project.data.logs, false, run); showTab("result"); }
+
+/* ---- 進み具合（scripts/dashboard.sh と同じ記録） ---- */
+var STAGES = [{icon:"hammer", pic:"implementer", cls:"orange"}, {icon:"flask", pic:"tester", cls:"green"}, {icon:"lens", pic:"reviewer", cls:"lilac"}, {icon:"board", pic:"verifier", cls:"sky"}];
+/* 時間を出す部品。t は timeOf の結果。動いている間は、tick が1秒ごとに書き換える */
+function clock(t, cls){ var e = el("span", cls); e.dataset.base = t.base; e.dataset.open = t.open; return e; }
+function ago(at){ var e = clock({base: -at, open: 1}); e.dataset.ago = ""; return e; }
+/* 時間の文字と棒の長さを、今の時刻に合わせる。描き直さないので、押そうとしたボタンや、選んだ文字は動かない */
+function tick(all){
+  if (!project || (document.hidden && all !== true)) return;
+  var now = Date.now() / 1000, longest = 1, bars = [].slice.call(document.querySelectorAll("#boardTurns .bar"));
+  document.querySelectorAll("#projectView [data-open]" + (all === true ? "" : ':not([data-open="0"])')).forEach(function(e){
+    var s = Math.max(0, Number(e.dataset.base) + e.dataset.open * now), text = e.dataset.ago === undefined ? spanText(s) : agoText(s * 1000);
+    if (e.classList.contains("seg")){ e.style.flexGrow = Math.max(1, s); e.dataset.tip = e.dataset.name + " " + text; } else e.textContent = text;
+  });
+  function length(bar){ return [].reduce.call(bar.children, function(n, s){ return n + Number(s.style.flexGrow); }, 0); }
+  bars.forEach(function(b){ longest = Math.max(longest, length(b)); });
+  bars.forEach(function(b){ b.style.width = length(b) / longest * 100 + "%"; });
+}
+setInterval(tick, 1000);
+/* 割合を、色の長さで見せる。parts は [[数, 色], …]。数は、必ずそばの文字にも書く */
+function meter(parts){ var m = el("div", "meter"); parts.forEach(function(x){ if (x[0] > 0){ var i = el("i", x[1]); i.style.flexGrow = x[0]; m.appendChild(i); } }); return m; }
+function counts(w){
+  var box = el("span", "counts");
+  STAGES.forEach(function(s, i){
+    var n = stageOf(w, ROLES[i]).count, e = mark("span", s.cls + (n ? "" : " none"), s.icon, String(n));
+    e.title = ROLE_NAMES[i] + " " + n + "回"; e.setAttribute("role", "img"); e.setAttribute("aria-label", e.title); box.appendChild(e);
+  });
+  return box;
+}
+
+function showBoard(p){
+  var v = p.view, all = v.reqs.concat(v.away), q = all.filter(function(x){ return x.loop && x.id === p.pick; })[0];
+  if (!q && v.board && !v.live) q = all.filter(function(x){ return x.id === v.board.last; })[0];
+  byId("viewBoard").hidden = !q; p.top = q ? q.id : "";
+  if (!q) return;
+  var w = q.loop, now = q.now, going = now.cls === "go" || now.kind === "still", limit = v.board.limit, met = metOf(q, w), review = lastOf(w, "reviewer"), turns = roundsOf(w),
+      stages = ROLES.map(function(r){ return stageOf(w, r); }), busy = stages.filter(function(s){ return s.state[1] === "実行中"; }), log = !going && w.run && v.runs.some(function(r){ return r.run === w.run; });
+  function older(s){ return s.attempt !== w.attempt || s.round !== w.round; }
+
+  redraw(p, "boardNow", [q.id, q.title, now, w, limit, log, p.pick, v.board.last, !!v.live], function(box){
+    var top = el("div", "verdict " + now.cls), card = el("div"), chips = el("div", "chips"), facts = el("dl", "facts");
+    top.appendChild(pic(busy.length === 1 ? STAGES[ROLES.indexOf(busy[0].role)].pic : LOOKS[now.kind].pic)); top.appendChild(card);
+    chips.appendChild(pill([now.cls, now.word], LOOKS[now.kind].icon));
+    if (now.kind === "going") chips.appendChild(el("strong", "", busy.map(function(s){ return roleName(s.role); }).join("・") || "進行役"));
+    chips.appendChild(el("span", "", (w.ai === "codex" ? "Codex" : "Claude Code") + (w.run ? "・無人モード" : "・対話モード") + (w.attempt > 1 ? "・" + w.attempt + "回目の実行" : "")));
+    card.appendChild(chips); card.appendChild(el("h3", "", q.title || q.id));
+    if (q.title) card.appendChild(el("span", "small-text", q.id));
+
+    function fact(name, parts){ var d = el("div"), dd = el("dd"); d.appendChild(el("dt", "", name)); parts.forEach(function(x){ dd.appendChild(x.nodeType ? x : el("span", "", x)); }); d.appendChild(dd); facts.appendChild(d); }
+    if (w.begin) fact(w.end === null ? "経過" : "所要", [clock(w.end === null ? {base: -w.begin, open: 1} : {base: w.end - w.begin, open: 0})]);
+    if (w.round){
+      var blocks = el("span", "blocks");
+      for (var i = 0; i < Math.min(limit, 20); i++) blocks.appendChild(el("i", i < w.round ? "on" + (going && i === w.round - 1 ? " now" : "") : ""));
+      fact("反復（上限 " + limit + "回）", [blocks, w.round + (going ? "回目" : "回で終了")]);
+    }
+    fact(going ? "最後の記録" : "終わり", [going ? ago(w.last) : timeText((w.end || w.last) * 1000).slice(5)]);
+    card.appendChild(facts);
+
+    if (now.detail){ var said = el("p", now.cls === "warn" ? "ask" : now.cls === "ng" ? "deny" : "", now.detail); said.style.marginTop = "10px"; card.appendChild(said); }
+    /* 答えたかどうかは記録に残らないので、状態にはしない。見落とさないように、色を変えて出す */
+    if (going) w.asking.slice(-3).forEach(function(a){
+      var line = mark("p", "ask", "ask", "承認を求めた操作（" + roleName(a.role) + "・"); line.style.marginTop = "10px";
+      line.appendChild(ago(a.at)); line.appendChild(document.createTextNode("）: " + a.what + "。まだ答えていなければ、" + (w.ai === "codex" ? "Codex" : "Claude Code") + " の画面で答える。")); card.appendChild(line);
+    });
+    if (now.todo) card.appendChild(mark("p", "cue", "next", now.todo));
+    if (now.cmd) card.appendChild(makeCommand(now.cmd));
+    var row = el("div", "btnrow"); row.style.marginTop = "12px";
+    if (log) row.appendChild(button("結果を見る", function(){ openRun(w.run); }, "", "eye"));
+    if (p.pick && (v.live || p.pick !== v.board.last)) row.appendChild(button("最後に動いた要件に戻す", function(){ p.pick = ""; showProject(p); }, "", "undo"));
+    if (row.firstChild) card.appendChild(row);
+    box.appendChild(top);
+  });
+
+  redraw(p, "boardStages", stages, function(box){
+    var list = el("ol", "stages");
+    stages.forEach(function(s, i){
+      var li = el("li", STAGES[i].cls + (s.state[0] === "go" ? " now" : s.state[0] ? "" : " wait")), name = el("div"), big = el("div", "big", String(s.count)), times = el("div", "small-text");
+      name.appendChild(el("h3", "", ROLE_NAMES[i])); name.appendChild(pill(s.state, {"": "clock", ng: "stop"}[s.state[0]]));
+      big.appendChild(el("small", "", "回"));
+      if (s.count) [["直近 ", s.unsure ? null : s.lately], ["合計 ", s.time]].forEach(function(x){ var line = el("div", "", x[0]), b = el("b"); b.appendChild(x[1] ? clock(x[1]) : document.createTextNode("不明")); line.appendChild(b); times.appendChild(line); });
+      li.appendChild(pic(STAGES[i].pic)); li.appendChild(name); li.appendChild(big); li.appendChild(times); list.appendChild(li);
+    });
+    box.appendChild(list);
+  });
+
+  redraw(p, "boardTurns", [turns, going, now.word, stages.map(function(s){ return s.state; })], function(box){
+    var legend = el("div", "legend"), seen = 0;
+    box.appendChild(mark("h3", "", "clock", "反復ごとの時間"));
+    STAGES.forEach(function(s, i){ var x = el("span"); x.appendChild(el("i", "seg " + s.cls)); x.appendChild(document.createTextNode(ROLE_NAMES[i])); legend.appendChild(x); });
+    box.appendChild(legend);
+    if (!turns.length) box.appendChild(el("p", "small-text", "まだ始まっていない。"));
+    if (turns.length > 8) box.appendChild(el("p", "small-text", "新しい8回分。前の" + (turns.length - 8) + "回分は、下の「履歴」にある。"));
+    turns.slice(-8).forEach(function(r){
+      var row = el("div", "turn"), bar = el("div", "bar"), here = r === turns[turns.length - 1];
+      if (w.attempt > 1 && r.attempt !== seen){ seen = r.attempt; var head = el("p", "small-text", r.attempt + "回目の実行"); head.style.margin = "14px 0 -6px"; box.appendChild(head); }
+      r.parts.forEach(function(t, i){
+        if (!r.steps.some(function(s){ return s.role === ROLES[i]; })) return;
+        var seg = clock(t, "seg " + STAGES[i].cls + (t.open ? " now" : "")); seg.dataset.name = ROLE_NAMES[i]; seg.appendChild(icon(STAGES[i].icon)); bar.appendChild(seg);
+      });
+      row.appendChild(el("span", "", r.round + "回目")); row.appendChild(bar); var sum = el("b"); sum.appendChild(clock(r.time)); row.appendChild(sum);
+      if (r.why) row.appendChild(mark("span", "small-text", "undo", r.why)); else if (here && !going) row.appendChild(el("span", "small-text", now.word));
+      box.appendChild(row);
+    });
+    if (w.steps.some(function(s){ return s.unsure; })) box.appendChild(el("p", "small-text", "中断した担当は、いつ止まったかが記録に無いので、時間に数えていない。"));
+    if (going && w.round){
+      var todo = stages.map(function(s, i){ return s.state[1] === "済み" ? "" : ROLE_NAMES[i]; }).filter(Boolean), h = mark("h3", "", "flag", "この反復の残り");
+      h.appendChild(el("b", "", todo.length ? "あと " + todo.length + "工程" : "なし")); box.appendChild(h);
+      box.appendChild(el("p", "", todo.length ? todo.join(" → ") : "4つの工程が済み、進行役が結果をまとめている。"));
+    }
+  });
+
+  redraw(p, "boardRest", [met, review, q.conditions, q.manual, w.attempt, w.round], function(box){
+    var found = met.found, bad = countOf(found, "未達成"), dim = countOf(found, "判定不能"), wait = countOf(found, "人間の確認待ち"), list = el("ul", "rest");
+    var h = mark("h3", "", "star", "受け入れ条件"), n = el("b", "", met.good + " / " + met.total); n.appendChild(el("small", "", " 達成")); h.appendChild(n); box.appendChild(h);
+    box.appendChild(meter([[met.good, "ok"], [wait, "warn"], [dim, "warn"], [bad, "ng"], [met.total - sumOf(found), ""]]));
+    function line(cls, ic, text){ var li = el("li", cls); li.appendChild(icon(ic)); li.appendChild(el("span", "", text)); list.appendChild(li); }
+    if (!met.step) line("", "clock", "まだ照合していない。" + (q.manual ? "うち" + q.manual + "件は、人が確かめる。" : ""));
+    else if (!found) line("ask", "ask", "報告から、数を読み取れない。");
+    else {
+      met.step.open.forEach(function(o){ line(o[0] === "未達成" ? "deny" : "ask", o[0] === "未達成" ? "ng" : o[0] === "判定不能" ? "ask" : "person", o[1] + ({"人間の確認待ち": "（人が確かめる）", "判定不能": "（判定できない）"}[o[0]] || "")); });
+      var more = bad + dim + wait - met.step.open.length, untold = q.conditions - sumOf(found);
+      if (more > 0) line("", "list", "ほか " + more + "件");
+      if (untold > 0) line("ask", "ask", "報告に無い条件が " + untold + "件ある。");
+      if (older(met.step)) line("", "clock", "前の反復での結果。この反復では、まだ照合していない。");
+      else if (!bad && !dim && !wait && untold <= 0) line("allow", "ok", "全ての条件が確かめられた。");
+    }
+    box.appendChild(list);
+
+    var levels = review && review.found, must = countOf(levels, "高") + countOf(levels, "中"); list = el("ul", "rest"); h = mark("h3", "", "lens", "レビュー指摘");
+    if (levels) h.appendChild(el("b", "", ["高", "中", "低"].map(function(k){ return k + " " + countOf(levels, k); }).join("　")));
+    box.appendChild(h);
+    if (!levels) line(review ? "ask" : "", review ? "ask" : "clock", review ? "報告から、数を読み取れない。" : "まだレビューしていない。");
+    else if (older(review)) line("", "clock", "前の反復での結果。この反復では、まだレビューしていない。");
+    else line(must ? "deny" : "allow", must ? "ng" : "ok", must ? "高と中は、直すまで終わらない。" : "直すべき指摘は無い。");
+    box.appendChild(list);
+  });
+
+  var rows = historyOf(w, q.events);
+  redraw(p, "boardLog", rows, function(box){
+    box.appendChild(makeTable(["日時", "だれが", "結果", "時間"], rows.slice(0, 60).map(function(r){
+      return [timeText(r.at * 1000).slice(5), mark("span", "nowrap", LOOKS[r.kind].icon, r.who), r.what, r.time ? clock(r.time) : ""];
+    }), function(){ return ""; }));
+    if (rows.length > 60) box.appendChild(el("p", "small-text", "新しい60件まで。前の" + (rows.length - 60) + "件は、.harness-logs/progress.jsonl に残っている。"));
+  });
+}
 
 function showProject(p){
   var v = p.view, now = Date.now();
   byId("projectView").hidden = false;
   say("openMsg", "「" + p.name + "」を開いています（ブランチ: " + (p.data.head || "不明") + "）。" + timeText(now).slice(11) + " に確認。このページを表示している間、自動で更新します。");
-  byId("openBtn").lastChild.textContent = "別のフォルダを選ぶ"; byId("openBtn").className = "secondary"; byId("reopenBtn").hidden = byId("openPic").hidden = true;
+  byId("openBtn").lastChild.textContent = "別のフォルダを選ぶ"; byId("openBtn").className = "secondary"; byId("reopenBtn").hidden = byId("openPic").hidden = byId("openLead").hidden = true;
 
   var live = v.live, quiet = live && now - live.last, still = live && live.unattended && quiet > 1800000, req = live && v.reqs.filter(function(q){ return q.id === live.id; })[0];
   redraw(p, "viewLive", live && [live, agoText(quiet), agoText(now - live.start)], function(box){
@@ -2903,6 +3316,7 @@ function showProject(p){
     if (still) card.appendChild(el("p", "ask", "30分以上、記録が増えていません。止まっているかもしれないので、実行したターミナルを確かめてください。"));
     box.appendChild(all);
   });
+  showBoard(p);
 
   redraw(p, "viewLeft", v.left, function(box){
     box.appendChild(mark("h2", "", "pencil", "書き残しの {{...}}"));
@@ -2911,17 +3325,34 @@ function showProject(p){
     box.appendChild(makeTable(["場所", "書く内容"], v.left.map(function(l){ return [el("code", "", l.path + ":" + l.line), l.text]; }), function(){ return ""; }));
   });
 
-  redraw(p, "viewReqs", v.reqs.map(function(q){ return [q.path, q.title, q.state, q.issues, q.run, q.text]; }), function(box){
+  var all = v.reqs.concat(v.away).sort(function(a, b){ return a.path < b.path ? 1 : -1; });
+  redraw(p, "viewReqs", [v.records].concat(all.map(function(q){ return [q.path, q.title, q.state, q.issues, q.run, q.text, q.loop, q.id === p.top]; })), function(box){
     box.appendChild(mark("h2", "", "list", "要件"));
-    if (!v.reqs.length) box.appendChild(empty("write", "requirements/ に、まだ要件がありません。"));
-    else box.appendChild(makeTable(["状態", "要件", "操作"], v.reqs.map(function(q){
-      var name = el("span", "", q.title || "（タイトルなし）"), row = el("div", "btnrow");
-      name.appendChild(el("span", "small-text", q.path));
-      if (!q.run && q.issues && q.state[1] !== "完了") name.appendChild(el("span", "small-text ask", "書き方のチェックで、要修正が" + q.issues + "件あります"));
-      row.appendChild(button("フォームで開く", function(){ applyLoadedRequirement(q.text, q.path); showTab("req"); }, "", "pencil"));
-      if (q.run) row.appendChild(button("結果を見る", function(){ openRun(q.run); }, "", "eye"));
-      return [pill(q.state), name, row];
-    }), function(){ return ""; }));
+    if (all.length && v.records && !v.board) box.appendChild(el("p", "lead", "開発ループを始めると、工程ごとの回数・時間・状況と、残りの条件や指摘が、この上に出ます。"));
+    if (v.board){ /* 全体の進み具合 */
+      var sums = GROUPS.map(function(g, i){ return all.filter(function(q){ return groupOf(q.state[1]) === i; }).length; }), whole = el("div", "whole"), legend = el("div", "legend");
+      whole.appendChild(meter(sums.map(function(n, i){ return [n, GROUPS[i][1]]; }))); whole.appendChild(el("b", "", sums[0] + " / " + all.length + "件 済み"));
+      sums.forEach(function(n, i){ if (i && n) legend.appendChild(mark("span", {warn: "ask"}[GROUPS[i][1]] || "", ["", "play", "alert", "paper", "stop"][i], GROUPS[i][0] + " " + n)); });
+      whole.appendChild(legend); box.appendChild(whole);
+    }
+    if (!all.length) box.appendChild(empty("write", "requirements/ に、まだ要件がありません。"));
+    else {
+      var table = makeTable(["状態", "要件"].concat(v.board ? ["回数", "条件", "時間"] : [], "操作"), all.map(function(q){
+        var name = el("span", "", q.title || (q.loop && !q.text ? q.id : "（タイトルなし）")), row = el("div", "btnrow"), met = q.loop && metOf(q, q.loop), done = el("span");
+        name.appendChild(el("span", "small-text", q.path + (v.away.indexOf(q) >= 0 ? "（今のブランチには無い）" : "")));
+        if (!q.run && !q.loop && q.issues && q.state[1] !== "完了") name.appendChild(el("span", "small-text ask", "書き方のチェックで、要修正が" + q.issues + "件あります"));
+        if (q.loop){
+          if (q.id === p.top) row.appendChild(mark("span", "pill go shown", "up", "上に表示中"));
+          else row.appendChild(button("進み具合", function(){ p.pick = q.id; showProject(p); byId("viewBoard").scrollIntoView({block: "start"}); }, "", "bars"));
+        }
+        if (v.away.indexOf(q) < 0) row.appendChild(button("フォームで開く", function(){ applyLoadedRequirement(q.text, q.path); showTab("req"); }, "", "pencil"));
+        if (q.run) row.appendChild(button("結果を見る", function(){ openRun(q.run); }, "", "eye"));
+        if (met){ done.appendChild(document.createTextNode((met.found ? met.good : "—") + " / " + met.total)); done.appendChild(meter([[met.good, "ok"], [met.total - met.good, ""]])); }
+        return [pill(q.state, q.now && LOOKS[q.now.kind].icon), name].concat(v.board ? [met ? counts(q.loop) : "", met ? done : "", met ? clock(timeOf(q.loop.steps)) : ""] : [], [row]);
+      }), function(){ return ""; });
+      if (v.board) table.classList.add("wide");
+      box.appendChild(table);
+    }
     var row = el("div", "btnrow"); row.appendChild(button("新しい要件を作る", function(){ showTab("req"); }, "", "plus")); box.appendChild(row);
   });
 
@@ -2940,7 +3371,7 @@ function showProject(p){
     say("logMsg", v.runs.length ? "" : "「" + p.name + "」には、無人モードの記録がまだありません。", true);
     if (v.runs.length) takeLogs(p.data.logs, false);
   }
-  showPlaced();
+  showPlaced(); tick(true);
 }
 
 async function refresh(p){

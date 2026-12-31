@@ -115,7 +115,8 @@ for f in CLAUDE.md AGENTS.md README.md gui.html \
          .codex/agents/reviewer.toml .codex/agents/requirements-verifier.toml \
          .agents/skills/dev-loop/SKILL.md .agents/skills/dev-loop/agents/openai.yaml \
          .agents/skills/verify-only/SKILL.md .agents/skills/verify-only/agents/openai.yaml \
-         .claude/hooks/guard-push.sh scripts/run-loop.sh scripts/harness-check.sh; do
+         .claude/hooks/guard-push.sh .claude/hooks/record-progress.sh \
+         scripts/run-loop.sh scripts/harness-check.sh scripts/dashboard.sh; do
   if [ ! -f "$SCRIPT_DIR/$f" ]; then
     echo "エラー: テンプレートが見つかりません: $SCRIPT_DIR/$f" >&2
     echo "create-new.sh はハーネス一式と同じフォルダから実行してください。" >&2
@@ -551,8 +552,10 @@ generate() {
   cp "$SCRIPT_DIR/.claude/commands/dev-loop.md" .claude/commands/dev-loop.md
   cp "$SCRIPT_DIR/.claude/commands/verify-only.md" .claude/commands/verify-only.md
   cp "$SCRIPT_DIR/.claude/hooks/guard-push.sh" .claude/hooks/guard-push.sh
+  cp "$SCRIPT_DIR/.claude/hooks/record-progress.sh" .claude/hooks/record-progress.sh
   cp "$SCRIPT_DIR/scripts/run-loop.sh" scripts/run-loop.sh
   cp "$SCRIPT_DIR/scripts/harness-check.sh" scripts/harness-check.sh
+  cp "$SCRIPT_DIR/scripts/dashboard.sh" scripts/dashboard.sh
   # Codex: thin files that point to CLAUDE.md and .claude/, so nothing here needs filling in.
   cp "$SCRIPT_DIR/AGENTS.md" AGENTS.md
   for f in config.toml hooks.json rules/harness.rules agents/implementer.toml agents/tester.toml \
@@ -564,7 +567,8 @@ generate() {
     mkdir -p "$(dirname -- ".agents/skills/$f")"
     cp "$SCRIPT_DIR/.agents/skills/$f" ".agents/skills/$f"
   done
-  chmod +x .claude/hooks/guard-push.sh scripts/run-loop.sh scripts/harness-check.sh
+  chmod +x .claude/hooks/guard-push.sh .claude/hooks/record-progress.sh \
+           scripts/run-loop.sh scripts/harness-check.sh scripts/dashboard.sh
 
   # 種別ごとのディレクトリ（EXTRA_DIRS は tauri の crates/ tests/ 等）
   for d in "$DIR1" "$DIR2" $EXTRA_DIRS; do
@@ -801,7 +805,7 @@ $SETUP_SCOPE
 ## やらないこと（非スコープ）
 
 - アプリ固有の機能は作らない
-- ハーネスのファイル（CLAUDE.md、AGENTS.md、.claude/、.codex/、.agents/、docs/、scripts/run-loop.sh、scripts/harness-check.sh、gui.html）は変更しない
+- ハーネスのファイル（CLAUDE.md、AGENTS.md、.claude/、.codex/、.agents/、docs/、scripts/run-loop.sh、scripts/harness-check.sh、scripts/dashboard.sh、gui.html）は変更しない
 
 ## 受け入れ条件
 
@@ -1004,6 +1008,74 @@ ${ASK_EXTRA}      "Bash(git merge:*)",
           }
         ]
       }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "implementer|tester|reviewer|requirements-verifier",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"\$CLAUDE_PROJECT_DIR/.claude/hooks/record-progress.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "implementer|tester|reviewer|requirements-verifier",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"\$CLAUDE_PROJECT_DIR/.claude/hooks/record-progress.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"\$CLAUDE_PROJECT_DIR/.claude/hooks/record-progress.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"\$CLAUDE_PROJECT_DIR/.claude/hooks/record-progress.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"\$CLAUDE_PROJECT_DIR/.claude/hooks/record-progress.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"\$CLAUDE_PROJECT_DIR/.claude/hooks/record-progress.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }
@@ -1167,12 +1239,12 @@ echo "配置したもの:"
 echo "  CLAUDE.md / AGENTS.md / README.md / gui.html / .gitignore"
 echo "  requirements/（$TODAY-setup.md, _template.md, example.md）"
 echo "  docs/（harness-loop.md, harness-readme.md）"
-echo "  .claude/（agents 4種, commands 2種, settings.json, hooks/guard-push.sh）"
+echo "  .claude/（agents 4種, commands 2種, settings.json, hooks 2種）"
 echo "  .codex/ と .agents/（Codex 用。担当4種, スキル2種, 権限と規則, hook の登録）"
 if [ -n "$EXTRA_DIRS" ]; then
-  echo "  scripts/（run-loop.sh, harness-check.sh） / $DIR1 / $DIR2 / $EXTRA_DIRS"
+  echo "  scripts/（run-loop.sh, harness-check.sh, dashboard.sh） / $DIR1 / $DIR2 / $EXTRA_DIRS"
 else
-  echo "  scripts/（run-loop.sh, harness-check.sh） / $DIR1 / $DIR2"
+  echo "  scripts/（run-loop.sh, harness-check.sh, dashboard.sh） / $DIR1 / $DIR2"
 fi
 echo
 
@@ -1232,6 +1304,7 @@ cat <<EOF
        /dev-loop requirements/<要件ファイル>.md
      を実行する。要件ファイルはコミットしなくてよい（ループが作業ブランチにコミットする）。
   ループはローカルコミットまでで止まり、プッシュは人間が行う。
+  進み具合は、別のターミナルで scripts/dashboard.sh を実行すると見られる（q で終わる）。
 
   Codex で使う場合: 初回だけ、フォルダを信頼し、hook を確認して承認する
   （docs/harness-readme.md の「Codex で使う」）。コマンドは /dev-loop の代わりに \$dev-loop と書く。

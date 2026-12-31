@@ -104,6 +104,16 @@ if [ "$AI" = codex ]; then
   HOOK_MARK="$(pwd)/.harness-logs/run-${STAMP}.hook"
 fi
 
+# For scripts/dashboard.sh. The hook that records the agents puts HARNESS_RUN into its lines.
+export HARNESS_RUN="$STAMP"
+record() { # <event> <more JSON fields>
+  printf '{"at":%s,"event":"%s","ai":"%s","run":"%s","branch":"harness/%s",%s}\n' \
+    "$(date +%s)" "$1" "$AI" "$STAMP" "$ID" "$2" >> .harness-logs/progress.jsonl || :
+}
+# Not every shell runs the trap when a signal ends it. The process id tells the dashboard then.
+record LoopStart "\"pid\":$$,\"host\":\"$(uname -n)\""
+trap 'record LoopEnd "\"code\":$?"' EXIT
+
 MAX_TURNS="${MAX_TURNS:-200}"
 MAX_BUDGET="${MAX_BUDGET:-10}"
 
@@ -115,6 +125,7 @@ HARNESS_RESULT=success と書き、それ以外は HARNESS_RESULT=failure と書
 
 echo "要件: ${REQ}"
 echo "ログ: ${LOG}"
+echo "進み具合: 別のターミナルで scripts/dashboard.sh を実行すると、画面で見られます。"
 if [ "$AI" = codex ]; then
   echo "実行中...（Codex。ターン数と予算の上限はありません）"
 else
