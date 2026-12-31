@@ -15,4 +15,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      # For tests/test_claude.py, which gives it a stand-in for the model: no account is needed.
+      - run: npm install -g @anthropic-ai/claude-code
       - run: tests/run.sh
