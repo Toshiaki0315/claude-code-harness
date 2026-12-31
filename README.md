@@ -507,7 +507,10 @@ scripts/run-loop.sh requirements/2026-12-30-foo.md
 同じプロジェクトを、Claude Code の代わりに Codex（OpenAI）でも開発できる。要件ファイル、手順、担当の分け方は共通。
 Codex 0.180.0-alpha.5.1（ChatGPT アプリに入っているもの）の macOS 版で、設定の読み込み・hook・担当の起動・コミットを確認している。
 要件ファイルなどを読み取り専用にする設定は、Linux 版の 0.180.0 のサンドボックスで確認した。
-**本物のモデルで開発ループを最後まで流す確認と、ChatGPT アプリの画面での確認はまだしていない。**
+2026-12-31 に、Codex CLI 0.180.0（macOS）と本物のモデルで、最初の要件（`rust` の土台作り）を無人モードで流し、
+1回目の反復でコミットと再確認まで成功した。
+**次の確認はまだしていない:** 2回目以降の反復に進む場合、本物のモデルが禁止操作を試みた場合、対話モードの `$dev-loop`、
+ChatGPT アプリの画面、Linux での開発ループ。
 
 | | Claude Code | Codex |
 |---|---|---|
@@ -773,6 +776,7 @@ Codex では、コマンドに `.env` や `~/.ssh` が出てきたら hook で�
 
 | 日付 | 詰まったこと | 直した内容 | 対象ファイル |
 |---|---|---|---|
+| 2026-12-31 | Codex の本物のモデルで開発ループを流したところ、最後まで成功したが、各担当がそれまでの会話を全て引き継いでいた（Codex の既定の動作）。レビュー担当と照合担当が進行役の考えを見たうえで判断するので独立した目にならず、使用量も増える | 担当を起動するときは会話を引き継がせず（`fork_turns` に `none`）、必要なことを依頼文に書くよう指示した。直した後の、本物のモデルでの確認はまだしていない。README の確認状況も更新 | AGENTS.md, .agents/skills/, README.md |
 | 2026-12-31 | GitHub Actions に、`actions/checkout@v4` が古い Node.js 20 向けだという警告が出ていた。また、npm 12 は許可していないインストール用スクリプトを動かさないため、そのままの書き方では Claude Code が起動しなくなることが分かった | `actions/checkout` を v7 に上げた。Claude Code を入れるコマンドに `--allow-scripts` を付け、npm の 10・11・12 で起動することを確かめた | .github/workflows/test.yml, README.md |
 | 2026-12-31 | レビューで見つかった小さな穴。`gh pr create` の別名の `gh pr new` と、GitHub 上の main を変える `gh pr merge` を止めていなかった。gui.html が作る `Write(パス)` のルールは、書いても効かなかった。GitHub Actions に uv が無く、`python` のコマンドの確認が毎回省略されていた | `gh pr new` と `gh pr merge` を禁止に加えた。gui.html のツールの選択肢から Write を外し、効かない書き方には注意を出す。GitHub Actions に uv を入れ、確認が省略されたら失敗にする | .claude/settings.json, .claude/hooks/guard-push.sh, .codex/rules/harness.rules, create-new.sh, gui.html, .github/workflows/test.yml, tests/, README.md |
 | 2026-12-31 | 無人モードで、許可の無いコマンドが拒否されて止まっても、どれが拒否されたのかは結果の JSON を開かないと分からなかった。また、ループの指示が `run-loop.sh` と `dev-loop.md` の2か所にあり、片方だけ直すと食い違った | 拒否された操作を、終わったときに一覧で表示する。承認する人がいないことを Claude Code に伝え、同じ操作を繰り返させない（`--permission-prompts none`）。無人モードも `/dev-loop`（Codex では `$dev-loop`）で始め、指示を1か所にした | scripts/run-loop.sh, tests/, README.md |
