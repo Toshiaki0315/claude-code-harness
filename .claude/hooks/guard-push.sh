@@ -164,7 +164,8 @@ def check_words(words, depth):
             if alias:
                 return check_alias(alias, depth)
     elif name == "gh":
-        if rest[:2] == ["pr", "create"] or rest[:1] == ["release"]:
+        verbs = [a for before, a in zip([""] + rest, rest) if not a.startswith("-") and before not in ("-R", "--repo")]
+        if verbs[:1] == ["release"] or verbs[:1] == ["pr"] and verbs[1:2] in (["create"], ["new"], ["merge"]):
             return "send"
     elif name in SHELLS:
         for i, arg in enumerate(rest[:-1]):
@@ -248,7 +249,7 @@ case "$status" in
       if read_only_agent; then status=14; fi
     elif has '(^|[^[:alnum:]_.-])git([[:space:]]+-[^[:space:]]+([[:space:]]+[^[:space:]]+)?)*[[:space:]]+push([^[:alnum:]_-]|$)'; then
       status=10
-    elif has '(^|[^[:alnum:]_.-])gh[[:space:]]+(pr[[:space:]]+create|release)([^[:alnum:]_-]|$)'; then
+    elif has '(^|[^[:alnum:]_.-])gh[[:space:]]+(pr[[:space:]]+(create|new|merge)|release)([^[:alnum:]_-]|$)'; then
       status=11
     elif has 'git[[:space:]]+reset[[:space:]].*--hard|git[[:space:]]+clean[[:space:]].*-([a-zA-Z]*f|-force)'; then
       status=12
@@ -266,7 +267,7 @@ esac
 
 case "$status" in
   10) echo "ブロック: git push は禁止されています。プッシュは人間が最終確認して行います。" >&2; exit 2 ;;
-  11) echo "ブロック: 外部送信（gh pr create / gh release）は禁止されています。" >&2; exit 2 ;;
+  11) echo "ブロック: GitHub への反映（gh pr create / merge、gh release）は禁止されています。人間が確認して行います。" >&2; exit 2 ;;
   12) echo "ブロック: 破壊的な git 操作（reset --hard / clean -f）は禁止されています。" >&2; exit 2 ;;
   13) echo "ブロック: レビュー担当と照合担当は、git の状態を変える操作（add / commit / switch / stash など）をできません。" >&2; exit 2 ;;
   14) echo "ブロック: レビュー担当と照合担当は、ファイルを編集できません。指摘や判定は報告に書いてください。" >&2; exit 2 ;;

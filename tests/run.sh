@@ -22,5 +22,7 @@ rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done
 
 grep -hE '^NG|^skipped|line [0-9]+:|Traceback|Error:' "$WORK"/log/*
 for f in "$WORK"/log/*; do tail -n 1 "$f"; done
+# The workflow installs every tool, so nothing may be left out there without a word.
+if [ -n "${GITHUB_ACTIONS:-}" ] && grep -qh '^skipped: no ' "$WORK"/log/*; then echo "NG: 必要なコマンドが無く、省略された確認があります"; rc=1; fi
 if [ $rc -eq 0 ]; then echo "全て合格"; else echo "失敗あり"; fi
 exit $rc

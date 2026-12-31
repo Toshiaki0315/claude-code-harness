@@ -297,7 +297,7 @@ tests/run.sh    # zip を作り直してから、全ての確認を並行して�
 `main` へのプッシュとプルリクエストでは、GitHub Actions が同じものを Linux と macOS で実行する。
 本物の AI は呼び出さないので、利用枠は消費しない。
 Python のコマンドの確認には uv とネットワーク接続が、下の確認には Claude Code が必要で、
-使えない環境では省略する（`skipped` と表示する）。
+使えない環境では省略する（`skipped` と表示する）。GitHub Actions には両方を入れてあり、省略されたら失敗にする。
 
 `tests/test_claude.py` は、インストールしてある Claude Code を、モデルの代わりに決まった操作を返すサーバー
 （自分のパソコンの中だけで動く）につなぎ、どの操作が通り、どれが止まるかを確かめる。無人モードも最初から最後まで流す。
@@ -558,7 +558,7 @@ Codex はコマンドをサンドボックスの中で動かす。許可の一�
 | プロジェクト内の編集、テスト、ビルド、コミット | 確認なしで動く |
 | 外部との通信、プロジェクトの外への書き込み | できない。必要なときは理由付きで確認が出る |
 | 依存の追加、`git merge` / `git rebase` | 毎回、確認が出る |
-| `git push`、`gh pr create`、`gh release`、`git reset --hard`、`git clean`、`sudo` | 規則と hook で止める |
+| `git push`、`gh pr create`、`gh pr merge`、`gh release`、`git reset --hard`、`git clean`、`sudo` | 規則と hook で止める |
 | 要件ファイル、`CLAUDE.md` などの合否の基準、`.claude/`、`.codex/`、`.agents/`、`.git/hooks`、`.git/config` の書き換え | できない。必要なときは確認が出る |
 
 - サンドボックスの中で動かないコマンドは、`.codex/rules/harness.rules` に `decision = "allow"` で書くと、
@@ -773,6 +773,7 @@ Codex では、コマンドに `.env` や `~/.ssh` が出てきたら hook で�
 
 | 日付 | 詰まったこと | 直した内容 | 対象ファイル |
 |---|---|---|---|
+| 2026-12-31 | レビューで見つかった小さな穴。`gh pr create` の別名の `gh pr new` と、GitHub 上の main を変える `gh pr merge` を止めていなかった。gui.html が作る `Write(パス)` のルールは、書いても効かなかった。GitHub Actions に uv が無く、`python` のコマンドの確認が毎回省略されていた | `gh pr new` と `gh pr merge` を禁止に加えた。gui.html のツールの選択肢から Write を外し、効かない書き方には注意を出す。GitHub Actions に uv を入れ、確認が省略されたら失敗にする | .claude/settings.json, .claude/hooks/guard-push.sh, .codex/rules/harness.rules, create-new.sh, gui.html, .github/workflows/test.yml, tests/, README.md |
 | 2026-12-31 | 無人モードで、許可の無いコマンドが拒否されて止まっても、どれが拒否されたのかは結果の JSON を開かないと分からなかった。また、ループの指示が `run-loop.sh` と `dev-loop.md` の2か所にあり、片方だけ直すと食い違った | 拒否された操作を、終わったときに一覧で表示する。承認する人がいないことを Claude Code に伝え、同じ操作を繰り返させない（`--permission-prompts none`）。無人モードも `/dev-loop`（Codex では `$dev-loop`）で始め、指示を1か所にした | scripts/run-loop.sh, tests/, README.md |
 | 2026-12-31 | 依存の追加は確認が出るはずだったが、`Cargo.toml` や `pyproject.toml` に直接書くと、次の `cargo build` や `uv run` が確認なしにダウンロードしていた | `rust`・`tauri`・`python` のコマンドと許可リストに `--locked` を付け、ロックファイルと合わなければ止まるようにした。最初の要件で `Cargo.lock` を作る | create-new.sh, CLAUDE.md, .claude/settings.json, .claude/agents/implementer.md, tests/, README.md |
 | 2026-12-31 | 作業ブランチをどこから作るかが書かれていなかった。ループは作業ブランチにいるまま終わるので、続けて次の要件を始めると、前の要件の変更の上に積み上がった。また、main への直接コミットは指示で禁止しているだけで、許可リストの `git commit` はそのまま通っていた | 起点は今いるブランチ（通常は main）とし、別の要件のブランチにいるときは始める前に止まるようにした。`main` と `master` での `git commit` を hook で止める（最初の1つを除く） | docs/harness-loop.md, .claude/commands/dev-loop.md, .claude/hooks/guard-push.sh, scripts/run-loop.sh, tests/, README.md |

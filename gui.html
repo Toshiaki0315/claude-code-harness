@@ -362,8 +362,7 @@
         <select id="permTool">
           <option value="Bash" selected>Bash（コマンド実行）</option>
           <option value="Read">Read（ファイル読み取り）</option>
-          <option value="Edit">Edit（ファイル編集）</option>
-          <option value="Write">Write（ファイル書き込み）</option>
+          <option value="Edit">Edit（ファイルの作成・編集）</option>
           <option value="WebFetch">WebFetch（ドメイン指定）</option>
           <option value="other">その他（ツール名を直接入力）</option>
         </select>
@@ -371,8 +370,8 @@
     </div>
 
     <div id="permToolNameWrap" style="display:none">
-      <label>ツール名 <span class="hint">例: Grep / Glob / WebSearch</span></label>
-      <input type="text" id="permToolName" placeholder="Grep">
+      <label>ツール名 <span class="hint">例: WebSearch / Agent</span></label>
+      <input type="text" id="permToolName" placeholder="WebSearch">
     </div>
 
     <label id="permPatternLabel">コマンド <span class="hint">例: npm test</span></label>
@@ -859,7 +858,7 @@ function buildPermRule(){
     if (match === "prefix" && pattern && !/:\*$/.test(pattern)) inside = pattern + ":*";
     rule = "Bash(" + inside + ")";
     if (kind === "allow" && pattern &&
-        /(^|\s)(git\s+push|gh\s+pr\s+create|gh\s+release|git\s+reset\s+--hard|git\s+clean|sudo)(\s|$)/.test(pattern)){
+        /(^|\s)(git\s+push|gh\s+pr\s+(create|new|merge)|gh\s+release|git\s+reset\s+--hard|git\s+clean|sudo)(\s|$)/.test(pattern)){
       warn = "⚠ このコマンドを allow に入れると、プッシュ禁止などの安全側が崩れます。" +
              "本当に必要か、deny のままにできないか確認してください。";
     } else if (kind === "allow" && /^(\*|git|npm|npx|cargo|make|rm|sh|bash)(\s|:|$)/.test(pattern) &&
@@ -872,6 +871,11 @@ function buildPermRule(){
   } else if (tool === "other"){
     var name = val("permToolName") || "（ツール名未記入）";
     rule = pattern ? name + "(" + pattern + ")" : name;
+    /* Claude Code matches paths only against Edit and Read rules. */
+    var instead = /^(Write|NotebookEdit|MultiEdit)$/.test(name) ? "Edit" : /^(Grep|Glob)$/.test(name) ? "Read" : "";
+    if (pattern && instead){
+      warn = "⚠ " + name + " にパスを付けたルールは効きません。ツールに " + instead + " を選んで、同じパスを書いてください。";
+    }
   } else {
     rule = tool + "(" + (pattern || "（パス未記入）") + ")";
   }
@@ -929,8 +933,8 @@ function syncPermForm(){
     label.innerHTML = 'ドメイン <span class="hint">例: docs.anthropic.com</span>';
     input.placeholder = "docs.anthropic.com";
   } else if (tool === "other"){
-    label.innerHTML = 'パターン <span class="hint">任意。例: src/**</span>';
-    input.placeholder = "src/**";
+    label.innerHTML = 'パターン <span class="hint">任意。空欄なら、そのツール全体が対象になる</span>';
+    input.placeholder = "";
   } else {
     label.innerHTML = 'パスパターン <span class="hint">例: ./docs/**</span>';
     input.placeholder = "./docs/**";

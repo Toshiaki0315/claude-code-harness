@@ -12,7 +12,7 @@ BLOCK = [
     "bash <<EOF\ngit push\nEOF", "bash <<'EOF'\ngit push\nEOF\n", "eval 'git push'", "git -c a.b=c push",
     "git --no-pager push", 'git commit -m "it\'s" && git push', "timeout 5 git push", "uv run git push", "uv run bash -c 'git push'",
     "git commit -m \"$(cat <<'EOF'\nmsg\nEOF\n)\" && git push",
-    "gh pr create", "gh pr create --fill", "gh release create v1", "bash -c 'gh pr create'",
+    "gh pr create", "gh pr create --fill", "gh pr new", "gh pr merge 3 --squash", "gh release create v1", "bash -c 'gh pr create'",
     "git reset --hard", "git reset --hard HEAD~1", "git reset -q --hard", "git clean -xdf", "git clean -f", "git clean --force",
 ]
 ALLOW = [
@@ -67,6 +67,8 @@ def t(want, c, **k):
     r = run(c, **k)[0]
     if r != want: bad += 1; print("NG want", want, "got", r, repr(c), k.get("agent"))
 for c in ["git -c alias.p=push p origin main", "git -c alias.x='!git push' x", "git config alias.p push", "git config --global alias.p '!git push'", "bash <<< 'git push origin main'", "bash <<<'git push'", "bash<<<'git push'", 'sh -s <<< "git push"', "cat <(git push origin main)", "cat <<<EOF\ngit push origin main", "tee >(git push)"]: t(2, c)
+for c in ["gh pr -R o/r create", "gh pr --repo=o/r merge 3"]: t(2, c)
+for c in ["gh pr -R o/r view 3", "gh pr diff 3 --name-only", "gh pr checks", "gh issue list --label create"]: t(0, c)
 for c in ["git p", "git p origin main", "git sh1 main", "git -C /tmp p"]: t(2, c, env=ALIASES)
 for c in ["git st", "git nosuch"]: t(0, c, env=ALIASES)
 for c in ["git -c alias.s=status s", "git config alias.s status", "git config user.name", 'cat <<< "git push is forbidden"', "diff <(git log) <(git show)", "git -c core.pager=cat log", "git commit -m 'a <<< b'"]: t(0, c)
@@ -89,7 +91,7 @@ for e in (None, env):
     for c in harmless if e is None else harmless[:-1]: t(0, c, env=e, args=["--codex"])
     for a in (None, "implementer", "tester"): t(0, patch, env=e, agent=a, tool="apply_patch", args=["--codex"])
     for a in ("reviewer", "requirements-verifier"): t(2, patch, env=e, agent=a, tool="apply_patch", args=["--codex"])
-    t(2, "git push", env=e, args=["--codex"]); t(0, "git status", env=e, args=["--codex"])
+    t(2, "gh pr merge 3", env=e, args=["--codex"]); t(2, "git push", env=e, args=["--codex"]); t(0, "git status", env=e, args=["--codex"])
 for c in secret: t(0, c)
 print(f"codex: {bad - before} wrong")
 

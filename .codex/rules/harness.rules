@@ -11,10 +11,10 @@ prefix_rule(
     not_match = ["git stash push", "git status"],
 )
 prefix_rule(
-    pattern = ["gh", "pr", "create"],
+    pattern = ["gh", "pr", ["create", "new", "merge"]],
     decision = "forbidden",
     justification = "外部への送信は人間が行う",
-    match = ["gh pr create --fill"],
+    match = ["gh pr create --fill", "gh pr merge 1"],
     not_match = ["gh pr view 1"],
 )
 prefix_rule(pattern = ["gh", "release"], decision = "forbidden", justification = "外部への送信は人間が行う")

@@ -976,6 +976,8 @@ ${ASK_EXTRA}      "Bash(git merge:*)",
     "deny": [
       "Bash(git push:*)",
       "Bash(gh pr create:*)",
+      "Bash(gh pr new:*)",
+      "Bash(gh pr merge:*)",
       "Bash(gh release:*)",
       "Bash(git reset --hard:*)",
       "Bash(git clean:*)",

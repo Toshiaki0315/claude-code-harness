@@ -15,6 +15,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      # For the python type in tests/check_zip.sh. There is no lock file here to key a cache on.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
       # For tests/test_claude.py, which gives it a stand-in for the model: no account is needed.
       - run: npm install -g @anthropic-ai/claude-code
       - run: tests/run.sh
