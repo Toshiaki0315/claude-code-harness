@@ -24,11 +24,21 @@ ALLOW = [
     "git add docs/git-push.md", "ls # git push", "",
 ]
 
-def run(cmd, env=None, agent=None, tool="Bash", args=()):
-    data = {"tool_name": tool, "tool_input": {"command": cmd}}
+TMP = os.path.realpath(tempfile.mkdtemp())
+def repo(name, branch, commits=1):
+    """A repository on this branch; without a name for the branch, on no branch at all."""
+    d = os.path.join(TMP, name); g = ["git", "-C", d, "-c", "user.name=T", "-c", "user.email=t@example.com"]
+    subprocess.run(["git", "init", "-q", d], check=True); subprocess.run([*g, "symbolic-ref", "HEAD", "refs/heads/" + (branch or "x")], check=True)
+    for _ in range(commits): subprocess.run([*g, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    if not branch: subprocess.run([*g, "switch", "-q", "--detach"], check=True)
+    return d
+WORK = repo("work", "harness/x")
+
+def run(cmd, env=None, agent=None, tool="Bash", args=(), cwd=WORK):
+    data = {"tool_name": tool, "tool_input": {"command": cmd}, "cwd": cwd}
     if agent: data["agent_type"] = agent
     data = json.dumps(data)
-    r = subprocess.run(["/bin/sh", HOOK, *args], input=data.encode(), capture_output=True, env=env)
+    r = subprocess.run(["/bin/sh", HOOK, *args], input=data.encode(), capture_output=True, env=env, cwd=cwd)
     return r.returncode, r.stderr.decode()
 
 bad = 0
@@ -41,7 +51,7 @@ print(f"with python3: {len(BLOCK)} block + {len(ALLOW)} allow cases, {bad} wrong
 
 # Without python3 every block case must still be blocked; false positives are acceptable.
 d = tempfile.mkdtemp()
-for b in ("sh", "cat", "grep", "sed"):
+for b in ("sh", "cat", "grep", "sed", "git"):
     os.symlink(shutil.which(b), os.path.join(d, b))
 env = {"PATH": d}
 miss = [c for c in BLOCK if run(c, env)[0] != 2]
@@ -83,12 +93,29 @@ for e in (None, env):
 for c in secret: t(0, c)
 print(f"codex: {bad - before} wrong")
 
+# No commits on main or master, wherever the command comes from, but the first one has to be possible.
+before = bad
+MAIN, MASTER, NEW, DETACHED = repo("main", "main"), repo("master", "master"), repo("new", "main", 0), repo("detached", "")
+os.mkdir(os.path.join(MAIN, "src"))
+commit = ["git commit -m x", "git commit -am 'switch to main'", "git add -A && git commit -m x", "git -c a.b=c commit -m x", "bash -c 'git commit -m x'", "npm test; git commit --amend"]
+for e in (None, env):
+    for c in commit:
+        for d_ in (MAIN, MASTER, os.path.join(MAIN, "src")): t(2, c, env=e, cwd=d_)
+        for d_ in (WORK, NEW, DETACHED): t(0, c, env=e, cwd=d_)
+    t(2, commit[0], env=e, cwd=MAIN, args=["--codex"]); t(2, commit[0], env=e, cwd=MAIN, agent="implementer")
+    for c in ("git status", "npm test", "git switch -c harness/y && git commit -m x", "git checkout -b y && git commit -m x"): t(0, c, env=e, cwd=MAIN)
+for c in (f"git -C {MAIN} commit -m x", f"cd {MAIN} && git commit -m x", f"cd {MAIN}/src; git commit -m x", f"git --git-dir={MAIN}/.git commit -m x", "git switch main && git commit -m x", "git checkout master; git commit -m x"): t(2, c)
+for c in (f"cd {WORK} && git commit -m x", f"git -C {WORK} commit -m x", "git switch harness/x && git commit -m x", "mkdir n && cd n && git init && git add -A && git commit -m x", "git log --grep commit", "echo 'git commit'", 'cd "$X" && git commit -m x'): t(0, c, cwd=MAIN)
+t(2, "git checkout -- a.txt && git commit -m x", cwd=MAIN)
+t(2, "git ci -m x", cwd=MAIN, env={**os.environ, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "alias.ci", "GIT_CONFIG_VALUE_0": "commit"})
+print(f"commits on main: {bad - before} wrong")
+
 # Without python3 the read-only agents are still kept from the usual changes.
 miss += [c for c in change[:6] if run(c, env, "reviewer")[0] != 2]
 for data in (b'{"tool_input":{"command":"git push',
              json.dumps({"tool_input": {"command": "echo '" + "x" * 2_000_000 + "'; git push"}}).encode()):
     r = subprocess.run(["/bin/sh", HOOK], input=data, capture_output=True)
     if r.returncode != 2: bad += 1; print("NG broken or huge input ->", r.returncode)
-shutil.rmtree(d)
+shutil.rmtree(d); shutil.rmtree(TMP)
 print("hook:", "NG" if bad or miss else "ok", miss or "")
 sys.exit(bool(bad or miss))

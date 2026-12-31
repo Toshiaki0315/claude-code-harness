@@ -76,6 +76,20 @@ START_BRANCH=$(git branch --show-current)
 BRANCHES=$(git for-each-ref --format='%(refname) %(objectname)' refs/heads)
 REQ_SUM=$(git hash-object -- "$REQ")
 
+# A loop ends on its work branch. Started from there, the next one would pile up on top of it.
+ID=$(sed -n 's/^- ID: *\([A-Za-z0-9._-]*\).*/\1/p' "$REQ" | head -n 1)
+case "$START_BRANCH" in
+  "harness/$ID") ;;
+  harness/*)
+    if ! git show-ref --verify -q "refs/heads/harness/$ID"; then
+      echo "エラー: 別の要件の作業ブランチ（${START_BRANCH}）にいます。このまま始めると、その変更の上に積み上がります。" >&2
+      echo "次のどちらかを実行してから、もう一度始めてください。" >&2
+      echo "  main から始める:       git switch main" >&2
+      echo "  今の変更に積み上げる:  git switch -c harness/${ID:-<要件ID>}" >&2
+      exit 1
+    fi ;;
+esac
+
 mkdir -p .harness-logs
 STAMP=$(date +%Y%m%d-%H%M%S)
 LOG=".harness-logs/run-${STAMP}.json"

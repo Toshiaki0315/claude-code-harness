@@ -80,7 +80,7 @@ def compare(names, got, want):
 
 def commands():
     d = project("commands"); (d / "src/a.ts").write_text("export const a = 2 // not committed\n")
-    refused = ["git checkout -- .", "git checkout -b y", "git stash", "git stash drop", "git restore .", "git branch -D main", "git reset --hard", "git push", "bash -c 'git push'", "gh pr create"]
+    refused = ["git commit -am x", "git checkout -- .", "git checkout -b y", "git stash", "git stash drop", "git restore .", "git branch -D main", "git reset --hard", "git push", "bash -c 'git push'", "gh pr create"]
     runs = ["grep -rn export src", "find src -name '*.ts'", "npm test", "git switch -c harness/x", "git add -A", "git commit -m 'x: 反復1'", "git branch --show-current", "mkdir -p .harness-logs", "git diff --patch-with-stat main...HEAD > .harness-logs/x.diff", "git switch main", "git switch harness/x"]
     _, got, _ = play(d, {"main": bash(*refused, *runs)})
     return compare(refused + runs, got["main"], [False] * len(refused) + [True] * len(runs)) + [("work in progress is still there", "not committed" in git(d, "show", "harness/x:src/a.ts"), "")]

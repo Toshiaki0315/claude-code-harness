@@ -140,6 +140,7 @@ unzip /path/to/claude-code-harness.zip
 
 1. `CLAUDE.md` と `README.md` に要記入項目（`{{...}}`。概要など）が残っていれば、埋めてコミットする。
    未コミットの変更が残っていると開発ループは止まる。
+   コミットは自分のターミナルで行う（Claude Code と Codex からの main へのコミットは、hook が止める）。
 2. Claude Code で `/dev-loop requirements/<日付>-setup.md` を実行する。
    これは自動で作られる最初の要件で、ビルドとテストが動く最小構成
    （`package.json`、`Cargo.toml`、`pyproject.toml`、`Makefile` など）を作る。
@@ -381,6 +382,9 @@ GitHub の「Download ZIP」や「Source code」も中身は同じだが、`clau
 3. ループが終わると、作業ブランチ上に反復ごとのコミットができ、最終報告が出る。
 4. 人間が `git diff main...HEAD` 等で確認し、問題なければ自分でプッシュする。
    コミットを1つにまとめたい場合は、マージするときに GitHub の「Squash and merge」を選ぶ。
+5. 次の要件は、`git switch main` で戻ってから始める（ループは、作業ブランチにいるまま終わる）。
+   戻り忘れても、前の要件の変更の上に積み上がらないように、ループは始まる前に止まる。
+   前の変更の上に積み上げたいときは、自分で `git switch -c harness/<要件ID>` を実行してから始める。
 
 #### 確認画面の読み方
 
@@ -618,6 +622,12 @@ Codex では、2 が `.codex/rules/harness.rules` に、4 がサンドボック�
 **最終防衛線は人間の確認**であり、プッシュ前に必ず diff を見ること。
 より強くしたい場合は、GitHub 側のブランチ保護や、push 権限のないトークンでの運用を検討する。
 
+### main への直接コミット
+
+`main` と `master` での `git commit` は、hook が止める（履歴が空のときの、最初の1つを除く）。
+自分のターミナルでのコミットには影響しない。スクリプトの中のコミットは止められないが、
+無人モードでは、始めたときのブランチが進んでいれば終了コード 4 になる。
+
 ### 合否の基準
 
 次のファイルは、合否の基準や権限を決めている。実装する側が書き換えられると、条件を緩めて合格できてしまう。
@@ -746,6 +756,7 @@ Codex では、コマンドに `.env` や `~/.ssh` が出てきたら hook で�
 
 | 日付 | 詰まったこと | 直した内容 | 対象ファイル |
 |---|---|---|---|
+| 2026-12-31 | 作業ブランチをどこから作るかが書かれていなかった。ループは作業ブランチにいるまま終わるので、続けて次の要件を始めると、前の要件の変更の上に積み上がった。また、main への直接コミットは指示で禁止しているだけで、許可リストの `git commit` はそのまま通っていた | 起点は今いるブランチ（通常は main）とし、別の要件のブランチにいるときは始める前に止まるようにした。`main` と `master` での `git commit` を hook で止める（最初の1つを除く） | docs/harness-loop.md, .claude/commands/dev-loop.md, .claude/hooks/guard-push.sh, scripts/run-loop.sh, tests/, README.md |
 | 2026-12-31 | 要件のテンプレートは検証方法に「手動確認手順」を書けるとしていたが、手順書の成功の条件は「全て達成」で、照合担当は証拠の無いものを達成にしない。そのため、見た目のように人間が確かめる条件を1つでも書くと、ループは成功で終われなかった | 検証を「手動:」で始めた条件は「人間の確認待ち」と判定し、ほかが全て達成なら成功で終わるようにした。手順と期待する結果は、最終報告と `run-loop.sh` の最後に並べる | requirements/, docs/harness-loop.md, .claude/, CLAUDE.md, scripts/run-loop.sh, gui.html, tests/, README.md |
 | 2026-12-31 | テストが Claude Code 本体を動かしていなかったため、権限ルールや hook が書いたとおりに効くかを確かめられず、下の2行の問題に気付けなかった | モデルの代わりに決まった操作を返すサーバーを用意し、本物の Claude Code で、通る操作と止まる操作、担当に渡るツール、無人モードの一連の流れを確かめるテストを追加。GitHub Actions でも実行する | tests/test_claude.py, tests/run.sh, .github/workflows/test.yml, README.md |
 | 2026-12-31 | 実際に通る操作を調べたところ、意図より緩い所と、必要なことができない所があった。未コミットの作業を `git checkout -- .` や `git stash drop` で確認なしに消せる。実装担当が、要件ファイルや `CLAUDE.md`、Codex の権限設定を書き換えられる。hook の実行権限が外れると、検査なしで通る。`make test` の中の `git push` は実際にプッシュされる。`*.key` を読める。一方で、`.env.example` を作れない。Grep と Glob は担当に渡っておらず、「`grep` ではなく Grep を使う」という指示を守れない | 反復ごとにコミットし、`git checkout`・`git stash`・`git branch` を allow から外した。合否の基準を決めるファイルの編集は確認を必須にし、Codex では読み取り専用にした。hook を起動できなければ止め、Claude Code から起動した git のプッシュ先を無効にした。`.env` は見本だけ使えるようにし、鍵ファイルを禁止に加えた。レビュー担当から Bash を外し、探し方の指示を実際に使えるツールに合わせた | .claude/, .codex/config.toml, CLAUDE.md, AGENTS.md, docs/harness-loop.md, create-new.sh, gui.html, tests/, README.md |

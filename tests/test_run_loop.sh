@@ -88,6 +88,16 @@ BROKEN="test"; m "tests fail"     "$DONE" "NG: cargo test（終了コード 1）
 git switch -qc harness/x; echo 1 > src/old.rs; git add -A; git commit -qm old; git switch -q main
 m "nothing new on an old branch" 'git switch -q harness/x' "コミットされた変更がありません"
 
+# A loop ends on its work branch: the next requirement must not pile up on top of it.
+ID=$(sed -n 's/^- ID: //p' "$REQ"); old() { git switch -qc harness/old; echo 1 > src/old.rs; git add -A; git commit -qm old; }
+DO=$DONE; old; rm -f "$T/args"; t "on the branch of another requirement" ok.json 0 1 "git switch -c harness/$ID"
+if [ -e "$T/args" ]; then bad "started on the branch of another requirement"; fi
+git branch "harness/$ID"; git switch -q harness/old
+DO="git switch -q harness/$ID; echo 1 > src/new.rs; git add -A; git commit -qm new"
+t "its own branch exists already" ok.json 0 0 "完了。結果:"
+git switch -q "harness/$ID"; t "on its own branch" ok.json 0 4 "コミットされた変更がありません"  # the commit is there since the last run
+git branch -qD harness/old "harness/$ID"
+
 # Started somewhere else: the settings of the project would not apply there.
 s() { # label, folder to start in, script, requirement, expected exit, expected text
   out=$(cd "$2" && FIXTURE=$T/ok.json CODE=0 PATH="$T/bin:$PATH" CDPATH=$T "$3" "$4" 2>&1); rc=$?

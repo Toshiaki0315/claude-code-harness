@@ -83,5 +83,6 @@ for where in (d, d / "src", W / "no git"):
     got = [hook(where, "Bash", "git push"), hook(where, "Bash", "cat .env"), hook(where, "Bash", "cargo test"),
            hook(where, "apply_patch", "+git push"), hook(where, "apply_patch", "+x", "reviewer")]
     ok(f"hook in {where.name}", got == [2, 2, 0, 0, 2], got)
+ok("hook: a commit on main", hook(d, "Bash", "git commit -m x") == 2)
 
 print(f"[codex] passed={total - bad} failed={bad}"); sys.exit(bad > 0)

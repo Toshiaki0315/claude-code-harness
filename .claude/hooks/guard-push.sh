@@ -1,5 +1,6 @@
 #!/bin/sh
-# PreToolUse hook: block pushing, other outbound sends and destructive git commands.
+# PreToolUse hook: block pushing, other outbound sends, destructive git commands and
+# commits on main.
 # The read-only agents (reviewer, requirements-verifier) may not change git state either.
 # The hook input JSON arrives on stdin. Exit 2 blocks the tool call, and stderr is
 # passed to the model as the reason.
@@ -18,7 +19,7 @@ if [ -n "${HARNESS_HOOK_MARK:-}" ]; then : > "$HARNESS_HOOK_MARK"; fi
 
 # Preferred path: split the command into words, so that a commit message that merely
 # mentions a push passes while `bash -c 'git push'` and `/usr/bin/git push` do not.
-# Exit codes: 0 = allowed, 10-15 = blocked (see below), anything else = undecided.
+# Exit codes: 0 = allowed, 10-16 = blocked (see below), anything else = undecided.
 HOOK_INPUT="$input" python3 -I - "$@" 2>/dev/null <<'PY'
 import json, os, re, shlex, subprocess, sys
 
@@ -37,6 +38,7 @@ GIT_CHANGES = {"add", "am", "apply", "checkout", "cherry-pick", "clean", "commit
                "switch", "update-index", "update-ref", "worktree"}
 GIT_QUERIES = {"status", "diff", "log", "show", "blame", "grep", "ls-files", "ls-tree",
                "rev-parse", "rev-list", "branch", "tag", "config", "init", "remote"}
+PROTECTED = {"main", "master"}
 CODEX = "--codex" in sys.argv[1:]
 SECRET = re.compile(r"(^|[/<>=@:])\.env(\.(?!(example|sample|template)$)[^/]*|[*?][^/]*)?$|(^|/)\.ssh(/|$)")
 SEPARATORS = set(";&|()`\n")
@@ -99,6 +101,24 @@ def stored_alias(name):
                           stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
 
 
+# Where the commands of this call run: the folder, and the branch once one of them switches.
+here = {"dir": "", "branch": ""}
+
+
+def commits_to_main(options):
+    """Would `git commit` add to main or master? The very first commit has to, so it may."""
+    if here["branch"]:
+        return here["branch"] in PROTECTED
+    if not os.path.isdir(here["dir"]):
+        return False  # made by this very call, so there is no history yet
+
+    def git(*args):
+        return subprocess.run(["git", *options, *args], cwd=here["dir"], timeout=5, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, universal_newlines=True)
+    return (git("symbolic-ref", "--short", "-q", "HEAD").stdout.strip() in PROTECTED
+            and git("rev-parse", "-q", "--verify", "HEAD").returncode == 0)
+
+
 def check_words(words, depth):
     while words and (words[0] in KEYWORDS or re.match(r"\w+=", words[0])):
         words = words[1:]
@@ -107,14 +127,20 @@ def check_words(words, depth):
     if CODEX and any(SECRET.search(w) for w in words):
         return "secret"
     name, rest = os.path.basename(words[0]), words[1:]
-    if name == "git":
+    if name in ("cd", "pushd") and rest:
+        here.update(dir=os.path.join(here["dir"], os.path.expanduser(rest[-1])), branch="")
+    elif name == "git":
+        options = []  # those that decide which repository is meant
         while rest and rest[0].startswith("-"):
             alias = re.match(r"alias\.[^=]+=(.*)", rest[1], re.S | re.I) if rest[0] == "-c" and rest[1:] else None
             if alias:
                 found = check_alias(alias.group(1), depth)
                 if found:
                     return found
-            rest = rest[2:] if rest[0] in GIT_OPTS_WITH_VALUE else rest[1:]
+            size = 2 if rest[0] in GIT_OPTS_WITH_VALUE else 1
+            if re.match(r"-C$|--(git-dir|work-tree)(=|$)", rest[0]):
+                options += rest[:size]
+            rest = rest[size:]
         sub, args = (rest[0], rest[1:]) if rest else ("", [])
         if sub == "push":
             return "push"
@@ -124,6 +150,11 @@ def check_words(words, depth):
             return "destructive"
         if READ_ONLY and changes_git_state(sub, args):
             return "readonly"
+        if sub == "commit" and commits_to_main(options):
+            return "main"
+        if sub in ("switch", "checkout", "init") and "--" not in args:
+            new = any(re.match(r"-[cCbB]|--(create|force-create|orphan)", a) for a in args)
+            here["branch"] = "another" if new else next((a for a in args if a in PROTECTED), "another")
         if sub == "config":
             for key, value in zip(args, args[1:]):
                 if key.lower().startswith("alias."):
@@ -188,6 +219,7 @@ def check(text, depth=0):
 try:
     data = json.loads(os.environ["HOOK_INPUT"])
     READ_ONLY = data.get("agent_type") in READ_ONLY_AGENTS
+    here["dir"] = data.get("cwd") or os.getcwd()
     if data.get("tool_name") == "apply_patch":  # its input is a patch, not a command
         result = "edit" if READ_ONLY else None
     else:
@@ -195,19 +227,23 @@ try:
 except Exception:
     sys.exit(3)
 sys.exit({None: 0, "push": 10, "send": 11, "destructive": 12, "readonly": 13,
-          "edit": 14, "secret": 15}[result])
+          "edit": 14, "secret": 15, "main": 16}[result])
 PY
 status=$?
 
 # Fallback (no python3, or a command that could not be split): plain text matching
 # on the raw input. It may block a harmless mention, which is the safe direction.
 case "$status" in
-  0|10|11|12|13|14|15) ;;
+  0|10|11|12|13|14|15|16) ;;
   *)
     status=0
     raw=$(printf '%s' "$input" | sed 's/\\\\*[nrt]/ /g')
     has() { printf '%s' "$raw" | grep -Eq -- "$1"; }
     read_only_agent() { has '"agent_type"[[:space:]]*:[[:space:]]*"(reviewer|requirements-verifier)"'; }
+    on_main() {
+      case "$(git symbolic-ref --short -q HEAD 2>/dev/null)" in main|master) ;; *) return 1 ;; esac
+      git rev-parse -q --verify HEAD >/dev/null 2>&1  # the very first commit may go there
+    }
     if has '"tool_name"[[:space:]]*:[[:space:]]*"apply_patch"'; then
       if read_only_agent; then status=14; fi
     elif has '(^|[^[:alnum:]_.-])git([[:space:]]+-[^[:space:]]+([[:space:]]+[^[:space:]]+)?)*[[:space:]]+push([^[:alnum:]_-]|$)'; then
@@ -222,6 +258,9 @@ case "$status" in
     elif read_only_agent &&
          has '(^|[^[:alnum:]_.-])git[[:space:]]+(add|am|apply|checkout|cherry-pick|clean|commit|fetch|merge|mv|pull|rebase|reset|restore|revert|rm|stash|switch|update-index|update-ref|worktree)([^[:alnum:]_-]|$)'; then
       status=13
+    elif has '(^|[^[:alnum:]_.-])git([[:space:]]+-[^[:space:]]+([[:space:]]+[^[:space:]]+)?)*[[:space:]]+commit([^[:alnum:]_-]|$)' &&
+         ! has 'git[[:space:]]+(switch|checkout)[[:space:]]+(-c|-b|--create)' && on_main; then
+      status=16
     fi ;;
 esac
 
@@ -232,5 +271,6 @@ case "$status" in
   13) echo "ブロック: レビュー担当と照合担当は、git の状態を変える操作（add / commit / switch / stash など）をできません。" >&2; exit 2 ;;
   14) echo "ブロック: レビュー担当と照合担当は、ファイルを編集できません。指摘や判定は報告に書いてください。" >&2; exit 2 ;;
   15) echo "ブロック: .env と ~/.ssh は、秘密情報を含むため扱えません。" >&2; exit 2 ;;
+  16) echo "ブロック: main / master への直接コミットは禁止されています。作業ブランチに移ってからコミットしてください（例: git switch -c harness/<要件ID>）。" >&2; exit 2 ;;
 esac
 exit 0
