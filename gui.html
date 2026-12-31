@@ -6,237 +6,339 @@
 <title>Claude Code 開発ハーネス — 仕組みと各種フォーム</title>
 <style>
   :root{
-    --bg:#0f1420; --panel:#182032; --panel2:#1f2a44; --line:#2c3a5c;
-    --text:#e8edf7; --muted:#9fb0cf; --accent:#5ea8ff; --accent2:#ffb35e;
-    --ok:#4ade80; --ng:#f87171; --warn:#fbbf24; --radius:14px;
+    color-scheme:dark; /* 日付やチェックの部品も、暗い画面用の色にする */
+    --bg:#141a30; --panel:#1d2644; --panel2:#273259; --field:#11172b; --line:#3a4873;
+    --text:#f0f4ff; --muted:#b3c0e0; --accent:#8cc2ff; --accent2:#ffb46b;
+    --ok:#6ee7a8; --ng:#ff9191; --warn:#ffd166; --radius:20px; --hue:140 194 255;
+    /* 丸い字は、macOS と Windows に元から入っているものを使う（読み込まない） */
+    --round:"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","BIZ UDPGothic","Meiryo",-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;
   }
+  /* タブごとの色。アイコンと見出しに使う */
+  [data-tab=guide],[data-panel=guide],.green{--hue:110 231 168}
+  [data-tab=project],[data-panel=project],.gold{--hue:255 209 102}
+  [data-tab=how],[data-panel=how],.sky{--hue:140 194 255}
+  [data-tab=req],[data-panel=req],.pink{--hue:255 157 176}
+  [data-tab=result],[data-panel=result],.teal{--hue:95 217 204}
+  [data-tab=rules],[data-panel=rules],.lilac{--hue:185 165 255}
+  [data-tab=perm],[data-panel=perm],.orange{--hue:255 180 107}
+  .red{--hue:255 145 145}
+
   *{box-sizing:border-box}
   body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;
        background:var(--bg);color:var(--text);line-height:1.7}
-  header{padding:40px 24px 8px;max-width:1080px;margin:0 auto}
-  h1{font-size:28px;margin:0 0 8px}
-  h2{font-size:20px;margin:40px 0 14px;border-left:4px solid var(--accent);padding-left:10px}
+  h1,h2,h3,button,summary,label,.label,th,.badge,.pill,.tag,.num{font-family:var(--round)}
+  header{display:grid;grid-template-columns:1fr minmax(0,350px);gap:24px;align-items:center;
+         padding:16px 24px 0;max-width:1080px;margin:0 auto}
+  h1{font-size:30px;line-height:1.4;margin:0 0 10px}
+  h2{display:flex;align-items:center;gap:12px;font-size:21px;line-height:1.4;margin:44px 0 14px}
+  h2 .ic{width:42px;height:42px;padding:9px;border-radius:14px;background:rgb(var(--hue) / .17);color:rgb(var(--hue))}
   h3{font-size:16px;margin:0 0 6px}
+  /* 言葉の途中で折り返さない */
+  h1,h2,h3,.name{word-break:auto-phrase} .shapes button{word-break:keep-all} .name,.shapes button{text-wrap:balance}
   .lead{color:var(--muted);max-width:760px}
   main{max-width:1080px;margin:0 auto;padding:0 24px 64px}
-  .note{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
-        padding:14px 18px;color:var(--muted);font-size:14px}
+
+  /* アイコンとイラスト（中身は script の「絵」が入れる） */
+  .ic{display:inline-flex;flex:0 0 auto;width:1.3em;height:1.3em;vertical-align:-.28em;font-style:normal}
+  .ic svg{width:100%;height:100%}
+  .ic svg,.mini{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .f{fill:currentColor;fill-opacity:.2}
+  .pic{display:block;flex:0 0 auto;width:112px} .pic svg{display:block;width:100%;height:auto}
+  header .pic{width:100%} p > .ic:first-child{margin-right:6px}
+  .round{width:46px;height:46px;padding:10px;border-radius:50%;background:rgb(var(--hue) / .17);color:rgb(var(--hue))}
+
+  .note{display:flex;gap:20px;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:var(--radius);
+        padding:16px 22px;color:var(--muted);font-size:14px}
   .note strong{color:var(--warn)}
 
   /* フロー図 */
   .flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;margin:18px 0 6px}
-  .step{flex:1 1 90px;min-width:90px;overflow-wrap:anywhere;font-weight:400;color:var(--text);background:var(--panel);border:1px solid var(--line);
-        border-radius:var(--radius);padding:14px 4px;cursor:pointer;text-align:center;
-        transition:border-color .15s,background .15s}
-  .step:hover{border-color:var(--accent)}
-  .step.active{border-color:var(--accent);background:var(--panel2)}
-  .step .icon{font-size:24px;display:block;margin-bottom:4px}
-  .step .name{font-weight:700;font-size:15px}
-  .step .who{display:block;font-size:12px;color:var(--muted)}
-  .step.human{border-color:var(--accent2)}
-  .step.stop{border-color:var(--ng)}
-  .arrow{align-self:center;padding:0 3px;color:var(--accent);font-size:20px;font-weight:700}
-  .loopback{margin:8px 0 0;padding:10px 16px;border:1px dashed var(--warn);border-radius:var(--radius);
-            color:var(--warn);font-size:14px;text-align:center}
-  #stepDetail{background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);
-              padding:16px 20px;margin-top:14px;min-height:84px}
-  #stepDetail .tag{display:inline-block;font-size:12px;border:1px solid var(--accent);
-                   color:var(--accent);border-radius:999px;padding:1px 10px;margin-bottom:6px}
+  .step{flex:1 1 92px;min-width:92px;flex-direction:column;justify-content:flex-start;gap:4px;overflow-wrap:anywhere;font-weight:400;
+        color:var(--text);background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:14px 4px 12px;text-align:center;box-shadow:none}
+  .step:hover{background:var(--panel2);border-color:rgb(var(--hue))}
+  .step.active{border-color:rgb(var(--hue));background:rgb(var(--hue) / .13)}
+  .step .name{font-weight:700;font-size:13px;line-height:1.5}
+  .step .who{font-size:12px;line-height:1.5;color:var(--muted)}
+  .arrow{align-self:center;display:flex;width:20px;color:var(--muted)}
+  .loopback{display:flex;gap:10px;align-items:center;justify-content:center;margin:10px 0 0;padding:10px 16px;border:2px dashed var(--warn);border-radius:var(--radius);
+            color:var(--warn);font-size:14px}
+  #stepDetail{display:flex;gap:20px;align-items:center;background:var(--panel2);border:2px solid var(--line);border-radius:var(--radius);
+              padding:16px 22px;margin-top:14px;min-height:150px}
+  #stepDetail p{margin:0;color:var(--muted)}
+  #stepDetail .tag{display:inline-block;font-size:12px;border:2px solid rgb(var(--hue) / .6);
+                   color:rgb(var(--hue));border-radius:999px;padding:0 12px;margin-bottom:6px}
 
   /* カード */
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+  .card{background:var(--panel);border:2px solid var(--line);border-radius:var(--radius);padding:18px 20px}
+  .card .pic{margin:0 auto 10px}
   .card p{margin:0;color:var(--muted);font-size:14px}
   .badge{display:inline-block;font-size:12px;border-radius:999px;padding:1px 10px;margin:0 4px 8px 0;
-         border:1px solid var(--line);color:var(--muted)}
+         border:2px solid var(--line);color:var(--muted)}
   .badge.write{color:var(--accent2);border-color:var(--accent2)}
   .badge.readonly{color:var(--ok);border-color:var(--ok)}
 
-  table{width:100%;border-collapse:collapse;background:var(--panel);
-        border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;font-size:14px}
-  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  table{width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);
+        border:2px solid var(--line);border-radius:var(--radius);overflow:hidden;font-size:14px}
+  th,td{text-align:left;padding:11px 16px;border-bottom:1px solid var(--line);vertical-align:top}
   th{background:var(--panel2)}
   tr:last-child td{border-bottom:none}
   code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;
-       background:#0b0f18;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+       background:var(--field);border:1px solid var(--line);border-radius:8px;padding:1px 7px}
   .allow{color:var(--ok)} .ask{color:var(--warn)} .deny{color:var(--ng)}
 
   /* フォーム */
-  .form{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
-  label{display:block;font-weight:700;margin:16px 0 4px;font-size:14px}
-  label:first-child{margin-top:0}
-  .hint{font-weight:400;color:var(--muted);font-size:12px;margin-left:8px}
-  input[type=text],input[type=date],select,textarea{width:100%;background:#0b0f18;color:var(--text);
-    border:1px solid var(--line);border-radius:8px;padding:9px 12px;font:inherit;font-size:14px}
+  .form{background:var(--panel);border:2px solid var(--line);border-radius:var(--radius);padding:22px}
+  label,.label{display:block;font-weight:700;margin:18px 0 6px;font-size:14px}
+  label:first-child{margin-top:0} input + div > label:first-child,details + div > label:first-child,.msg + .two-col label{margin-top:18px}
+  label .ic,.label .ic{color:rgb(var(--hue));margin-right:6px}
+  .hint{font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-weight:400;color:var(--muted);font-size:12px;margin-left:8px}
+  input[type=text],input[type=date],select,textarea{width:100%;background:var(--field);color:var(--text);
+    border:2px solid var(--line);border-radius:12px;padding:9px 12px;font:inherit;font-size:14px}
+  input[type=text]:focus,input[type=date]:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none}
+  select{appearance:none;padding-right:38px;background-repeat:no-repeat;background-size:6px 6px;background-position:right 20px center,right 14px center;
+    background-image:linear-gradient(45deg,transparent 50%,var(--accent) 50%),linear-gradient(135deg,var(--accent) 50%,transparent 50%)}
+  input[type=checkbox]{width:20px;height:20px;flex:0 0 auto;margin:0;accent-color:var(--ok)}
   input[type=file]{width:100%;color:var(--muted);font:inherit;font-size:14px;padding:6px 0}
+  input[type=file]::file-selector-button{margin-right:12px;padding:7px 16px;border:2px solid var(--line);border-radius:999px;
+    background:var(--panel2);color:var(--accent);font-family:var(--round);font-weight:700;cursor:pointer}
   textarea{resize:vertical;min-height:64px}
+  .part{display:flex;align-items:center;gap:12px;margin:28px 0 0;padding-top:22px;border-top:2px dashed var(--line);font-size:18px}
+  .part + label,.part + .two-col label{margin-top:12px}
   .crit-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
   .crit-row input[type=text]{flex:1}
-  .crit-row input[type=checkbox]{width:18px;height:18px;flex:0 0 auto}
-  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   @media (max-width:640px){.two-col{grid-template-columns:1fr}}
-  .subbox{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
-          padding:14px 16px;margin-bottom:8px}
-  .subbox p{margin:0 0 8px;color:var(--muted);font-size:14px}
+  .subbox{background:var(--panel2);border:2px solid var(--line);border-radius:18px;
+          padding:16px 18px;margin-bottom:10px}
+  .subbox p{margin:0 0 8px;color:var(--muted);font-size:14px} .subbox p.label{color:var(--text)}
   .warn-text{color:var(--warn);font-size:14px;margin-top:10px;white-space:pre-wrap}
   .rule-item{display:flex;gap:8px;align-items:center;margin-bottom:6px;font-size:14px}
   .rule-item code{flex:1;word-break:break-all}
-  button{background:var(--accent);color:#081120;border:none;border-radius:8px;
-         padding:10px 18px;font:inherit;font-weight:700;cursor:pointer}
-  button.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}
-  button.small{padding:6px 12px;font-size:13px}
-  button:disabled{opacity:.45;cursor:default}
-  .btnrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
-  #output{width:100%;min-height:320px;margin-top:14px;font-family:ui-monospace,Menlo,monospace;
+  button{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:#0d1830;border:2px solid var(--accent);
+         border-radius:999px;padding:9px 20px;font:inherit;font-family:var(--round);font-weight:700;cursor:pointer;box-shadow:0 4px 0 #4a7ebd}
+  button:hover{background:#a8d2ff;border-color:#a8d2ff}
+  button:active{transform:translateY(3px);box-shadow:0 1px 0 #4a7ebd}
+  button.secondary{background:var(--panel2);color:var(--accent);border-color:var(--line);box-shadow:0 3px 0 var(--line)}
+  button.secondary:hover{border-color:var(--accent)}
+  button.secondary:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+  button.small{padding:5px 14px;font-size:13px}
+  button:disabled{opacity:.45;cursor:default;transform:none}
+  .btnrow{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+  #output{width:100%;min-height:320px;margin-top:16px;font-family:ui-monospace,Menlo,monospace;
           font-size:13px;white-space:pre}
-  .output{width:100%;margin-top:14px;font-family:ui-monospace,Menlo,monospace;
+  .output{width:100%;margin-top:16px;font-family:ui-monospace,Menlo,monospace;
           font-size:13px;white-space:pre}
   .msg{color:var(--ok);font-size:14px;align-self:center}
   #copyMsg{color:var(--ok);font-size:14px;align-self:center}
   .msg.warn,#copyMsg.warn{color:var(--warn)} .msg{white-space:pre-wrap}
+
+  /* 要件の形を選ぶカード */
+  .shapes{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:12px;margin:8px 0 18px}
+  .shapes button{flex-direction:column;justify-content:flex-start;gap:8px;background:var(--field);color:var(--text);border-color:var(--line);border-radius:18px;
+                 box-shadow:0 4px 0 var(--line);padding:14px 6px 12px;font-size:13px;line-height:1.5}
+  .shapes button:hover{border-color:rgb(var(--hue));background:rgb(var(--hue) / .1)}
+  .shapes button:active{box-shadow:0 1px 0 var(--line)}
+
   /* タブ */
-  .tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin-top:16px}
-  .tabs div{display:flex;gap:4px;max-width:1080px;margin:0 auto;padding:0 24px;overflow-x:auto}
-  .tabs button{background:transparent;color:var(--muted);border-radius:0;border-bottom:3px solid transparent;
-               padding:12px 14px;white-space:nowrap;flex:0 0 auto}
-  .tabs button:hover{color:var(--text)}
-  .tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
+  .tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--line);margin-top:14px}
+  .tabs div{display:flex;gap:6px;max-width:1080px;margin:0 auto;padding:10px 24px;overflow-x:auto}
+  .tabs button{background:transparent;color:var(--muted);border-color:transparent;box-shadow:none;padding:6px 13px;font-size:15px;white-space:nowrap;flex:0 0 auto}
+  .tabs button .ic{color:rgb(var(--hue))}
+  .tabs button:hover{color:var(--text);background:rgb(var(--hue) / .1);border-color:transparent}
+  .tabs button:active{transform:none;box-shadow:none}
+  .tabs button[aria-selected=true]{color:var(--text);background:rgb(var(--hue) / .17);border-color:rgb(var(--hue) / .65)}
   [hidden]{display:none !important}
   main h2:first-child{margin-top:28px}
-  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   .scroll{overflow-x:auto}
 
   /* はじめに */
-  .todo{list-style:none;padding:0;margin:0;display:grid;gap:12px}
-  .todo li{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
-  .todo p{margin:0 0 8px;color:var(--muted);font-size:14px}
+  .todo{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+  .todo li{display:flex;flex-direction:column;align-items:flex-start;background:var(--panel);border:2px solid var(--line);border-radius:var(--radius);padding:18px 20px 20px}
+  .todo .pic{align-self:center;width:124px;margin-bottom:10px}
+  .todo h3{display:flex;gap:10px;align-items:center}
+  .todo p{margin:0 0 12px;color:var(--muted);font-size:14px;flex:1}
   .todo p:last-child{margin-bottom:0}
+  .num{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:28px;height:28px;border-radius:50%;
+       background:rgb(var(--hue));color:#14203c;font-size:15px;font-weight:700}
+  .intro{display:flex;gap:24px;align-items:center} .intro .lead{flex:1}
 
   /* 要件のチェックと実行コマンド */
+  .talk{display:grid;grid-template-columns:104px 1fr;gap:20px;align-items:center;margin-top:10px} .talk .pic{width:104px}
+  .bubble{position:relative;background:var(--field);border:2px solid var(--line);border-radius:18px;padding:12px 18px;min-height:64px}
+  .bubble::before{content:"";position:absolute;left:-10px;top:calc(50% - 8px);width:16px;height:16px;background:var(--field);
+                  border:solid var(--line);border-width:0 0 2px 2px;transform:rotate(45deg)}
   .checks{margin:10px 0 0;padding:0;list-style:none;font-size:14px}
-  .checks li{padding:4px 0;display:flex;gap:8px}
-  .checks b{flex:0 0 56px;color:var(--warn)} .checks span{white-space:pre-wrap}
-  button.link{background:none;color:inherit;font-weight:400;font-size:14px;padding:0;text-align:left;border-radius:4px;
+  .talk .checks{margin:0}
+  .checks li{padding:4px 0;display:flex;gap:10px}
+  .checks b{flex:0 0 84px;color:var(--warn);white-space:nowrap} .checks b .ic{margin-right:5px} .checks span{white-space:pre-wrap}
+  button.link{display:inline;background:none;border:none;box-shadow:none;color:inherit;font-family:inherit;font-weight:400;font-size:14px;padding:0;text-align:left;border-radius:4px;
               text-decoration:underline dotted;text-underline-offset:3px}
+  button.link:hover{color:var(--accent)} button.link:active{transform:none;box-shadow:none}
   .checks .ng b{color:var(--ng)} .checks .ok b{color:var(--ok)}
-  .cmd{display:flex;gap:8px;align-items:center;margin-top:4px}
-  .cmd select{flex:1;min-width:0}
+  .cmd{display:flex;gap:10px;align-items:center;margin-top:4px}
   .cmd input{flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace !important;font-size:13px !important}
   .cmd button{flex:0 0 auto}
 
   /* 実行結果 */
-  .drop{border:2px dashed var(--line);border-radius:var(--radius);padding:18px}
+  .drop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 20px;align-items:center;border:3px dashed var(--line);border-radius:var(--radius);padding:18px 20px}
+  .drop .pic{width:170px}
   .drop.over{border-color:var(--accent);background:var(--panel2)}
   .drop label{margin-top:0}
-  .verdict{border:1px solid var(--line);border-left-width:6px;border-radius:var(--radius);
-           background:var(--panel);padding:16px 18px;margin-top:18px}
-  .verdict.ok{border-left-color:var(--ok)} .verdict.ng{border-left-color:var(--ng)}
-  .verdict.warn{border-left-color:var(--warn)}
-  .verdict h3{font-size:18px} .verdict p{margin:0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
-  #resultView h3{margin-top:24px} #resultView .verdict h3{margin-top:0}
+  .verdict{display:flex;gap:20px;align-items:center;border:2px solid var(--line);border-radius:var(--radius);
+           background:var(--panel);padding:16px 22px;margin-top:18px}
+  .verdict > div{flex:1;min-width:0}
+  .verdict.ok{border-color:var(--ok);background:rgb(110 231 168 / .09)} .verdict.ng{border-color:var(--ng);background:rgb(255 145 145 / .09)}
+  .verdict.warn{border-color:var(--warn);background:rgb(255 209 102 / .08)}
+  .verdict h3{font-size:19px} .verdict p{margin:0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+  .empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px 20px 12px;color:var(--muted);text-align:center;font-size:14px}
+  .empty p{margin:0} .empty .pic{width:130px}
+  #resultView h3{display:flex;align-items:center;gap:10px;margin-top:28px;font-size:17px} #resultView .verdict h3{margin-top:0;font-size:19px}
+  #resultView > h3 .ic{color:rgb(var(--hue));width:1.5em;height:1.5em}
   .scroll td{overflow-wrap:anywhere}
   .scroll td.nowrap{white-space:nowrap}
   #resultView ul:not(.confirm),#judgeView ul{margin:6px 0;padding-left:20px;font-size:14px}
-  .report{background:#0b0f18;border:1px solid var(--line);border-radius:8px;padding:14px;margin:8px 0 0;
+  .report{background:var(--field);border:2px solid var(--line);border-radius:14px;padding:14px 16px;margin:8px 0 0;
           font-family:ui-monospace,Menlo,monospace;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;
           max-height:520px;overflow-y:auto}
   summary{cursor:pointer;font-weight:700;font-size:14px;margin-top:16px}
 
   /* プロジェクト */
-  .pill{display:inline-block;font-size:12px;border-radius:999px;padding:1px 10px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
-  .pill.ok{color:var(--ok);border-color:var(--ok)} .pill.warn{color:var(--warn);border-color:var(--warn)}
-  .pill.ng{color:var(--ng);border-color:var(--ng)}
+  .pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;border-radius:999px;padding:2px 11px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .pill.ok{color:var(--ok);border-color:var(--ok);background:rgb(110 231 168 / .1)} .pill.warn{color:var(--warn);border-color:var(--warn);background:rgb(255 209 102 / .1)}
+  .pill.ng{color:var(--ng);border-color:var(--ng);background:rgb(255 145 145 / .1)}
   .small-text{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
-  .now{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-  td .btnrow{margin-top:0;gap:6px} td button.small{white-space:nowrap}
+  td .btnrow{margin-top:0;gap:8px} td button.small{white-space:nowrap}
   #viewRuns table{min-width:1000px} #viewRuns th{white-space:nowrap} #viewRuns td{overflow-wrap:normal}
+  /* 途中経過。済んだ段階を、道のりのように並べる */
+  .road{list-style:none;display:flex;max-width:520px;margin:12px 0 8px;padding:0}
+  .road li{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--muted);font-size:13px;line-height:1.4;text-align:center}
+  .road li + li::before{content:"";position:absolute;top:21px;right:calc(50% + 28px);left:calc(-50% + 28px);height:4px;border-radius:2px;background:var(--line)}
+  .road .ic{background:var(--panel2);color:var(--muted);box-shadow:inset 0 0 0 2px var(--line)}
+  .road .done{color:var(--accent)} .road .done .ic{background:var(--accent);color:#14203c;box-shadow:none} .road li.done::before{background:var(--accent)}
 
   /* 次にすること・自分で確かめる条件 */
-  .next{padding-left:22px;margin:6px 0} .next li{padding:4px 0;font-size:14px}
-  .next .cmd{max-width:720px} .next button.small{margin-top:4px}
-  .confirm{list-style:none;padding:0;margin:6px 0;display:grid;gap:8px}
-  .confirm label{display:flex;gap:10px;margin:0;font-weight:400;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer}
-  .confirm input{width:18px;height:18px;flex:0 0 auto;margin-top:3px}
+  .next{list-style:none;counter-reset:n;margin:8px 0;padding:0;display:grid;gap:10px}
+  .next li{counter-increment:n;position:relative;background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:12px 18px 12px 56px;font-size:14px}
+  .next li::before{content:counter(n);position:absolute;left:16px;top:11px;width:28px;height:28px;border-radius:50%;background:rgb(var(--hue));color:#14203c;
+                   font-family:var(--round);font-weight:700;font-size:15px;line-height:28px;text-align:center}
+  .next .cmd{max-width:760px;margin-top:8px} .next button.small{margin-top:6px} .next .cmd button.small{margin-top:0}
+  .confirm{list-style:none;padding:0;margin:8px 0;display:grid;gap:10px}
+  .confirm label{display:flex;gap:12px;margin:0;font-family:inherit;font-weight:400;background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:12px 16px;cursor:pointer}
+  .confirm label:has(:checked){border-color:var(--ok);background:rgb(110 231 168 / .09)}
+  .confirm input{margin-top:2px}
 
+  /* 権限 */
+  .modes{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .walls{list-style:none;padding:0;margin:14px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+  .walls li{display:flex;gap:12px;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:10px 14px;font-size:14px;line-height:1.5}
+  strong .ic{margin-right:6px}
+
+  /* 小さな動き。表示した直後の数秒だけ動く（開いたままにしても負荷をかけない）。動きを減らす設定の人には出さない */
+  @media (prefers-reduced-motion:no-preference){
+    .blink{transform-box:fill-box;transform-origin:center;animation:blink 4.200s 3}
+    .glow{animation:glow 2.400s ease-in-out 5} .run{animation:run 1.200s linear 10}
+        @keyframes blink{0%,95%,100%{transform:scaleY(1)} 97.500%{transform:scaleY(.1)}}
+    @keyframes glow{50%{opacity:.45}}
+    @keyframes run{to{stroke-dashoffset:-16}}
+  }
+
+  @media (max-width:960px){
+    header{grid-template-columns:1fr minmax(0,240px);gap:16px} h1{font-size:26px}
+    /* タブは、アイコンを上、名前を下にして、1列に収める */
+    .tabs div{gap:2px;padding:8px 20px} .tabs button{flex:1 0 auto;flex-direction:column;gap:2px;padding:6px 8px;border-radius:16px;font-size:12px} .tabs button .ic{width:22px;height:22px}
+    .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px} .arrow{display:none}
+  }
   @media (max-width:640px){
-    header{padding:24px 16px 0} main{padding:0 16px 48px} footer{padding:0 16px 32px}
-    .tabs div{padding:0 8px} .form{padding:16px}
-    .flow{display:grid;grid-template-columns:1fr 1fr;gap:8px} .arrow{display:none}
-    .crit-row{flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:10px}
+    header{grid-template-columns:1fr;padding:20px 16px 0} main{padding:0 16px 48px} footer{padding:0 16px 32px}
+    h1{font-size:25px} header .pic{max-width:240px;margin:0 auto} .verdict h3,#resultView .verdict h3{font-size:17px} .tabs div{padding:8px} .form{padding:16px}
+    .flow{grid-template-columns:1fr 1fr;gap:8px}
+    .crit-row{flex-wrap:wrap;border:2px solid var(--line);border-radius:14px;padding:10px}
     .crit-row input[type=text]{flex:1 1 100%}
     .scroll table{min-width:520px}
+    .drop,.talk{grid-template-columns:1fr} .drop > .pic,.talk .pic{margin:0 auto} .drop > .round{display:none}
+    .bubble::before{left:calc(50% - 8px);top:-10px;border-width:2px 0 0 2px}
+    .verdict,.note,#stepDetail{gap:14px;padding:14px 16px} .verdict .pic,.note .pic,#stepDetail .pic{width:76px}
+    .intro .pic{display:none} .next li{padding:12px 14px 12px 50px} .next li::before{left:12px}
   }
   footer{color:var(--muted);font-size:13px;max-width:1080px;margin:0 auto;padding:0 24px 40px}
 </style>
 </head>
 <body>
 <header>
-  <h1>Claude Code 開発ハーネス</h1>
-  <p class="lead">人間が要件を書き、AIが「実装 → テスト → レビュー → 要件照合 → 修正」のループを回して、
-  <strong>プッシュの手前まで</strong>進める仕組みです。</p>
+  <div>
+    <h1>Claude Code 開発ハーネス</h1>
+    <p class="lead">人間が要件を書き、AIが「実装 → テスト → レビュー → 要件照合 → 修正」のループを回して、
+    <strong>プッシュの手前まで</strong>進める仕組みです。</p>
+  </div>
+  <i data-pic="hero"></i>
 </header>
 
 <nav class="tabs"><div role="tablist" aria-label="ページの内容">
-  <button type="button" role="tab" data-tab="guide">はじめに</button>
-  <button type="button" role="tab" data-tab="project">プロジェクト</button>
-  <button type="button" role="tab" data-tab="how">仕組み</button>
-  <button type="button" role="tab" data-tab="req">要件を作る</button>
-  <button type="button" role="tab" data-tab="result">実行結果</button>
-  <button type="button" role="tab" data-tab="rules">ルールと履歴</button>
-  <button type="button" role="tab" data-tab="perm">権限</button>
+  <button type="button" role="tab" data-tab="guide"><i data-ic="sprout"></i>はじめに</button>
+  <button type="button" role="tab" data-tab="project"><i data-ic="folder"></i>プロジェクト</button>
+  <button type="button" role="tab" data-tab="how"><i data-ic="loop"></i>仕組み</button>
+  <button type="button" role="tab" data-tab="req"><i data-ic="pencil"></i>要件を作る</button>
+  <button type="button" role="tab" data-tab="result"><i data-ic="board"></i>実行結果</button>
+  <button type="button" role="tab" data-tab="rules"><i data-ic="book"></i>ルールと履歴</button>
+  <button type="button" role="tab" data-tab="perm"><i data-ic="shield"></i>権限</button>
 </div></nav>
 
 <main>
 <section data-panel="guide">
-  <h2>最初の1回</h2>
+  <h2><i data-ic="sprout"></i>最初の1回</h2>
   <ol class="todo">
-    <li><h3>1. プロジェクトの説明を埋める</h3>
+    <li><i data-pic="fill"></i><h3><b class="num">1</b> プロジェクトの説明を埋める</h3>
       <p><code>CLAUDE.md</code> と <code>README.md</code> に <code>{{...}}</code> が残っていれば、書き換えてコミットします。
       未コミットの変更が残っていると、開発ループは始まりません。残っている場所は、プロジェクトを開くと一覧で出ます。</p>
-      <button type="button" class="secondary small" data-go="project">プロジェクトを開く</button></li>
-    <li><h3>2. フォルダを信頼する</h3>
+      <button type="button" class="secondary small" data-go="project"><i data-ic="folder"></i>プロジェクトを開く</button></li>
+    <li><i data-pic="trust"></i><h3><b class="num">2</b> フォルダを信頼する</h3>
       <p>プロジェクトのフォルダで <code>claude</code>（または <code>codex</code>）を起動し、フォルダを信頼します。
       Codex では、続けて hook の承認も必要です。</p></li>
-    <li><h3>3. 開発の土台を作る</h3>
+    <li><i data-pic="base"></i><h3><b class="num">3</b> 開発の土台を作る</h3>
       <p>最初の要件は <code>create-new.sh</code> が用意しています。
       <code>/dev-loop requirements/&lt;日付&gt;-setup.md</code>（Codex では <code>/</code> の代わりに <code>$</code>）を実行します。
       依存の追加などで確認が出るので、最初は対話モードで進めます。</p></li>
   </ol>
 
-  <h2>2回目からの流れ</h2>
+  <h2><i data-ic="loop"></i>2回目からの流れ</h2>
   <ol class="todo">
-    <li><h3>1. 要件を書く</h3>
+    <li><i data-pic="write"></i><h3><b class="num">1</b> 要件を書く</h3>
       <p>作りたいものを1つに絞って書きます。機能の追加や不具合の修正などの形を選んで、書き始められます。
       書き忘れやあいまいな条件は、フォームが知らせます。</p>
-      <button type="button" class="secondary small" data-go="req">要件を作る</button></li>
-    <li><h3>2. 実行する</h3>
+      <button type="button" class="secondary small" data-go="req"><i data-ic="pencil"></i>要件を作る</button></li>
+    <li><i data-pic="loop"></i><h3><b class="num">2</b> 実行する</h3>
       <p>要件ファイルを <code>requirements/</code> に置き、フォームの下に出るコマンドを実行します。
       プロジェクトを開いておくと、途中経過が自動で更新されます。</p></li>
-    <li><h3>3. 結果を確かめる</h3>
+    <li><i data-pic="look"></i><h3><b class="num">3</b> 結果を確かめる</h3>
       <p>無人モードの記録を読み、次にすることを、成功でも失敗でもコマンド付きで表示します。
       差分を自分の目で確かめてから、プッシュします。</p>
-      <button type="button" class="secondary small" data-go="result">実行結果を見る</button></li>
+      <button type="button" class="secondary small" data-go="result"><i data-ic="board"></i>実行結果を見る</button></li>
   </ol>
 
-  <h2>このページがしないこと</h2>
-  <div class="note"><strong>ファイルへの書き込みも、AI の起動も、外部への送信もしません。</strong>
+  <h2><i data-ic="shield"></i>このページがしないこと</h2>
+  <div class="note"><i data-pic="safe"></i><div><strong>ファイルへの書き込みも、AI の起動も、外部への送信もしません。</strong>
   プロジェクトを開いても、読み取るだけです。作った内容は、コピーかダウンロードをして、自分で対象のファイルへ置いてください。
   要件の下書きと、確かめた条件の印、前に開いたフォルダは、このブラウザの中にだけ残ります。
-  くわしい説明は、ハーネスの README（<code>docs/harness-readme.md</code>）にあります。</div>
+  くわしい説明は、ハーネスの README（<code>docs/harness-readme.md</code>）にあります。</div></div>
 </section>
 
 <section data-panel="project">
-  <h2>プロジェクトを開く</h2>
+  <h2><i data-ic="folder"></i>プロジェクトを開く</h2>
   <p class="lead">フォルダを1回選ぶと、要件の一覧と状態、実行の履歴、書き残しの <code>{{...}}</code> を表示します。
   実行中の途中経過は、自動で更新します。読み取りだけで、ファイルは変えません。</p>
   <div class="form">
     <div class="drop" id="openDrop">
-      <div class="btnrow" style="margin-top:0">
-        <button type="button" id="openBtn">フォルダを選ぶ</button>
-        <button type="button" class="secondary" id="reopenBtn" hidden>前回のフォルダを開く</button>
+      <i data-pic="open" id="openPic"></i>
+      <div>
+        <div class="btnrow" style="margin-top:0">
+          <button type="button" id="openBtn"><i data-ic="folder"></i><span>フォルダを選ぶ</span></button>
+          <button type="button" class="secondary" id="reopenBtn" hidden><i data-ic="undo"></i><span>前回のフォルダを開く</span></button>
+        </div>
+        <p class="lead" style="margin:12px 0 0;font-size:14px">ハーネスを入れたプロジェクトの、一番上のフォルダを選びます。ここへドラッグしても開けます。
+        ブラウザが読み取りの許可を求めたら、フォルダの名前を確かめて許可してください。</p>
       </div>
-      <p class="lead" style="margin:10px 0 0;font-size:14px">ハーネスを入れたプロジェクトの、一番上のフォルダを選びます。ここへドラッグしても開けます。
-      ブラウザが読み取りの許可を求めたら、フォルダの名前を確かめて許可してください。</p>
     </div>
     <div id="openHelp" hidden>
       <p class="lead" style="margin:12px 0 0;font-size:14px">このブラウザでは、フォルダを開けません。Chrome か Edge で開いてください。
@@ -254,35 +356,39 @@
 </section>
 
 <section data-panel="how">
-  <h2>全体の流れ（クリックで詳細）</h2>
+  <h2><i data-ic="loop"></i>全体の流れ（クリックで詳細）</h2>
   <div class="flow" id="flow"></div>
-  <div class="loopback">↩ テスト失敗 ／ レビュー指摘（高・中） ／ 照合NG のいずれかがあれば、修正して実装へ戻る（最大5反復・同じ失敗3回で停止）</div>
+  <div class="loopback"><i data-ic="undo"></i><span>テスト失敗 ／ レビュー指摘（高・中） ／ 照合NG のいずれかがあれば、修正して実装へ戻る（最大5反復・同じ失敗3回で停止）</span></div>
   <div id="stepDetail"></div>
 
-  <h2>サブエージェントの役割分担</h2>
+  <h2><i data-ic="robot"></i>サブエージェントの役割分担</h2>
   <p class="lead">実装する人と判定する人を分けるのがポイントです。同じAIに自己採点させると「達成」になりやすいため、
   レビューと照合は読み取り専用の別エージェントが独立に行います。</p>
   <div class="grid">
     <div class="card">
-      <h3>🛠 implementer（実装）</h3>
+      <i data-pic="implementer"></i>
+      <h3>implementer（実装）</h3>
       <span class="badge write">読み書き可</span><span class="badge">model: inherit</span>
       <p>要件のスコープ内だけを実装・修正する。テストを弱めること、範囲外の機能追加は禁止。
       コミットもプッシュもしない。</p>
     </div>
     <div class="card">
-      <h3>🧪 tester（テスト）</h3>
+      <i data-pic="tester"></i>
+      <h3>tester（テスト）</h3>
       <span class="badge write">テストのみ編集可</span><span class="badge">model: sonnet</span>
       <p>テスト・lint・型検査を実行し、失敗原因を切り分ける。受け入れ条件に対応する
       テストが無ければ追加する。実装コードは直さない。</p>
     </div>
     <div class="card">
-      <h3>🔍 reviewer（レビュー）</h3>
+      <i data-pic="reviewer"></i>
+      <h3>reviewer（レビュー）</h3>
       <span class="badge readonly">読み取り専用</span><span class="badge">model: inherit</span>
       <p>差分をレビューし、バグ・要件逸脱・セキュリティ問題を重大度（高／中／低）付きで指摘する。
       読むツールだけを持ち、Bash も使えないので、ファイルを変更できない。</p>
     </div>
     <div class="card">
-      <h3>✅ requirements-verifier（要件照合）</h3>
+      <i data-pic="verifier"></i>
+      <h3>requirements-verifier（要件照合）</h3>
       <span class="badge readonly">読み取り専用</span><span class="badge">model: sonnet</span>
       <p>受け入れ条件を1つずつ、テスト結果やコード箇所などの証拠付きで
       「達成／未達成／判定不能」と判定する。証拠が無ければ達成にしない。</p>
@@ -291,7 +397,7 @@
   <p class="lead" style="margin-top:12px">メインセッションは進行役に徹し、自分ではコードを書きません。
   各担当の出力を受けて、次に何をするかだけを決めます。</p>
 
-  <h2>ファイルの役割</h2>
+  <h2><i data-ic="paper"></i>ファイルの役割</h2>
   <div class="scroll"><table>
     <tr><th>ファイル</th><th>役割</th></tr>
     <tr><td><code>CLAUDE.md</code></td><td>プロジェクトのルール・コマンド・禁止事項。最初にカスタマイズする</td></tr>
@@ -312,7 +418,7 @@
 </section>
 
 <section data-panel="req">
-  <h2>要件ファイルを作る・編集する</h2>
+  <h2><i data-ic="pencil"></i>要件ファイルを作る・編集する</h2>
   <p class="lead">フォームを埋めると要件ファイル（Markdown）が生成されます。
   コピーまたはダウンロードして <code>requirements/</code> に置き、
   <code>/dev-loop requirements/ファイル名.md</code> で実行してください（要件ファイルのコミットは不要です）。
@@ -320,21 +426,14 @@
 
   <div class="form" id="reqForm">
     <div class="subbox">
-      <div class="two-col">
-        <div>
-          <label for="tmplPick">新しく書き始める <span class="hint">形を選ぶと、書く所が {{...}} で並びます</span></label>
-          <div class="cmd"><select id="tmplPick"></select>
-          <button type="button" class="small" id="tmplBtn">書き始める</button></div>
-        </div>
-        <div>
-          <label for="draftPick">書きかけの下書き <span class="hint">選ぶと切り替わります</span></label>
-          <select id="draftPick"></select>
-        </div>
-      </div>
+      <p class="label" id="tmplLabel"><i data-ic="spark"></i>新しく書き始める <span class="hint">形を選ぶと、書く所が {{...}} で並びます</span></p>
+      <div class="shapes" id="tmplCards" role="group" aria-labelledby="tmplLabel"></div>
+      <label for="draftPick"><i data-ic="paper"></i>書きかけの下書き <span class="hint">選ぶと切り替わります</span></label>
+      <select id="draftPick"></select>
       <div class="btnrow" style="margin-top:12px">
-        <button type="button" class="secondary small" id="copyDraftBtn">この下書きを複製</button>
-        <button type="button" class="secondary small" id="delDraftBtn">この下書きを削除</button>
-        <button type="button" class="secondary small" id="undoReqBtn" hidden>元に戻す</button>
+        <button type="button" class="secondary small" id="copyDraftBtn"><i data-ic="copy"></i>この下書きを複製</button>
+        <button type="button" class="secondary small" id="delDraftBtn"><i data-ic="trash"></i>この下書きを削除</button>
+        <button type="button" class="secondary small" id="undoReqBtn" hidden><i data-ic="undo"></i>元に戻す</button>
       </div>
       <div class="msg" id="loadMsg" role="status" style="margin-top:8px"></div>
     </div>
@@ -348,24 +447,25 @@
       <label>または貼り付け</label>
       <textarea id="reqPaste" placeholder="# 要件: タイトル&#10;&#10;- ID: 2026-12-30-foo&#10;..."></textarea>
       <div class="btnrow" style="margin-top:12px">
-        <button type="button" class="secondary" id="loadReqBtn">読み込む</button>
+        <button type="button" class="secondary" id="loadReqBtn"><i data-ic="up"></i>読み込む</button>
       </div>
     </details>
 
-    <label>タイトル <span class="hint">例: 一時停止機能の追加</span></label>
+    <h3 class="part"><i data-ic="spark" class="round"></i>何を作る？</h3>
+    <label><i data-ic="mark"></i>タイトル <span class="hint">例: 一時停止機能の追加</span></label>
     <input type="text" id="fTitle" placeholder="一時停止機能の追加">
 
-    <label>ID <span class="hint">ブランチ名に使う英数字。例: 2026-12-30-add-pause</span></label>
+    <label><i data-ic="tag"></i>ID <span class="hint">ブランチ名に使う英数字。例: 2026-12-30-add-pause</span></label>
     <input type="text" id="fId" placeholder="2026-12-30-add-pause">
     <span class="msg warn" id="idMsg"></span>
 
     <div class="two-col">
       <div>
-        <label>作成日 <span class="hint">空欄なら生成日</span></label>
+        <label><i data-ic="date"></i>作成日 <span class="hint">空欄なら生成日</span></label>
         <input type="date" id="fDate">
       </div>
       <div>
-        <label>状態</label>
+        <label><i data-ic="clock"></i>状態</label>
         <select id="fStatus">
           <option value="未着手" selected>未着手</option>
           <option value="実行中">実行中</option>
@@ -375,50 +475,53 @@
       </div>
     </div>
 
-    <label>目的 <span class="hint">何のためにやるのか、1〜3行</span></label>
+    <label><i data-ic="target"></i>目的 <span class="hint">何のためにやるのか、1〜3行</span></label>
     <textarea id="fPurpose" placeholder="プレイ中に席を離れてもゲームが進行しないよう、一時停止できるようにする。"></textarea>
 
-    <label>背景・現状</label>
+    <label><i data-ic="scene"></i>背景・現状</label>
     <textarea id="fBackground" placeholder="現在は開始するとクリアかゲームオーバーまで止められない。"></textarea>
 
-    <label>やること（スコープ）<span class="hint">1行に1項目</span></label>
+    <h3 class="part"><i data-ic="list" class="round"></i>どこまでやる？</h3>
+    <label><i data-ic="list"></i>やること（スコープ）<span class="hint">1行に1項目</span></label>
     <textarea id="fScope" placeholder="Spaceキーとボタンで一時停止／再開を切り替える&#10;一時停止中は「一時停止中」と表示する"></textarea>
 
-    <label>やらないこと（非スコープ）<span class="hint">1行に1項目。AIが範囲を広げないための明示</span></label>
+    <label><i data-ic="ban"></i>やらないこと（非スコープ）<span class="hint">1行に1項目。AIが範囲を広げないための明示</span></label>
     <textarea id="fNonScope" placeholder="ポーズメニューは作らない"></textarea>
 
-    <label>受け入れ条件 <span class="hint">最重要。「達成した」と判定できる形で。検証方法も書く（人間が確かめる条件は「手動: 手順と期待する結果」）</span></label>
-    <div id="critList"></div>
-    <button type="button" class="secondary small" id="addCrit">＋ 条件を追加</button>
-
-    <label>制約 <span class="hint">1行に1項目</span></label>
+    <label><i data-ic="lock"></i>制約 <span class="hint">1行に1項目</span></label>
     <textarea id="fConstraints" placeholder="新規依存ライブラリは追加しない"></textarea>
 
-    <label>完了条件 <span class="hint">1行に1項目。通常は初期値のままでよい</span></label>
+    <h3 class="part"><i data-ic="star" class="round"></i>どうなったら完成？</h3>
+    <label><i data-ic="star"></i>受け入れ条件 <span class="hint">最重要。「達成した」と判定できる形で。検証方法も書く（人間が確かめる条件は「手動: 手順と期待する結果」）</span></label>
+    <div id="critList"></div>
+    <button type="button" class="secondary small" id="addCrit"><i data-ic="plus"></i>条件を追加</button>
+
+    <label><i data-ic="flag"></i>完了条件 <span class="hint">1行に1項目。通常は初期値のままでよい</span></label>
     <textarea id="fDone">上記の受け入れ条件が全て達成されている（「手動:」の条件は、人間の確認待ちでよい）
 テスト・lint・型検査が全て通っている
 レビュー指摘（重大度: 高・中）が解消されている
 作業ブランチにコミット済みで、プッシュはしていない</textarea>
 
-    <label>人間に判断してほしい点 <span class="hint">無ければ空欄</span></label>
+    <h3 class="part"><i data-ic="ask" class="round"></i>ほかに伝えることは？</h3>
+    <label><i data-ic="ask"></i>人間に判断してほしい点 <span class="hint">無ければ空欄</span></label>
     <textarea id="fQuestions" placeholder="表示文言は「一時停止中」でよいか（暫定で進めてよい）"></textarea>
 
-    <label>参考 <span class="hint">1行に1項目。無ければ空欄</span></label>
+    <label><i data-ic="mark"></i>参考 <span class="hint">1行に1項目。無ければ空欄</span></label>
     <textarea id="fRefs" placeholder="関連Issue、ドキュメント等へのリンク"></textarea>
 
-    <h3 style="margin-top:24px">書き方のチェック</h3>
-    <ul class="checks" id="reqChecks"></ul>
+    <h3 class="part"><i data-ic="board" class="round"></i>書き方のチェック</h3>
+    <div class="talk"><div id="checkFace"></div><div class="bubble"><ul class="checks" id="reqChecks"></ul></div></div>
 
     <div class="btnrow">
-      <button type="button" id="genBtn">要件ファイルを生成</button>
-      <button type="button" class="secondary" id="copyBtn">コピー</button>
-      <button type="button" class="secondary" id="dlBtn">ダウンロード (.md)</button>
+      <button type="button" id="genBtn"><i data-ic="spark"></i>要件ファイルを生成</button>
+      <button type="button" class="secondary" id="copyBtn"><i data-ic="copy"></i>コピー</button>
+      <button type="button" class="secondary" id="dlBtn"><i data-ic="down"></i>ダウンロード (.md)</button>
       <span id="copyMsg"></span>
     </div>
     <textarea id="output" readonly aria-label="生成した要件ファイル" placeholder="ここに生成結果が表示されます"></textarea>
 
-    <h3 style="margin-top:24px">実行するコマンド</h3>
-    <p class="lead" id="cmdLead" style="margin:0;font-size:14px"></p>
+    <h3 class="part"><i data-ic="play" class="round"></i>実行するコマンド</h3>
+    <p class="lead" id="cmdLead" style="margin:10px 0 0;font-size:14px"></p>
     <ul class="checks" id="placed"></ul>
     <div id="cmdList"></div>
   </div>
@@ -426,19 +529,22 @@
 </section>
 
 <section data-panel="result">
-  <h2>無人モードの結果を見る</h2>
+  <h2><i data-ic="board"></i>無人モードの結果を見る</h2>
   <p class="lead"><code>scripts/run-loop.sh</code> の記録を読み込むと、成否、次にすること、条件ごとの判定、拒否された操作、使用量を表示します。
   「プロジェクト」のタブでフォルダを開くと、自動で読み込みます。読むだけで、ファイルは変えません。</p>
   <div class="form">
     <div class="drop" id="logDrop">
-      <label for="logFiles">記録のファイル <span class="hint">run-….json / run-….jsonl / run-….txt / check-….log / &lt;要件ID&gt;.md。まとめて選べます</span></label>
-      <input type="file" id="logFiles" multiple accept=".json,.jsonl,.txt,.log,.md">
-      <p class="lead" style="margin:6px 0 0;font-size:14px">記録は <code>.harness-logs</code> にあります。隠しフォルダなので、macOS ではプロジェクトのフォルダで
-      <code>open .harness-logs</code> を実行し、開いた画面からここへドラッグするのが簡単です。</p>
+      <i data-ic="folder" class="round"></i>
+      <div>
+        <label for="logFiles">記録のファイル <span class="hint">run-….json / run-….jsonl / run-….txt / check-….log / &lt;要件ID&gt;.md。まとめて選べます</span></label>
+        <input type="file" id="logFiles" multiple accept=".json,.jsonl,.txt,.log,.md">
+        <p class="lead" style="margin:6px 0 0;font-size:14px">記録は <code>.harness-logs</code> にあります。隠しフォルダなので、macOS ではプロジェクトのフォルダで
+        <code>open .harness-logs</code> を実行し、開いた画面からここへドラッグするのが簡単です。</p>
+      </div>
     </div>
     <details><summary>ファイルを選べないときは、中身を貼り付ける</summary>
       <textarea id="logPaste" aria-label="記録の中身" placeholder="run-….json などの中身"></textarea>
-      <div class="btnrow" style="margin-top:10px"><button type="button" class="secondary" id="logPasteBtn">貼り付けた内容を読む</button></div>
+      <div class="btnrow" style="margin-top:10px"><button type="button" class="secondary" id="logPasteBtn"><i data-ic="up"></i>貼り付けた内容を読む</button></div>
     </details>
     <div id="runPick" hidden><label for="runSelect">表示する実行</label><select id="runSelect"></select></div>
     <div class="msg warn" id="logMsg" role="status"></div>
@@ -447,11 +553,11 @@
 </section>
 
 <section data-panel="rules">
-  <h2>CLAUDE.md にルールを追加する</h2>
-  <p class="lead">カテゴリとルール文を入力すると、<code>CLAUDE.md</code> の該当セクションへ
+  <h2><i data-ic="book"></i>CLAUDE.md にルールを追加する</h2>
+  <div class="intro"><p class="lead">カテゴリとルール文を入力すると、<code>CLAUDE.md</code> の該当セクションへ
   追記するためのMarkdown断片を生成します。生成結果をコピーして、案内された場所へ貼り付けてください
   （このページから <code>CLAUDE.md</code> を直接書き換えることはできません）。
-  「テスト方針」と「その他」は既存テンプレートに無いセクションなので、見出しごと生成します。</p>
+  「テスト方針」と「その他」は既存テンプレートに無いセクションなので、見出しごと生成します。</p><i data-pic="reader"></i></div>
 
   <div class="form">
     <label>カテゴリ</label>
@@ -475,15 +581,15 @@
     <textarea id="ruleNote" placeholder="理由: 生成ファイルを直すと次のビルドで消えてしまうため"></textarea>
 
     <div class="btnrow">
-      <button type="button" id="ruleGenBtn">追記用断片を生成</button>
-      <button type="button" class="secondary" id="ruleCopyBtn">コピー</button>
-      <button type="button" class="secondary" id="ruleDlBtn">ダウンロード (.md)</button>
+      <button type="button" id="ruleGenBtn"><i data-ic="spark"></i>追記用断片を生成</button>
+      <button type="button" class="secondary" id="ruleCopyBtn"><i data-ic="copy"></i>コピー</button>
+      <button type="button" class="secondary" id="ruleDlBtn"><i data-ic="down"></i>ダウンロード (.md)</button>
       <span class="msg" id="ruleMsg"></span>
     </div>
     <textarea class="output" id="ruleOutput" rows="7" readonly placeholder="ここに追記用Markdown断片が表示されます"></textarea>
   </div>
 
-  <h2>README改善履歴に1行追加する</h2>
+  <h2><i data-ic="sprout"></i>README改善履歴に1行追加する</h2>
   <p class="lead">ハーネス自体をブラッシュアップしたら、README末尾「改善履歴」の表に記録します。
   生成した1行を、表の見出し行と区切り行の<strong>すぐ下（先頭）</strong>に貼り付けてください
   （新しいものを上に追記する運用です）。</p>
@@ -507,9 +613,9 @@
     <textarea id="histFix" placeholder="settings.json の allow に該当コマンドを追加した"></textarea>
 
     <div class="btnrow">
-      <button type="button" id="histGenBtn">表の1行を生成</button>
-      <button type="button" class="secondary" id="histCopyBtn">コピー</button>
-      <button type="button" class="secondary" id="histDlBtn">ダウンロード (.md)</button>
+      <button type="button" id="histGenBtn"><i data-ic="spark"></i>表の1行を生成</button>
+      <button type="button" class="secondary" id="histCopyBtn"><i data-ic="copy"></i>コピー</button>
+      <button type="button" class="secondary" id="histDlBtn"><i data-ic="down"></i>ダウンロード (.md)</button>
       <span class="msg" id="histMsg"></span>
     </div>
     <textarea class="output" id="histOutput" rows="4" readonly placeholder="ここに改善履歴の1行（Markdown表の行）が表示されます"></textarea>
@@ -518,36 +624,43 @@
 </section>
 
 <section data-panel="perm">
-  <h2>権限設定の意味（.claude/settings.json）</h2>
+  <h2><i data-ic="shield"></i>権限設定の意味（.claude/settings.json）</h2>
   <p class="lead">ルールは <span class="deny">deny → </span><span class="ask">ask → </span><span class="allow">allow</span>
   の順で評価され、最初に一致したものが勝ちます。広い deny は狭い allow では上書きできません。</p>
-  <div class="scroll"><table>
-    <tr><th>区分</th><th>意味</th><th>このテンプレートでの例</th></tr>
-    <tr><td class="allow"><strong>allow</strong></td><td>確認なしで実行してよい</td>
-        <td><code>git status / diff / add / commit</code>、<code>cargo test</code>、<code>npm test</code> など</td></tr>
-    <tr><td class="ask"><strong>ask</strong></td><td>毎回人間に確認する</td>
-        <td><code>npm install</code>、<code>cargo add</code>（依存追加）、<code>git merge / rebase</code>、要件ファイルや <code>CLAUDE.md</code> の編集</td></tr>
-    <tr><td class="deny"><strong>deny</strong></td><td>実行禁止</td>
-        <td><code>git push</code>、<code>gh pr create</code>、<code>git reset --hard</code>、<code>.env</code> や鍵ファイルの読み取り</td></tr>
-  </table></div>
-  <p class="lead" style="margin-top:12px">プッシュ禁止は4層で守っています：
-  ① CLAUDE.md の指示 → ② settings.json の deny → ③ PreToolUse hook によるコマンド検査 → ④ git のプッシュ先の無効化（settings.json の env）。
-  それでも完全ではないため、<strong>プッシュ前の diff 確認が最終防衛線</strong>です。
+  <div class="grid modes">
+    <div class="card"><i data-pic="allow"></i><h3 class="allow">allow … 確認なしで実行してよい</h3>
+      <p><code>git status / diff / add / commit</code>、<code>cargo test</code>、<code>npm test</code> など</p></div>
+    <div class="card"><i data-pic="ask"></i><h3 class="ask">ask … 毎回人間に確認する</h3>
+      <p><code>npm install</code>、<code>cargo add</code>（依存追加）、<code>git merge / rebase</code>、要件ファイルや <code>CLAUDE.md</code> の編集</p></div>
+    <div class="card"><i data-pic="deny"></i><h3 class="deny">deny … 実行禁止</h3>
+      <p><code>git push</code>、<code>gh pr create</code>、<code>git reset --hard</code>、<code>.env</code> や鍵ファイルの読み取り</p></div>
+  </div>
+  <p class="lead" style="margin:22px 0 0">プッシュ禁止は、次の4層で守っています。</p>
+  <ol class="walls">
+    <li><i data-ic="book" class="round lilac"></i><span><code>CLAUDE.md</code> の指示</span></li>
+    <li><i data-ic="ban" class="round red"></i><span><code>settings.json</code> の deny</span></li>
+    <li><i data-ic="lens" class="round sky"></i><span>PreToolUse hook によるコマンド検査</span></li>
+    <li><i data-ic="plug" class="round teal"></i><span>git のプッシュ先の無効化（<code>settings.json</code> の env）</span></li>
+  </ol>
+  <p class="lead" style="margin:0">それでも完全ではないため、<strong>プッシュ前の diff 確認が最終防衛線</strong>です。
   Codex の権限は <code>.codex/</code> に別に書きます（ハーネスの README「Codex で使う」を参照）。</p>
 
-  <h2>コマンドの判定を確かめる</h2>
+  <h2><i data-ic="ask"></i>コマンドの判定を確かめる</h2>
   <p class="lead">今の設定で、コマンドやファイルの操作が、許可・確認・禁止のどれになるかを表示します。
   「実行結果」のタブの「拒否された操作」からも、ここへ移れます。</p>
   <div class="form">
     <div class="drop" id="setDrop">
-      <label for="setFiles">設定のファイル <span class="hint">settings.json。settings.local.json があれば、一緒に選びます</span></label>
-      <input type="file" id="setFiles" multiple accept=".json">
-      <p class="lead" style="margin:6px 0 0;font-size:14px">「プロジェクト」のタブでフォルダを開くと、自動で読み込みます。ファイルを選ぶ場合、<code>.claude</code> は隠しフォルダなので、
-      macOS ではプロジェクトのフォルダで <code>open .claude</code> を実行し、開いた画面からここへドラッグするのが簡単です。</p>
+      <i data-ic="folder" class="round"></i>
+      <div>
+        <label for="setFiles">設定のファイル <span class="hint">settings.json。settings.local.json があれば、一緒に選びます</span></label>
+        <input type="file" id="setFiles" multiple accept=".json">
+        <p class="lead" style="margin:6px 0 0;font-size:14px">「プロジェクト」のタブでフォルダを開くと、自動で読み込みます。ファイルを選ぶ場合、<code>.claude</code> は隠しフォルダなので、
+        macOS ではプロジェクトのフォルダで <code>open .claude</code> を実行し、開いた画面からここへドラッグするのが簡単です。</p>
+      </div>
     </div>
     <details><summary>ファイルを選べないときは、中身を貼り付ける</summary>
       <textarea id="setPaste" aria-label="settings.json の中身" placeholder="settings.json の中身"></textarea>
-      <div class="btnrow" style="margin-top:10px"><button type="button" class="secondary" id="setPasteBtn">貼り付けた内容を読む</button></div>
+      <div class="btnrow" style="margin-top:10px"><button type="button" class="secondary" id="setPasteBtn"><i data-ic="up"></i>貼り付けた内容を読む</button></div>
     </details>
     <div class="msg" id="setMsg" role="status" style="margin-top:10px"></div>
 
@@ -564,7 +677,7 @@
     hook（<code>guard-push.sh</code>）が止めるもの（main への直接コミットなど）と、ユーザー共通の設定（<code>~/.claude/</code>）は含みません。</p>
   </div>
 
-  <h2>権限ルール（settings.json）を追加する</h2>
+  <h2><i data-ic="plus"></i>権限ルール（settings.json）を追加する</h2>
   <p class="lead"><code>.claude/settings.json</code> の <code>permissions</code> に追加するルールを組み立てます。
   設定を読み込んでいれば、足した後のファイル全体も作ります。読み込んでいなければ、JSON断片を既存ファイルの該当配列
   （<code>allow</code> / <code>ask</code> / <code>deny</code>）へ、要素としてマージしてください。
@@ -613,9 +726,9 @@
     <div class="warn-text" id="permWarn"></div>
 
     <div class="btnrow">
-      <button type="button" id="permGenBtn">ルールとJSON断片を生成</button>
-      <button type="button" class="secondary" id="permAddBtn">リストに追加</button>
-      <button type="button" class="secondary" id="permClearBtn">リストをクリア</button>
+      <button type="button" id="permGenBtn"><i data-ic="spark"></i>ルールとJSON断片を生成</button>
+      <button type="button" class="secondary" id="permAddBtn"><i data-ic="plus"></i>リストに追加</button>
+      <button type="button" class="secondary" id="permClearBtn"><i data-ic="trash"></i>リストをクリア</button>
     </div>
 
     <label>追加リスト <span class="hint">複数ルールをまとめて1つのJSON断片にできます。空なら現在の入力だけを生成します</span></label>
@@ -624,16 +737,16 @@
     <label>ルール文字列</label>
     <textarea class="output" id="permRuleOutput" rows="3" readonly placeholder="例: Bash(npm test:*)" style="margin-top:0"></textarea>
     <div class="btnrow" style="margin-top:10px">
-      <button type="button" class="secondary" id="permRuleCopyBtn">ルール文字列をコピー</button>
-      <button type="button" class="secondary" id="permRuleDlBtn">ダウンロード (.txt)</button>
+      <button type="button" class="secondary" id="permRuleCopyBtn"><i data-ic="copy"></i>ルール文字列をコピー</button>
+      <button type="button" class="secondary" id="permRuleDlBtn"><i data-ic="down"></i>ダウンロード (.txt)</button>
       <span class="msg" id="permRuleMsg"></span>
     </div>
 
     <label>JSON断片 <span class="hint">既存 settings.json の permissions 配下へマージする</span></label>
     <textarea class="output" id="permOutput" rows="10" readonly placeholder="ここにJSON断片が表示されます" style="margin-top:0"></textarea>
     <div class="btnrow" style="margin-top:10px">
-      <button type="button" class="secondary" id="permCopyBtn">JSON断片をコピー</button>
-      <button type="button" class="secondary" id="permDlBtn">ダウンロード (.json)</button>
+      <button type="button" class="secondary" id="permCopyBtn"><i data-ic="copy"></i>JSON断片をコピー</button>
+      <button type="button" class="secondary" id="permDlBtn"><i data-ic="down"></i>ダウンロード (.json)</button>
       <span class="msg" id="permMsg"></span>
     </div>
 
@@ -641,8 +754,8 @@
     <div class="warn-text" id="permFullNote" style="margin:0 0 8px"></div>
     <textarea class="output" id="permFull" rows="10" readonly placeholder="設定を読み込むと、ここに全体が表示されます" style="margin-top:0"></textarea>
     <div class="btnrow" style="margin-top:10px">
-      <button type="button" class="secondary" id="permFullCopyBtn">全体をコピー</button>
-      <button type="button" class="secondary" id="permFullDlBtn">ダウンロード (settings.json)</button>
+      <button type="button" class="secondary" id="permFullCopyBtn"><i data-ic="copy"></i>全体をコピー</button>
+      <button type="button" class="secondary" id="permFullDlBtn"><i data-ic="down"></i>ダウンロード (settings.json)</button>
       <span class="msg" id="permFullMsg"></span>
     </div>
 
@@ -650,8 +763,8 @@
     <div class="warn-text" id="permCodexNote" style="margin:0 0 8px"></div>
     <textarea class="output" id="permCodex" rows="4" readonly placeholder="Bash のルールがあると、ここに表示されます" style="margin-top:0"></textarea>
     <div class="btnrow" style="margin-top:10px">
-      <button type="button" class="secondary" id="permCodexCopyBtn">規則をコピー</button>
-      <button type="button" class="secondary" id="permCodexDlBtn">ダウンロード (.rules)</button>
+      <button type="button" class="secondary" id="permCodexCopyBtn"><i data-ic="copy"></i>規則をコピー</button>
+      <button type="button" class="secondary" id="permCodexDlBtn"><i data-ic="down"></i>ダウンロード (.rules)</button>
       <span class="msg" id="permCodexMsg"></span>
     </div>
   </div>
@@ -666,6 +779,234 @@
 
 <script>
 "use strict";
+
+/* ---------- 絵（ここから。tests/test_gui.js が単独で実行する） ---------- */
+/* アイコンもイラストも、外のファイルを使わずにここで描く。どれも飾りなので、読み上げからは外す。
+   絵だけで伝えることはせず、意味は必ずそばの文字にも書く */
+
+/* 線のアイコン（24×24）。色は、置いた場所の文字の色になる。f は薄く塗る面、dot は点 */
+function dot(x, y){ return '<path stroke-width="2.600" d="M' + x + " " + y + 'v.01"/>'; }
+var ICONS = {
+  sprout: '<path class="f" d="M12 14c0-4-2.900-6.500-8-6.500 0 4.500 3 6.500 8 6.500z"/><path class="f" d="M12 11.500c0-4 2.800-7 8-7 0 4.900-3 7-8 7z"/><path d="M12 20.500v-9M7.500 20.500h9"/>',
+  folder: '<path class="f" d="M3 7.500C3 6.700 3.700 6 4.500 6h4.300l2.200 2.500h8.500c.8 0 1.500.7 1.500 1.500v8c0 .8-.7 1.500-1.500 1.500h-15C3.700 19.500 3 18.800 3 18z"/>',
+  loop: '<path d="M19.800 10.500A8 8 0 0 0 5.300 7.600L4 9.500M4 4.500v5h5"/><path d="M4.200 13.500a8 8 0 0 0 14.500 2.900l1.300-1.900M20 19.500v-5h-5"/>',
+  pencil: '<path class="f" d="M4 20l1.200-4.800L16.300 4.100a2 2 0 0 1 2.900 0l.7.7a2 2 0 0 1 0 2.900L8.800 18.800z"/><path d="M14.200 6.200l3.600 3.600"/>',
+  board: '<rect class="f" x="5" y="4.500" width="14" height="16.500" rx="2.500"/><path d="M9.500 3h5v3h-5zM8.700 13.300l2.300 2.300 4.300-4.500"/>',
+  book: '<path class="f" d="M12 6.500C10 5 7 4.500 3.500 4.700v13.500c3.500-.2 6.500.3 8.500 1.800 2-1.500 5-2 8.500-1.800V4.700C17 4.500 14 5 12 6.500z"/><path d="M12 6.500V20"/>',
+  shield: '<path class="f" d="M12 3l7.500 2.800v5.400c0 4.600-3 7.900-7.500 9.800-4.500-1.900-7.500-5.200-7.500-9.800V5.800z"/><path d="M8.700 11.700l2.400 2.400 4.300-4.500"/>',
+  compass: '<circle class="f" cx="12" cy="12" r="9"/><path d="M15.700 8.300l-2.200 5.200-5.200 2.200 2.200-5.200z"/>',
+  hammer: '<g transform="rotate(45 12 12)"><path class="f" d="M7 3.500h7c2.500 0 4.200 1.200 5 3.500l-5 .7v1.800H7z"/><path d="M10.500 9.500V22"/></g>',
+  flask: '<path class="f" d="M10 3.500v6L4.900 18.300A1.800 1.800 0 0 0 6.500 21h11a1.800 1.800 0 0 0 1.600-2.700L14 9.500v-6"/><path d="M8.500 3.500h7M7.500 14.500h9"/>' + dot(11, 17.700) + dot(14, 17.200),
+  lens: '<circle class="f" cx="10.500" cy="10.500" r="6.500"/><path d="M15.300 15.300l5.200 5.200"/>',
+  check: '<path d="M5 12.700l4.600 4.600L19.300 7.200"/>',
+  ok: '<circle class="f" cx="12" cy="12" r="9"/><path d="M8 12.300l2.800 2.800 5.300-5.500"/>',
+  alert: '<path class="f" d="M10.400 4.800a1.900 1.900 0 0 1 3.200 0l7 11.800a1.900 1.900 0 0 1-1.600 2.900H5a1.900 1.900 0 0 1-1.600-2.900z"/><path d="M12 9.300v4"/>' + dot(12, 16.300),
+  ng: '<circle class="f" cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  ban: '<circle class="f" cx="12" cy="12" r="9"/><path d="M5.800 5.800l12.400 12.400"/>',
+  ask: '<path class="f" d="M5.500 4h13A1.500 1.500 0 0 1 20 5.500v10a1.500 1.500 0 0 1-1.500 1.500H12l-4.500 4v-4h-2A1.500 1.500 0 0 1 4 15.500v-10A1.500 1.500 0 0 1 5.500 4z"/><path d="M10 8.600a2.100 2.100 0 1 1 2.900 1.900c-.6.3-.9.700-.9 1.300"/>' + dot(12, 14.200),
+  clock: '<circle class="f" cx="12" cy="12" r="9"/><path d="M12 7v5.300l3.300 2"/>',
+  copy: '<rect class="f" x="8.500" y="8.500" width="12" height="12" rx="2.500"/><path d="M15.500 5.500A2 2 0 0 0 13.500 3.500h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/>',
+  down: '<path d="M12 4v11M7.300 10.700L12 15.400l4.700-4.700M4.500 20h15"/>',
+  up: '<path d="M12 15.500V4.500M7.300 8.900L12 4.200l4.700 4.700M4.500 20h15"/>',
+  plus: '<path d="M12 5.500v13M5.500 12h13"/>',
+  trash: '<path class="f" d="M6.300 7.500l.9 11.600A1.500 1.500 0 0 0 8.700 20.500h6.600a1.500 1.500 0 0 0 1.500-1.400l.9-11.600"/><path d="M4.500 7.500h15M9.500 7.500v-3h5v3M10.500 11.500v5M13.500 11.500v5"/>',
+  undo: '<path d="M8.500 4.800L4.300 9l4.200 4.200"/><path d="M4.500 9H14a5.300 5.300 0 0 1 0 10.600h-3.500"/>',
+  spark: '<path class="f" d="M11 3.500l2 5.600 5.500 2-5.500 2-2 5.600-2-5.600-5.500-2L9 9.100z"/><path d="M19 15.500v5M16.500 18h5"/>',
+  eye: '<path class="f" d="M2.500 12S6 5.700 12 5.700 21.500 12 21.500 12 18 18.300 12 18.300 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',
+  play: '<path class="f" d="M7.500 5.600v12.800a1 1 0 0 0 1.500.9l10.300-6.400a1 1 0 0 0 0-1.800L9 4.700a1 1 0 0 0-1.500.9z"/>',
+  flag: '<path d="M6 21V4"/><path class="f" d="M6 5c4-2 7.500 2 12.500 0v8.500c-5 2-8.500-2-12.500 0z"/>',
+  bug: '<path class="f" d="M12 7.500c3 0 5 2.500 5 6.200S15 20.500 12 20.500s-5-3.100-5-6.800 2-6.200 5-6.200z"/><path d="M9.300 7.800a2.700 2.700 0 0 1 5.400 0M12 11v9.500M7 12H3.500M7.300 16.300l-3 2M17 12h3.500M16.700 16.300l3 2M9 4.800L7.700 3M15 4.800L16.300 3"/>',
+  broom: '<path d="M20 4l-7.300 7.300"/><path class="f" d="M9.700 9.300l5 5c-1.200 3.700-4.700 6-10.200 6.200.2-5.500 1.800-9.700 5.200-11.200z"/><path d="M7.700 20.200l2-3.700M4.800 17l3.500-2.200"/>',
+  brush: '<path class="f" d="M12 3.500a8.500 8.500 0 1 0 0 17c1.500 0 2.100-1 1.700-2.200-.5-1.500.3-2.600 1.900-2.600h1.900c2 0 3-1.500 3-3.600 0-5-3.800-8.600-8.500-8.600z"/>' + dot(8, 10.500) + dot(12, 7.700) + dot(16, 10.500) + dot(8.500, 14.700),
+  box: '<path class="f" d="M12 3l8 4.200v9.600L12 21l-8-4.200V7.200z"/><path d="M4.300 7.400L12 11.500l7.700-4.100M12 11.500V21M8 5.200l7.800 4.200"/>',
+  paper: '<path class="f" d="M7 3.500h7.500L19 8v11a1.500 1.500 0 0 1-1.500 1.500H7A1.500 1.500 0 0 1 5.500 19V5A1.500 1.500 0 0 1 7 3.500z"/><path d="M14 3.800V8.500h4.700"/>',
+  target: '<circle class="f" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.800"/>' + dot(12, 12),
+  scene: '<rect class="f" x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M4 16.500l4.700-4.700 3.600 3.600 2.500-2.500 5 5"/>' + dot(15.500, 9),
+  list: '<path d="M4 6.700l1.500 1.500L8.300 5M4 13.200l1.500 1.500 2.800-3.200M12 7h8M12 13.500h8M12 19.500h8"/>' + dot(6, 19.500),
+  star: '<path class="f" d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z"/>',
+  lock: '<rect class="f" x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500M12 14.500v2"/>',
+  mark: '<path class="f" d="M7 3.500h10a1 1 0 0 1 1 1v16l-6-4.300-6 4.300v-16a1 1 0 0 1 1-1z"/>',
+  date: '<rect class="f" x="4" y="5.500" width="16" height="15" rx="2.500"/><path d="M4 10.500h16M8.500 3.500v4M15.500 3.500v4"/>',
+  tag: '<path class="f" d="M4 5.500A1.500 1.500 0 0 1 5.500 4H11c.4 0 .8.200 1.100.500l7.500 7.500a1.500 1.500 0 0 1 0 2.100l-5.500 5.500a1.500 1.500 0 0 1-2.100 0l-7.500-7.500A1.500 1.500 0 0 1 4 11z"/>' + dot(8.300, 8.300),
+  term: '<rect class="f" x="3" y="4.500" width="18" height="15" rx="2.500"/><path d="M7 9.300l3 2.700-3 2.700M12.500 15h4.500"/>',
+  robot: '<rect class="f" x="4" y="8" width="16" height="12" rx="4.500"/><path d="M12 8V5M9.800 16.500h4.400"/>' + dot(12, 3.800) + dot(9, 13) + dot(15, 13),
+  person: '<circle class="f" cx="12" cy="7.500" r="4"/><path class="f" d="M4.500 20.500c0-4.200 3.200-6.700 7.500-6.700s7.500 2.500 7.500 6.700z"/>',
+  stop: '<path class="f" d="M8.300 3.500h7.400l4.800 4.800v7.400l-4.800 4.800H8.300l-4.800-4.800V8.300z"/><path d="M8 12h8"/>',
+  chip: '<rect class="f" x="6" y="6" width="12" height="12" rx="2.500"/><path d="M9.500 3v3M14.500 3v3M9.500 18v3M14.500 18v3M3 9.500h3M3 14.500h3M18 9.500h3M18 14.500h3"/>',
+  plug: '<path class="f" d="M7 8.500h10V12a5 5 0 0 1-10 0z"/><path d="M9.500 8.500v-5M14.500 8.500v-5M12 17v4"/>',
+  next: '<path d="M5 12h13M13 6.500l5.500 5.500-5.500 5.500"/>'
+};
+function iconSvg(name){ return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + "</svg>"; }
+
+/* イラストで使う色 */
+var INK = "#26345f", WHITE = "#f6f8ff", BODY = "#dde7ff", SHADE = "#b7c7ee", BELT = "#ff9f4a", GOLD = "#ffd166", PINK = "#ff9db0",
+    RED = "#ff8080", GREEN = "#6ee7a8", TEAL = "#5fd9cc", SKY = "#7cc4ff", LILAC = "#b9a5ff", SKIN = "#ffdcc0", HAIR = "#5b4664", PAPER = "#fffaf0", KNIT = "#ff9b7a", PANTS = "#5570c4";
+
+function shape(tag, attrs, inside){
+  return "<" + tag + Object.keys(attrs).map(function(k){ return " " + k + '="' + attrs[k] + '"'; }).join("") + (inside === undefined ? "/>" : ">" + inside + "</" + tag + ">");
+}
+function line(d, color, width, more){ return shape("path", Object.assign({d: d, fill: "none", stroke: color, "stroke-width": width || 3, "stroke-linecap": "round", "stroke-linejoin": "round"}, more)); }
+function fill(d, color, more){ return shape("path", Object.assign({d: d, fill: color}, more)); }
+function disc(x, y, r, color, more){ return shape("circle", Object.assign({cx: x, cy: y, r: r, fill: color}, more)); }
+function box(x, y, w, h, r, color, more){ return shape("rect", Object.assign({x: x, y: y, width: w, height: h, rx: r, fill: color}, more)); }
+function move(x, y, inside, scale, turn){
+  return shape("g", {transform: "translate(" + x + " " + y + ")" + (turn ? " rotate(" + turn + ")" : "") + (scale ? " scale(" + scale + ")" : "")}, inside);
+}
+/* アイコンを、イラストの小物として使う */
+function badge(name, x, y, r, color, ink){
+  return disc(x, y, r, color) + move(x - r * 0.66, y - r * 0.66, shape("g", {"class": "mini", color: ink || INK}, ICONS[name]), r * 0.055);
+}
+
+/* 手に持つ物。原点が手の位置 */
+var ITEMS = {
+  hammer: line("M0 6L0-22", "#c98f5a", 5) + box(-13, -32, 26, 12, 4, "#8fa3d1") + box(-13, -32, 9, 12, 4, "#6f84b8"),
+  flask: fill("M-5-26h10v9l8 15a4 4 0 0 1-3.500 6h-19a4 4 0 0 1-3.500-6l8-15z", "#e9f3ff") + fill("M-9.500-6h19l3.500 5a4 4 0 0 1-3.500 5h-19a4 4 0 0 1-3.500-5z", GREEN) + line("M-7-26h14", SHADE, 3) + disc(-2, -9, 1.800, GREEN) + disc(4, -12, 1.300, GREEN),
+  lens: line("M0 4L6-9", "#c98f5a", 5) + disc(11, -20, 12, "#cfe6ff", {"fill-opacity": 0.75, stroke: LILAC, "stroke-width": 4}) + line("M5-23q2-5 7-5", WHITE, 2.500),
+  board: box(-12, -30, 28, 36, 4, "#c98f5a") + box(-8, -25, 20, 28, 2, PAPER) + box(-4, -33, 12, 7, 3, SHADE) + line("M-4-15l3 3 6-6M-4-5l3 3 6-6", "#2fae72", 2.600),
+  pencil: move(0, 0, box(-3.500, -26, 7, 24, 1, GOLD) + box(-3.500, -30, 7, 6, 3, PINK) + fill("M-3.500-2h7L0 6z", "#ffe6c2") + fill("M-1.300 3h2.600L0 6z", INK), 0, 25),
+  flag: line("M0 8L0-34", "#c98f5a", 4) + fill("M1-34q9-5 16 0t12 0v17q-6 4-13 0t-15 0z", GREEN) + line("M8-26l3.500 3.500 6.500-6", WHITE, 3),
+  paper: box(-13, -22, 26, 32, 3, PAPER) + line("M-7-14h14M-7-7h14M-7 0h8", "#c7cfe2", 2.500),
+  book: fill("M0-14q-9-5-19-3v22q10-2 19 3 9-5 19-3v-22q-10-2-19 3z", PAPER) + line("M0-14v22", SHADE, 2) + line("M-14-9h8M-14-3h8M6-9h8M6-3h8", "#c7cfe2", 2),
+  shield: fill("M0-26l16 6v12q0 13-16 20-16-7-16-20v-12z", SKY) + line("M-7-8l5 5 9-10", WHITE, 4)
+};
+
+/* ロボット（120×130）。安全ベルト（ハーネス）を着けている。
+   o は {color: 目印の色, mood: 表情, left / right: 腕の形, item: 右手の物, extra: 上に重ねる絵} */
+function robot(o){
+  var c = o.color || GOLD, mood = o.mood || "smile", cyan = "#9deeff";
+  function eye(x, y, rx, ry){ return shape("ellipse", {cx: x, cy: y, rx: rx, ry: ry, fill: cyan}) + disc(x + 1.500, y - 2, 1.300, "#ffffff"); }
+  var both = function(rx, ry, dx, dy){ return shape("g", {"class": "blink"}, eye(47 + (dx || 0), 47 + (dy || 0), rx, ry) + eye(73 + (dx || 0), 47 + (dy || 0), rx, ry)); };
+  var smile = line("M55 54.500q5 4 10 0", cyan, 2.600), sad = line("M55 58q5-4.500 10 0", cyan, 2.600), flat = line("M56 56h8", cyan, 2.600);
+  var FACE = {
+    smile: both(4.400, 5.800) + smile,
+    joy: line("M41 49q6-9 12 0M67 49q6-9 12 0", cyan, 3.400) + fill("M53.500 53.500h13q-.5 8-6.500 8t-6.500-8z", PINK),
+    think: both(4.200, 5.400, 2, -2.500) + flat + line("M66 37q6-4 12-1", cyan, 2.400),
+    sad: both(4, 5, 0, 1.500) + sad + line("M40 41l10-4M80 41l-10-4", cyan, 2.400),
+    sleep: line("M41 47q6 5 12 0M67 47q6 5 12 0", cyan, 3) + shape("ellipse", {cx: 60, cy: 56, rx: 2.600, ry: 3, fill: cyan}),
+    alert: both(5.800, 7) + shape("ellipse", {cx: 60, cy: 58, rx: 3, ry: 3.400, fill: cyan}),
+    work: both(4.400, 4.800, 1.500, 1.500) + smile + line("M41 38.500h10M69 38.500h10", cyan, 2.400)
+  };
+  var ARM = {down: ["M42 84q-10 3-11 14", 31, 98], up: ["M42 85q-19 1-29-15", 11, 67], out: ["M42 84q-10 6-19 1", 23, 85], chin: ["M44 90q-13 4-8-12", 37, 74], hold: ["M42 84q-13 5-17-5", 25, 79], read: ["M42 84q-10 3-7 11", 36, 96]};
+  function arm(side, kind){
+    var a = ARM[kind || "down"], g = line(a[0], a === ARM.chin ? SHADE : BODY, 8.500) + disc(a[1], a[2], 6, c);
+    return side === "left" ? g : shape("g", {transform: "translate(120 0) scale(-1 1)"}, g);
+  }
+  var hand = ARM[o.right || "down"], item = o.item ? move(120 - hand[1], hand[2], ITEMS[o.item]) : "", front = o.right === "chin";
+  return (o.still ? "" : shape("ellipse", {cx: 60, cy: 122, rx: 27, ry: 4, fill: "#000000", "fill-opacity": 0.25})) +
+    line("M52 104v10M68 104v10", SHADE, 9) + box(42, 111, 17, 9, 4.500, c) + box(61, 111, 17, 9, 4.500, c) +
+    arm("left", o.left) +
+    box(39, 72, 42, 36, 15, BODY) + line("M46 75L60 92 74 75", BELT, 5) + line("M41.500 95h37", BELT, 6) + disc(60, 94, 5.500, GOLD) + disc(60, 94, 2.200, BELT) +
+    (front ? "" : arm("right", o.right)) +
+    line("M60 20v-8", SHADE, 4) + disc(60, 9, 5, c, {"class": "glow"}) +
+    box(15, 37, 12, 21, 6, c) + box(93, 37, 12, 21, 6, c) +
+    box(20, 18, 80, 58, 27, WHITE) + box(30, 28, 60, 38, 18, INK) + FACE[mood] +
+    disc(38.500, 56, 3.400, PINK, {"fill-opacity": 0.85}) + disc(81.500, 56, 3.400, PINK, {"fill-opacity": 0.85}) +
+    (front ? arm("right", o.right) : "") + item + (o.extra || "");
+}
+
+/* 要件を書き、最後に確かめる人（120×130） */
+function person(o){
+  var ARM = {down: ["M43 84q-9 4-10 14", 33, 98], hold: ["M43 84q-13 5-15-4", 28, 80], up: ["M43 84q-14-3-16-19", 27, 65], out: ["M43 84q-10 6-18 1", 25, 85]};
+  function arm(side, kind){
+    var a = ARM[kind || "down"], g = disc(a[1], a[2], 5.500, SKIN) + line(a[0], KNIT, 9);
+    return side === "left" ? g : shape("g", {transform: "translate(120 0) scale(-1 1)"}, g);
+  }
+  var hand = ARM[o.right || "down"], item = o.item ? move(120 - hand[1], hand[2], ITEMS[o.item]) : "";
+  var eyes = o.mood === "joy" ? line("M46 49q4-6 8 0M66 49q4-6 8 0", HAIR, 3) :
+    shape("g", {"class": "blink"}, shape("ellipse", {cx: 50, cy: 49, rx: 3, ry: 4, fill: HAIR}) + shape("ellipse", {cx: 70, cy: 49, rx: 3, ry: 4, fill: HAIR}));
+  return (o.still ? "" : shape("ellipse", {cx: 60, cy: 122, rx: 25, ry: 4, fill: "#000000", "fill-opacity": 0.25})) +
+    line("M53 102v13M67 102v13", PANTS, 10) + box(44, 112, 15, 8, 4, HAIR) + box(61, 112, 15, 8, 4, HAIR) +
+    arm("left", o.left) + box(41, 72, 38, 36, 14, KNIT) + line("M52 74q8 7 16 0", WHITE, 4) + arm("right", o.right) +
+    fill("M31 50C27 26 42 13 60 13s33 13 29 37q-1 12-7 17H38q-6-5-7-17z", HAIR) + disc(35, 51, 5, SKIN) + disc(85, 51, 5, SKIN) +
+    fill("M36 44q0 31 24 31t24-31q-3-13-24-13T36 44z", SKIN) + fill("M34 46q2-13 13-17 12 9 38 10 1 3 1 8-3-6-9-7-21 1-34-5-6 3-9 11z", HAIR) +
+    eyes + line("M55 58q5 4 10 0", "#c96a5a", 2.600) + disc(43, 57, 3.600, PINK, {"fill-opacity": 0.75}) + disc(77, 57, 3.600, PINK, {"fill-opacity": 0.75}) +
+    item + (o.extra || "");
+}
+
+/* 場面の小物 */
+function bubble(text, x, y, color){
+  return fill("M" + (x - 15) + " " + (y - 14) + "h30a7 7 0 0 1 7 7v12a7 7 0 0 1-7 7h-19l-9 8 1-8h-3a7 7 0 0 1-7-7v-12a7 7 0 0 1 7-7z", color || WHITE) + disc(x, y + 7, 2.200, INK) +
+    line(text === "?" ? "M" + (x - 4) + " " + (y - 5) + "a4.300 4.300 0 1 1 6 4c-1.600.7-2 1.500-2 3" : "M" + x + " " + (y - 8) + "v9", INK, 3.300);
+}
+function confetti(list){
+  return list.map(function(p, i){ var c = [GOLD, PINK, SKY, GREEN, LILAC, BELT][i % 6];
+    return i % 3 ? box(p[0], p[1], 5, 9, 1.500, c, {transform: "rotate(" + (i * 47 % 90 - 45) + " " + p[0] + " " + p[1] + ")"}) : disc(p[0], p[1], 3, c); }).join("");
+}
+function twinkle(x, y, r, color){ return fill("M" + x + " " + (y - r) + "q" + r * 0.18 + " " + r * 0.82 + " " + r + " " + r + "-" + r * 0.82 + " " + r * 0.18 + "-" + r + " " + r + "-" + r * 0.18 + "-" + r * 0.82 + "-" + r + "-" + r + " " + r * 0.82 + "-" + r * 0.18 + " " + r + "-" + r + "z", color || GOLD, {"class": "glow"}); }
+
+/* 場面。{box: 大きさ, draw: 中身}。使うときに描く */
+var PICTURES = {
+  hero: {box: "0 0 470 230", draw: function(){
+    function arrow(x, y, turn){ return move(x, y, line("M-5-6L4 0l-9 6", "#6f93e6", 4.500), 0, turn); }
+    return shape("ellipse", {cx: 300, cy: 207, rx: 150, ry: 13, fill: "#000000", "fill-opacity": 0.18}) +
+      shape("ellipse", {cx: 300, cy: 116, rx: 138, ry: 84, fill: "none", stroke: "#4b6fc0", "stroke-width": 5, "stroke-dasharray": "3 13", "stroke-linecap": "round", "class": "run"}) +
+      arrow(300, 32, 0) + arrow(438, 116, 90) + arrow(300, 200, 180) + arrow(162, 116, 270) +
+      twinkle(140, 36, 9) + twinkle(452, 40, 7, SKY) + twinkle(28, 40, 6, PINK) +
+      move(240, 46, robot({mood: "joy", left: "down", right: "up", still: true})) +
+      move(10, 60, person({left: "hold", right: "up", extra: move(24, 88, ITEMS.paper)}), 1.150) +
+      line("M117 135C146 150 240 154 300 140", BELT, 4) + disc(117, 135, 6.500, SKIN) + disc(300, 140, 4, BELT) +
+      badge("hammer", 196, 58, 25, BELT) + badge("flask", 404, 58, 25, GREEN) + badge("lens", 404, 174, 25, LILAC) + badge("board", 204, 179, 25, SKY);
+  }},
+  fill: {box: "0 0 130 130", draw: function(){
+    return shape("ellipse", {cx: 62, cy: 120, rx: 38, ry: 4.500, fill: "#000000", "fill-opacity": 0.25}) + move(60, 64, box(-36, -50, 68, 100, 8, PAPER) + line("M-24-34h34M-24-20h44", "#c7cfe2", 5) +
+      box(-26, -8, 48, 20, 7, GOLD) + line("M-18-3q-4 0-3 3 0 2-3 2 3 0 3 2-1 3 3 3M14-3q4 0 3 3 0 2 3 2-3 0-3 2 1 3-3 3", INK, 2.200) + disc(-8, 2, 2, INK) + disc(-2, 2, 2, INK) + disc(4, 2, 2, INK) + line("M-24 24h44M-24 37h26", "#c7cfe2", 5), 0, -5) +
+      move(96, 76, ITEMS.pencil, 1.700);
+  }},
+  trust: {box: "0 0 130 130", draw: function(){
+    return shape("ellipse", {cx: 62, cy: 116, rx: 46, ry: 4.500, fill: "#000000", "fill-opacity": 0.25}) + fill("M14 34a8 8 0 0 1 8-8h24l10 12h46a8 8 0 0 1 8 8v58a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8z", "#e8a63f") + box(22, 32, 80, 40, 5, PAPER) +
+      fill("M10 54a7 7 0 0 1 7-7h90a7 7 0 0 1 7 8l-6 50a8 8 0 0 1-8 7H24a8 8 0 0 1-8-7z", GOLD) + move(62, 80, ITEMS.shield, 1.050) + twinkle(112, 22, 8) + twinkle(20, 14, 5, SKY);
+  }},
+  base: {box: "0 0 130 130", draw: function(){
+    function block(x, y, color, ic){ return box(x, y, 32, 32, 7, color) + move(x + 6, y + 6, shape("g", {"class": "mini", color: INK}, ICONS[ic]), 0.830); }
+    return move(48, 32, robot({mood: "joy", left: "up", right: "down"}), 0.730) + shape("ellipse", {cx: 36, cy: 121, rx: 36, ry: 4, fill: "#000000", "fill-opacity": 0.25}) +
+      block(2, 88, SKY, "term") + block(36, 88, GREEN, "flask") + block(14, 54, PINK, "check");
+  }},
+  write: {box: "0 0 130 130", draw: function(){ return move(6, 0, person({left: "hold", right: "hold", item: "pencil", extra: move(22, 88, ITEMS.paper, 1.150)})); }},
+  loop: {box: "0 0 130 130", draw: function(){
+    return line("M22 98A56 56 0 0 1 24 30M108 30a56 56 0 0 1 2 66", SKY, 6) + line("M10 34l15-5 4 15M122 92l-14 5-5-14", SKY, 6) + move(17, 14, robot({mood: "work", left: "out", right: "out"}), 0.800);
+  }},
+  look: {box: "0 0 130 130", draw: function(){ return move(6, 0, person({left: "hold", right: "hold", item: "lens", extra: move(22, 88, box(-14, -24, 28, 36, 4, PAPER) + line("M-3-15h10M-3 1h10", "#c7cfe2", 3) + line("M-9-15h3M-7.500-16.500v3", "#2fae72", 2.400) + line("M-3-7h10", "#2fae72", 3) + line("M-9 1h3", "#e0605f", 2.400), 1.150)})); }},
+  safe: {box: "0 0 130 130", draw: function(){ return robot({left: "read", right: "read", extra: move(60, 98, ITEMS.shield, 1.050)}); }},
+  open: {box: "0 0 200 160", draw: function(){
+    return shape("ellipse", {cx: 100, cy: 150, rx: 74, ry: 6, fill: "#000000", "fill-opacity": 0.25}) + fill("M24 62a9 9 0 0 1 9-9h34l12 13h88a9 9 0 0 1 9 9v64a9 9 0 0 1-9 9H33a9 9 0 0 1-9-9z", "#e8a63f") +
+      move(132, 60, box(-16, -30, 40, 56, 5, PAPER) + line("M-8-18h24M-8-6h24", "#c7cfe2", 4), 0, 9) + move(38, 22, robot({mood: "joy", left: "up", right: "up", still: true})) +
+      fill("M16 94a8 8 0 0 1 8-8h152a8 8 0 0 1 8 9l-7 46a9 9 0 0 1-9 7H32a9 9 0 0 1-9-7z", GOLD) + line("M84 118h32", "#e8a63f", 6) + twinkle(22, 34, 8) + twinkle(180, 26, 7, SKY);
+  }},
+  allow: {box: "0 0 130 130", draw: function(){ return robot({color: GREEN, mood: "joy", left: "up", extra: badge("check", 106, 18, 15, GREEN)}); }},
+  ask: {box: "0 0 130 130", draw: function(){ return robot({color: GOLD, right: "up", extra: bubble("?", 105, 16)}); }},
+  deny: {box: "0 0 130 130", draw: function(){
+    return robot({color: RED, mood: "alert", extra: line("M10 82v38M110 82v38", SHADE, 6) + box(2, 82, 116, 16, 6, WHITE) + fill("M14 82h14l-10 16H8a6 6 0 0 1-2-1zM42 82h14L46 98H32zM70 82h14L74 98H60zM98 82h14l-10 16H88z", RED) + badge("ban", 106, 18, 15, RED)});
+  }},
+  implementer: {box: "0 0 130 130", draw: function(){ return robot({color: BELT, mood: "work", right: "hold", item: "hammer"}); }},
+  tester: {box: "0 0 130 130", draw: function(){ return robot({color: GREEN, right: "hold", item: "flask"}); }},
+  reviewer: {box: "0 0 130 130", draw: function(){ return robot({color: LILAC, mood: "think", right: "hold", item: "lens"}); }},
+  verifier: {box: "0 0 130 130", draw: function(){ return robot({color: SKY, right: "hold", item: "board"}); }},
+  leader: {box: "0 0 130 130", draw: function(){ return robot({right: "hold", item: "flag", left: "out"}); }},
+  smile: {box: "0 0 130 130", draw: function(){ return robot({left: "down", right: "up"}); }},
+  success: {box: "0 0 130 130", draw: function(){ return robot({mood: "joy", left: "up", right: "up", extra: confetti([[8, 30], [16, 12], [30, 4], [92, 6], [108, 16], [116, 36], [6, 50], [120, 54]])}); }},
+  failure: {box: "0 0 130 130", draw: function(){ return robot({mood: "sad", extra: move(82, 26, box(-9, -4, 18, 8, 3.500, "#ffd9b0") + box(-3.500, -4, 7, 8, 0, "#f3bd86"), 0, 35) + fill("M104 22q6 8 0 12-6-4 0-12z", SKY)}); }},
+  stopped: {box: "0 0 130 130", draw: function(){ return robot({mood: "sleep", extra: line("M100 22h9l-9 11h9", SKY, 3) + line("M114 6h7l-7 8h7", SKY, 2.600)}); }},
+  running: {box: "0 0 130 130", draw: function(){ return robot({mood: "work", left: "out", right: "hold", item: "hammer", extra: twinkle(112, 40, 7) + twinkle(118, 62, 5, WHITE)}); }},
+  check: {box: "0 0 130 130", draw: function(){ return robot({mood: "alert", left: "up", extra: bubble("!", 105, 16, GOLD)}); }},
+  doubt: {box: "0 0 130 130", draw: function(){ return robot({mood: "think", right: "chin", extra: bubble("?", 105, 16)}); }},
+  search: {box: "0 0 130 130", draw: function(){ return robot({left: "down", right: "hold", item: "lens"}); }},
+  reader: {box: "0 0 130 130", draw: function(){ return robot({left: "read", right: "read", extra: move(60, 94, ITEMS.book, 1.250) + disc(35, 98, 6, GOLD) + disc(85, 98, 6, GOLD)}); }}
+};
+function pictureSvg(name){ var p = PICTURES[name]; return '<svg viewBox="' + p.box + '" aria-hidden="true">' + p.draw() + "</svg>"; }
+/* ---------- 絵（ここまで） ---------- */
+
+/* 絵を、画面の部品にする。HTML に data-ic / data-pic と書いた所には、ここで入れる */
+function icon(name, cls){ var s = document.createElement("i"); s.className = "ic" + (cls ? " " + cls : ""); s.innerHTML = iconSvg(name); return s; }
+function pic(name){ var s = document.createElement("i"); s.className = "pic"; s.innerHTML = pictureSvg(name); return s; }
+document.querySelectorAll("[data-ic]").forEach(function(s){ s.classList.add("ic"); s.innerHTML = iconSvg(s.dataset.ic); });
+document.querySelectorAll("[data-pic]").forEach(function(s){ s.classList.add("pic"); s.innerHTML = pictureSvg(s.dataset.pic); });
+/* ブラウザのタブに出す絵も、ロボットの顔にする */
+(function(){
+  var face = pic("smile").firstChild, tab = document.createElement("link");
+  face.innerHTML = robot({still: true}); face.setAttribute("viewBox", "8 -4 104 86");
+  tab.rel = "icon"; tab.type = "image/svg+xml"; tab.href = "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(face));
+  document.head.appendChild(tab);
+})();
 
 /* ---------- タブ ---------- */
 var tabs = [].slice.call(document.querySelectorAll("[data-tab]"));
@@ -710,21 +1051,21 @@ document.querySelectorAll(".form label:not([for])").forEach(function(l){
 
 /* ---------- フロー図 ---------- */
 var steps = [
-  {icon:"📝", name:"要件を書く", who:"人間", cls:"human",
+  {icon:"pencil", pic:"write", name:"要件を書く", who:"人間", cls:"pink",
    detail:"人間が要件ファイル（requirements/xxx.md）を書きます。目的・スコープ・非スコープ・受け入れ条件・制約を明記します。特に受け入れ条件は「達成した」と判定できる検証可能な形で書くのが重要です。「要件を作る」タブで生成できます。"},
-  {icon:"🧭", name:"準備", who:"メイン（進行役）", cls:"",
+  {icon:"compass", pic:"leader", name:"準備", who:"メイン（進行役）", cls:"gold",
    detail:"要件を読み受け入れ条件をチェックリスト化。要件ファイル以外に未コミットの変更が無いか確認し、作業ブランチ harness/<要件ID> を作成して要件ファイルをコミット。変更前にテストを実行してベースライン（合格／失敗／未整備）を記録します。"},
-  {icon:"🛠", name:"実装", who:"implementer", cls:"",
+  {icon:"hammer", pic:"implementer", name:"実装", who:"implementer", cls:"orange",
    detail:"実装担当サブエージェントがスコープ内だけを実装します。テストを弱めること、要件に無い機能追加は禁止。仕様判断が必要な点は報告に挙げます。"},
-  {icon:"🧪", name:"テスト", who:"tester", cls:"",
+  {icon:"flask", pic:"tester", name:"テスト", who:"tester", cls:"green",
    detail:"テスト担当がテスト・lint・型検査を全て実行。受け入れ条件に対応するテストが無ければ追加します。実装コードは直さず、失敗原因の切り分けまでを行います。終わるたびに、ここまでの変更を作業ブランチにコミットします。"},
-  {icon:"🔍", name:"レビュー", who:"reviewer", cls:"",
+  {icon:"lens", pic:"reviewer", name:"レビュー", who:"reviewer", cls:"lilac",
    detail:"読み取り専用のレビュー担当が差分を確認し、バグ・要件逸脱・セキュリティ問題を重大度（高／中／低）付きで指摘します。高・中は修正必須です。"},
-  {icon:"✅", name:"要件照合", who:"requirements-verifier", cls:"",
+  {icon:"board", pic:"verifier", name:"要件照合", who:"requirements-verifier", cls:"sky",
    detail:"読み取り専用の照合担当が、受け入れ条件を1つずつ証拠付きで判定します。証拠が無ければ「達成」にせず「判定不能」とします。検証を「手動:」と書いた条件は「人間の確認待ち」とし、最終報告で確認を頼みます。実装者の自己申告に依存しないための独立チェックです。"},
-  {icon:"🔁", name:"修正ループ", who:"メイン（進行役）", cls:"",
+  {icon:"loop", pic:"loop", name:"修正ループ", who:"メイン（進行役）", cls:"gold",
    detail:"テスト失敗・レビュー指摘（高・中）・照合NGがあれば、具体的な内容を implementer に渡して修正し、再びテストから回します。最大5反復、同じ失敗が3回続いたら停止して報告します。"},
-  {icon:"🛑", name:"プッシュ手前で停止", who:"人間が最終確認", cls:"stop",
+  {icon:"stop", pic:"look", name:"プッシュ手前で停止", who:"人間が最終確認", cls:"red",
    detail:"全て通過したら、残りの変更をコミットして最終報告を出します。git push は絶対にしません（指示・権限設定・hook・プッシュ先の無効化の4層で禁止）。人間が diff を確認してから自分でプッシュします。"}
 ];
 
@@ -735,25 +1076,18 @@ function showStep(i){
   var s = steps[i];
   var nodes = flow.querySelectorAll(".step");
   for (var j=0;j<nodes.length;j++) nodes[j].classList.toggle("active", j===i);
-  detail.innerHTML = "";
-  var tag = document.createElement("span"); tag.className="tag"; tag.textContent = "担当: " + s.who;
-  var h = document.createElement("h3"); h.textContent = s.icon + " " + s.name;
-  var p = document.createElement("p"); p.style.margin="0"; p.style.color="var(--muted)";
-  p.textContent = s.detail;
-  detail.appendChild(tag); detail.appendChild(h); detail.appendChild(p);
+  detail.innerHTML = ""; detail.className = s.cls;
+  var box = el("div");
+  box.appendChild(el("span", "tag", "担当: " + s.who)); box.appendChild(el("h3", "", s.name)); box.appendChild(el("p", "", s.detail));
+  detail.appendChild(pic(s.pic)); detail.appendChild(box);
 }
 
 steps.forEach(function(s, i){
   if (i>0){
-    var a = document.createElement("div"); a.className="arrow"; a.textContent="→";
-    flow.appendChild(a);
+    var a = el("div", "arrow"); a.appendChild(icon("next")); flow.appendChild(a);
   }
-  var d = document.createElement("button"); d.type = "button";
-  d.className = "step" + (s.cls ? " " + s.cls : "");
-  d.innerHTML = '<span class="icon"></span><span class="name"></span><br><span class="who"></span>';
-  d.querySelector(".icon").textContent = s.icon;
-  d.querySelector(".name").textContent = s.name;
-  d.querySelector(".who").textContent = s.who;
+  var d = el("button", "step " + s.cls); d.type = "button";
+  d.appendChild(icon(s.icon, "round")); d.appendChild(el("span", "name", s.name)); d.appendChild(el("span", "who", s.who));
   d.addEventListener("click", function(){ showStep(i); });
   flow.appendChild(d);
 });
@@ -1719,9 +2053,15 @@ function el(tag, cls, text){
   if (text !== undefined) e.textContent = text;
   return e;
 }
-function button(text, onclick, cls){
-  var b = el("button", cls || "secondary small", text); b.type = "button"; b.addEventListener("click", onclick); return b;
+function button(text, onclick, cls, ic){
+  var b = el("button", cls || "secondary small"); b.type = "button"; b.addEventListener("click", onclick);
+  if (ic) b.appendChild(icon(ic));
+  b.appendChild(document.createTextNode(text)); return b;
 }
+/* アイコン付きの文字 */
+function mark(tag, cls, ic, text){ var e = el(tag, cls); e.appendChild(icon(ic)); e.appendChild(document.createTextNode(text)); return e; }
+/* まだ何も無い所に出す、絵と説明 */
+function empty(picture, text){ var e = el("div", "empty"); e.appendChild(pic(picture)); e.appendChild(el("p", "", text)); return e; }
 function say(id, text, warn){ var m = byId(id); m.classList.toggle("warn", !!warn); m.textContent = text; }
 /* 表。cells の中身は、文字か、画面の部品。1列目の色は color が決める */
 function makeTable(head, rows, color){
@@ -1744,7 +2084,7 @@ function makeCommand(text, label){
   var box = el("div"), row = el("div", "cmd"), t = el("input"), m = el("span", "msg"), n = ++cmdCount;
   t.type = "text"; t.readOnly = true; t.value = text; t.id = "cmd" + n; m.id = "cmdMsg" + n;
   if (label){ var l = el("label", "", label); l.htmlFor = t.id; box.appendChild(l); } else t.setAttribute("aria-label", "コマンド");
-  var b = button("コピー", function(){ copyText(text, t.id, m.id); }); b.setAttribute("aria-label", (label || text) + " をコピー");
+  var b = button("コピー", function(){ copyText(text, t.id, m.id); }, "", "copy"); b.setAttribute("aria-label", (label || text) + " をコピー");
   row.appendChild(t); row.appendChild(b); box.appendChild(row); box.appendChild(m);
   return box;
 }
@@ -1795,9 +2135,7 @@ function addCrit(cond, verify, checked){
   c.placeholder = "条件（例: Spaceキーで一時停止／再開できる）"; c.value = cond || "";
   var v = document.createElement("input"); v.type="text"; v.className="crit-verify";
   v.placeholder = "検証（例: テスト pause_toggle が通る）"; v.value = verify || "";
-  var del = document.createElement("button"); del.type="button";
-  del.className="secondary small"; del.textContent="削除";
-  del.addEventListener("click", function(){ row.remove(); reqChanged(); });
+  var del = button("削除", function(){ row.remove(); reqChanged(); }, "", "trash");
   row.appendChild(chk); row.appendChild(c); row.appendChild(v); row.appendChild(del);
   critList.appendChild(row);
 }
@@ -1924,13 +2262,18 @@ window.addEventListener("storage", function(ev){
 });
 
 /* ---------- ひな型と、要件ファイルの読み込み ---------- */
-TEMPLATES.forEach(function(t){ var o = el("option", "", t.name); o.value = t.key; byId("tmplPick").appendChild(o); });
-byId("tmplPick").value = "add";
-document.getElementById("tmplBtn").addEventListener("click", function(){
-  var t = TEMPLATES.filter(function(x){ return x.key === byId("tmplPick").value; })[0];
+/* 形ごとのアイコンと色 */
+var SHAPES = {add: ["spark", "gold"], fix: ["bug", "red"], tidy: ["broom", "teal"], look: ["brush", "pink"], lib: ["box", "orange"], test: ["flask", "green"], blank: ["paper", "sky"]};
+function startDraft(t){
   openDraft(newDraftId(), fillTemplate(t.key, JSON.parse(EMPTY_REQ), todayStr(), project ? project.view.test : ""));
   say("loadMsg", t.fields ? "「" + t.name + "」の形で始めました。{{...}} を書き換えてください。下のチェックの指摘を押すと、次の場所へ移ります。" + (t.note || "") : "白紙から始めました");
   goToField("fTitle");
+}
+/* 白紙は、選ぶカードの最後に置く */
+TEMPLATES.slice(1).concat(TEMPLATES[0]).forEach(function(t){
+  /* 折り返してよい所（助詞と中黒の後）に、幅の無い空白を入れる */
+  var b = button(t.name.replace(/[をにの・]/g, "$&\u200b"), function(){ startDraft(t); }, SHAPES[t.key][1]); b.dataset.tmpl = t.key; b.insertBefore(icon(SHAPES[t.key][0], "round"), b.firstChild);
+  byId("tmplCards").appendChild(b);
 });
 function applyLoadedRequirement(md, sourceLabel){
   if (!md.trim()){ say("loadMsg", "読み込む内容がありません。ファイルを選ぶか貼り付けてください。", true); return; }
@@ -1970,15 +2313,17 @@ function goToField(at){
 }
 function showChecks(){
   var list = document.getElementById("reqChecks"); list.innerHTML = "";
-  function add(cls, mark, text, at){
-    var li = el("li", cls); li.appendChild(el("b", "", mark));
+  function add(cls, ic, name, text, at){
+    var li = el("li", cls); li.appendChild(mark("b", "", ic, name));
     li.appendChild(at ? button(text, function(){ goToField(at); }, "link") : el("span", "", text)); list.appendChild(li);
   }
-  if (JSON.stringify(snapshotReq()) === EMPTY_REQ){ add("", "入力待ち", "書き始めると、書き忘れやあいまいな条件をここで知らせます。"); return; }
-  var found = checkRequirement(snapshotReq());
+  /* ロボットの表情も、チェックの結果に合わせる */
+  function face(name){ var f = byId("checkFace"); if (f.dataset.now !== name){ f.dataset.now = name; f.innerHTML = ""; f.appendChild(pic(name)); } }
+  if (JSON.stringify(snapshotReq()) === EMPTY_REQ){ face("smile"); add("", "pencil", "入力待ち", "書き始めると、書き忘れやあいまいな条件をここで知らせます。"); return; }
+  var found = checkRequirement(snapshotReq()); face(found.length ? "doubt" : "success");
   found.sort(function(a, b){ return (a.level === "ng" ? 0 : 1) - (b.level === "ng" ? 0 : 1); });
-  found.forEach(function(f){ add(f.level, f.level === "ng" ? "要修正" : "注意", f.text, f.at); });
-  if (!found.length) add("ok", "OK", "書き忘れは見つかりませんでした。内容が正しいかは、自分で確かめてください。");
+  found.forEach(function(f){ add(f.level, f.level === "ng" ? "ng" : "alert", f.level === "ng" ? "要修正" : "注意", f.text, f.at); });
+  if (!found.length) add("ok", "ok", "OK", "書き忘れは見つかりませんでした。内容が正しいかは、自分で確かめてください。");
 }
 /* 書き終えた ID。ひな型の「日付-add-」のように途中のものは、空にする */
 function readyId(){ var id = val("fId"); return validId(id) && !/[-_]$/.test(id) ? id : ""; }
@@ -1997,7 +2342,7 @@ function showPlaced(){
   var state = !file ? ["warn", "未配置", path + " は、まだありません。ダウンロードして、" + project.name + " の requirements に置いてください。"] :
     sameRequirement(file.text, snapshotReq()) ? ["ok", "OK", path + " に、同じ内容のファイルがあります。"] :
     ["warn", "違い", path + " の内容が、フォームと違います。どちらが新しいかを確かめてください。"];
-  var li = el("li", state[0]); li.appendChild(el("b", "", state[1])); li.appendChild(el("span", "", state[2])); list.appendChild(li);
+  var li = el("li", state[0]); li.appendChild(mark("b", "", state[0] === "ok" ? "ok" : "alert", state[1])); li.appendChild(el("span", "", state[2])); list.appendChild(li);
 }
 function reqChanged(){
   /* 生成済みの出力が、フォームより古いまま残らないようにする */
@@ -2005,7 +2350,7 @@ function reqChanged(){
   saveDraft(); showDrafts(); showChecks(); showCommands();
 }
 document.getElementById("reqForm").addEventListener("input", function(ev){
-  if (/^(reqPaste|reqFile|output|tmplPick|draftPick)$/.test(ev.target.id)) return;
+  if (/^(reqPaste|reqFile|output|draftPick)$/.test(ev.target.id)) return;
   clearTimeout(saveTimer); saveTimer = setTimeout(reqChanged, 300);
 });
 window.addEventListener("pagehide", saveDraft);
@@ -2092,7 +2437,8 @@ document.getElementById("histDlBtn").addEventListener("click", function(){
 /* ---------- 権限: コマンドの判定 ---------- */
 /* 読み込んだ設定。texts[0] が settings.json で、2つ目があれば settings.local.json */
 var settings = {texts: [], perm: null, own: false};
-var JUDGED = {allow: ["allow", "確認なしで動く"], ask: ["ask", "確認が出る"], deny: ["deny", "禁止"], unknown: ["ask", "判定できない"]};
+/* 色、文字、アイコン */
+var JUDGED = {allow: ["allow", "確認なしで動く", "ok"], ask: ["ask", "確認が出る", "ask"], deny: ["deny", "禁止", "ban"], unknown: ["ask", "判定できない", "alert"]};
 
 function takeSettings(texts, from, own){
   var perm = readSettings(texts);
@@ -2111,14 +2457,14 @@ function showJudge(){
   function why(j){ var s = el("span", "", j.why); if (j.rule){ s.appendChild(document.createElement("br")); s.appendChild(el("code", "", j.rule)); } return s; }
   var table = makeTable(["モード", "判定", "理由"], [["対話モード", normal], ["無人モード", loop]].map(function(m, i){
     /* 無人モードには答える人がいないので、確認が要る操作は拒否される */
-    var mark = i && m[1].result === "ask" ? ["deny", "拒否される"] : JUDGED[m[1].result];
-    return [m[0], el("strong", mark[0], mark[1]), why(i && m[1].result === "ask" ? {why: "確認に答える人がいないため。" + m[1].why, rule: m[1].rule} : m[1])];
+    var j = i && m[1].result === "ask" ? ["deny", "拒否される", "ban"] : JUDGED[m[1].result];
+    return [m[0], mark("strong", j[0], j[2], j[1]), why(i && m[1].result === "ask" ? {why: "確認に答える人がいないため。" + m[1].why, rule: m[1].rule} : m[1])];
   }));
   table.style.marginTop = "14px"; view.appendChild(table);
   if (normal.parts.length > 1){
     var d = el("details"), ul = el("ul"); d.appendChild(el("summary", "", "コマンドを分けて判定した内訳"));
     normal.parts.forEach(function(p){
-      var li = el("li"); li.appendChild(el("strong", JUDGED[p.result][0], JUDGED[p.result][1])); li.appendChild(document.createTextNode(" "));
+      var li = el("li"); li.appendChild(mark("strong", JUDGED[p.result][0], JUDGED[p.result][2], JUDGED[p.result][1])); li.appendChild(document.createTextNode(" "));
       li.appendChild(el("code", "", p.text)); li.appendChild(el("span", "small-text", p.why)); ul.appendChild(li);
     });
     d.appendChild(ul); view.appendChild(d);
@@ -2126,7 +2472,7 @@ function showJudge(){
   var row = el("div", "btnrow"); row.style.marginTop = "12px";
   /* 分けて判定した場合は、許可されていない最初のコマンドから作る */
   var part = normal.parts.filter(function(p){ return p.result !== "allow"; })[0] || normal.parts[0] || {};
-  row.appendChild(button("これに合うルールを、下のフォームに入れる", function(){ fillRule(tool, part.text || target); }));
+  row.appendChild(button("これに合うルールを、下のフォームに入れる", function(){ fillRule(tool, part.text || target); }, "", "plus"));
   view.appendChild(row);
 }
 /* 判定した操作から、ルールの下書きを作る。コマンドは、サブコマンドまでの範囲にする */
@@ -2342,9 +2688,12 @@ function shortPath(path){
   return at >= 0 ? path.slice(at + project.name.length + 2) : path;
 }
 
+/* 実行の結果の種類ごとの、絵とアイコン */
+var LOOKS = {success: {pic: "success", icon: "ok"}, running: {pic: "running", icon: "clock"}, failure: {pic: "failure", icon: "ng"}, stopped: {pic: "stopped", icon: "stop"},
+             check: {pic: "check", icon: "alert"}, doubt: {pic: "doubt", icon: "ask"}, unchecked: {pic: "doubt", icon: "ask"}};
 function showRun(){
   var view = document.getElementById("resultView"); view.innerHTML = "";
-  function title(t){ view.appendChild(el("h3", "", t)); }
+  function title(ic, t){ view.appendChild(mark("h3", "", ic, t)); }
   function lead(t){ var p = el("p", "lead", t); p.style.margin = "0"; view.appendChild(p); }
   function table(head, rows, color){ view.appendChild(makeTable(head, rows, color || function(){ return ""; })); }
   function list(items){ var ul = el("ul"); items.forEach(function(x){ var li = el("li"); li.appendChild(el("code", "", x)); ul.appendChild(li); }); view.appendChild(ul); }
@@ -2355,9 +2704,11 @@ function showRun(){
     var seen = known && known.runs.filter(function(x){ return x.run === run.run; })[0];
     id = seen ? seen.id : findId([r.report, run.codex || ""].join("\n"), project ? project.view.reqs.map(function(q){ return q.id; }) : []);
     var req = project && project.view.reqs.filter(function(q){ return q.id === id; })[0];
-    var top = el("div", "verdict " + r.state[0]);
-    top.appendChild(el("h3", "", r.state[1])); top.appendChild(el("p", "", r.state[2]));
-    if (id) top.appendChild(el("span", "small-text", "要件: " + (req && req.title ? req.title + "（" + id + "）" : id)));
+    /* ロボットの表情で、結果がひと目で分かるようにする */
+    var top = el("div", "verdict " + r.state[0]), said = el("div");
+    said.appendChild(el("h3", "", r.state[1])); said.appendChild(el("p", "", r.state[2]));
+    if (id) said.appendChild(el("span", "small-text", "要件: " + (req && req.title ? req.title + "（" + id + "）" : id)));
+    top.appendChild(pic(LOOKS[r.kind].pic)); top.appendChild(said);
     view.appendChild(top);
 
     var manual = r.ended && r.kind !== "failure" && r.kind !== "check" ? manualItems(req ? req.text : "", r.verdicts) : [];
@@ -2365,53 +2716,54 @@ function showRun(){
       /* 許可済みのコマンドまで拒否されていれば、フォルダを信頼していないとみられる（git は hook も止めるので除く） */
       trust: !!settings.perm && r.refused.some(function(o){ return o.tool === "Bash" && !/^git\b/.test(o.target) && judge(loopPerm(settings.perm), "Bash", o.target).result === "allow"; })});
     if (steps.length){
-      title("次にすること"); var ol = el("ol", "next");
+      title("next", "次にすること"); var ol = el("ol", "next");
       steps.forEach(function(s){
         var li = el("li", "", s.text); s.cmds.forEach(function(c){ li.appendChild(makeCommand(c)); });
-        if (s.go === "perm") li.appendChild(button("権限を確かめる", function(){ showTab("perm"); byId("judgeTarget").scrollIntoView({block: "center"}); }));
-        if (s.go === "req") li.appendChild(button(req ? "要件をフォームで開く" : "「要件を作る」を開く", function(){ if (req) applyLoadedRequirement(req.text, req.path); showTab("req"); }));
+        if (s.go === "perm") li.appendChild(button("権限を確かめる", function(){ showTab("perm"); byId("judgeTarget").scrollIntoView({block: "center"}); }, "", "shield"));
+        if (s.go === "req") li.appendChild(button(req ? "要件をフォームで開く" : "「要件を作る」を開く", function(){ if (req) applyLoadedRequirement(req.text, req.path); showTab("req"); }, "", "pencil"));
         if (s.go) li.insertBefore(document.createElement("br"), li.lastChild);
         ol.appendChild(li);
       });
       view.appendChild(ol);
     }
     if (manual.length){
-      title("自分で確かめる条件"); lead("AI が確かめられず、人に任せた条件です。確かめたものに印を付けてください。印は、このブラウザの中にだけ残ります。");
+      title("person", "自分で確かめる条件"); lead("AI が確かめられず、人に任せた条件です。確かめたものに印を付けてください。印は、このブラウザの中にだけ残ります。");
       view.appendChild(makeConfirm(manual, run.run));
     }
 
     if (r.report){
-      title("条件ごとの判定");
-      if (r.verdicts.length) table(["判定", "条件", "根拠"], r.verdicts.map(function(v){ return [v.verdict, v.cond, v.why]; }),
-        function(v){ return {"達成": "allow", "未達成": "deny"}[v] || "ask"; });
+      title("star", "条件ごとの判定");
+      if (r.verdicts.length) table(["判定", "条件", "根拠"], r.verdicts.map(function(v){
+        var m = {"達成": ["allow", "ok"], "未達成": ["deny", "ng"], "人間の確認待ち": ["ask", "person"]}[v.verdict] || ["ask", "ask"];
+        return [mark("strong", m[0], m[1], v.verdict), v.cond, v.why]; }), function(){ return ""; });
       else lead("最終報告から、条件ごとの判定を読み取れませんでした。下の最終報告を確かめてください。");
     }
     if (r.checks){
-      title("スクリプトによる再確認");
-      if (r.checks.length) table(["結果", "コマンド"], r.checks.map(function(c){ return [c.ok ? "合格" : "不合格", c.text]; }),
-        function(x){ return x === "合格" ? "allow" : "deny"; });
+      title("term", "スクリプトによる再確認");
+      if (r.checks.length) table(["結果", "コマンド"], r.checks.map(function(c){ return [mark("strong", c.ok ? "allow" : "deny", c.ok ? "ok" : "ng", c.ok ? "合格" : "不合格"), c.text]; }), function(){ return ""; });
       else lead("実行されたコマンドの記録がありません。");
     }
     if (r.denied){
-      title("拒否された操作");
+      title("ban", "拒否された操作");
       if (r.denied.length){
         lead("開発に必要なものがあれば、「権限」タブで allow のルールを作れます。広げてよいかは、必ず自分で判断してください。");
         table(["操作", ""], r.denied.map(function(text, i){
           var o = r.refused[i], tool = {Bash: "Bash", Read: "Read", Grep: "Read", Glob: "Read", Edit: "Edit", Write: "Edit", NotebookEdit: "Edit"}[o.tool];
-          return [el("code", "", text), tool ? button("権限を確かめる", function(){ openJudge(tool, tool === "Bash" ? o.target : shortPath(o.target)); }) : ""];
+          return [el("code", "", text), tool ? button("権限を確かめる", function(){ openJudge(tool, tool === "Bash" ? o.target : shortPath(o.target)); }, "", "shield") : ""];
         }));
       }
       else lead("ありません。");
     }
     if (run.codex !== undefined){
-      title("失敗したコマンド");
+      title("alert", "失敗したコマンド");
       lead("進行役が実行したものだけです。各担当の分は、Codex の記録に含まれません。" +
            (r.failed.length ? "コードを書く前のテストのように、失敗が想定どおりのものも含みます。" : "失敗したものはありません。"));
       if (r.failed.length) list(r.failed);
     }
-    if (r.usage.length){ title("使用量"); table(["項目", "値"], r.usage); }
-    if (r.report){ title("最終報告"); view.appendChild(el("div", "report", r.report)); }
+    if (r.usage.length){ title("chip", "使用量"); table(["項目", "値"], r.usage); }
+    if (r.report){ title("paper", "最終報告"); view.appendChild(el("div", "report", r.report)); }
   }
+  if (!logs.length) view.appendChild(empty("search", "記録を読み込むと、結果と、次にすることがここに出ます。"));
   logs.filter(function(l){ return l.kind === "note" && (ownLogs || l.name === id + ".md"); }).forEach(function(l){
     var d = el("details"); d.appendChild(el("summary", "", "反復の経過: " + l.name)); d.appendChild(el("div", "report", l.text)); view.appendChild(d);
     if (!runs.length) d.open = true;
@@ -2518,60 +2870,66 @@ function redraw(p, id, content, draw){
   if (p.shown[id] === key) return;
   p.shown[id] = key; byId(id).innerHTML = ""; draw(byId(id));
 }
+/* 状態の札。state は [色, 文字]。アイコンは、渡さなければ色で決める */
+function pill(state, ic){ return mark("span", "pill " + state[0], ic || {ok: "ok", ng: "ng", warn: state[1] === "要確認" ? "ask" : "clock"}[state[0]] || "paper", state[1]); }
 function openRun(run){ takeLogs(project.data.logs, false, run); showTab("result"); }
 
 function showProject(p){
   var v = p.view, now = Date.now();
   byId("projectView").hidden = false;
   say("openMsg", "「" + p.name + "」を開いています（ブランチ: " + (p.data.head || "不明") + "）。" + timeText(now).slice(11) + " に確認。このページを表示している間、自動で更新します。");
-  byId("openBtn").textContent = "別のフォルダを選ぶ"; byId("openBtn").className = "secondary"; byId("reopenBtn").hidden = true;
+  byId("openBtn").lastChild.textContent = "別のフォルダを選ぶ"; byId("openBtn").className = "secondary"; byId("reopenBtn").hidden = byId("openPic").hidden = true;
 
   var live = v.live, quiet = live && now - live.last, still = live && live.unattended && quiet > 1800000, req = live && v.reqs.filter(function(q){ return q.id === live.id; })[0];
   redraw(p, "viewLive", live && [live, agoText(quiet), agoText(now - live.start)], function(box){
     if (!live) return;
-    box.appendChild(el("h2", "", still ? "終わりの記録が無いもの" : live.unattended ? "実行中のもの" : "作業中のもの"));
-    var card = el("div", "verdict" + (still ? " warn" : " ok"));
+    box.appendChild(mark("h2", "", still ? "clock" : "play", still ? "終わりの記録が無いもの" : live.unattended ? "実行中のもの" : "作業中のもの"));
+    var all = el("div", "verdict" + (still ? " warn" : " ok")), card = el("div"); all.appendChild(pic(still ? "stopped" : "running")); all.appendChild(card);
     card.appendChild(el("h3", "", req && req.title ? req.title : live.id || "要件の名前は、まだ記録されていません"));
     card.appendChild(el("p", "", (live.unattended ? "無人モード（" + live.ai + "）。開始: " + timeText(live.start).slice(now - live.start < 43200000 ? 11 : 0) + "（" + agoText(now - live.start) + "）" : "作業ブランチ: harness/" + live.id) +
       "。最後の記録: " + agoText(quiet) + "。" + (live.unattended ? "" : "終わったかどうかは、ターミナルの最終報告で確かめてください。")));
-    var row = el("div", "now");
+    /* 段階を、道のりのように並べる。「済み」は経過に書かれたという意味で、合格とは限らない。合格の色と印は使わない */
     if (live.note && live.note.round){
-      row.appendChild(el("span", "pill", "反復 " + live.note.round));
-      live.note.steps.forEach(function(s){ row.appendChild(el("span", "pill" + (s[1] ? " ok" : ""), s[0] + (s[1] ? " 済み" : ""))); });
-    } else row.appendChild(el("span", "pill", "準備"));
-    card.appendChild(row);
+      var road = el("ol", "road");
+      live.note.steps.forEach(function(s, i){
+        var li = el("li", s[1] ? "done" : "");
+        li.appendChild(icon(["hammer", "flask", "lens", "board"][i], "round")); li.appendChild(el("span", "", s[0]));
+        if (s[1]) li.appendChild(el("span", "", "済み")); road.appendChild(li);
+      });
+      card.appendChild(mark("span", "pill", "loop", "反復 " + live.note.round)); card.appendChild(road);
+    } else card.appendChild(mark("span", "pill", "compass", "準備"));
     if (live.note && live.note.last) card.appendChild(el("p", "", "最後に書かれた経過: " + live.note.last));
     if (live.said) card.appendChild(el("p", "", "最後の動き: " + live.said));
     if (still) card.appendChild(el("p", "ask", "30分以上、記録が増えていません。止まっているかもしれないので、実行したターミナルを確かめてください。"));
-    box.appendChild(card);
+    box.appendChild(all);
   });
 
   redraw(p, "viewLeft", v.left, function(box){
-    box.appendChild(el("h2", "", "書き残しの {{...}}"));
-    if (!v.left.length){ box.appendChild(el("p", "lead", "ありません。")); return; }
+    box.appendChild(mark("h2", "", "pencil", "書き残しの {{...}}"));
+    if (!v.left.length){ box.appendChild(mark("p", "allow", "ok", "ありません。")); return; }
     box.appendChild(el("p", "lead", "エディタで書き換えてください。CLAUDE.md と README.md は、コミットもします。未コミットの変更が残っていると、開発ループは始まりません。"));
     box.appendChild(makeTable(["場所", "書く内容"], v.left.map(function(l){ return [el("code", "", l.path + ":" + l.line), l.text]; }), function(){ return ""; }));
   });
 
   redraw(p, "viewReqs", v.reqs.map(function(q){ return [q.path, q.title, q.state, q.issues, q.run, q.text]; }), function(box){
-    box.appendChild(el("h2", "", "要件"));
-    if (!v.reqs.length) box.appendChild(el("p", "lead", "requirements/ に、まだ要件がありません。"));
+    box.appendChild(mark("h2", "", "list", "要件"));
+    if (!v.reqs.length) box.appendChild(empty("write", "requirements/ に、まだ要件がありません。"));
     else box.appendChild(makeTable(["状態", "要件", "操作"], v.reqs.map(function(q){
       var name = el("span", "", q.title || "（タイトルなし）"), row = el("div", "btnrow");
       name.appendChild(el("span", "small-text", q.path));
       if (!q.run && q.issues && q.state[1] !== "完了") name.appendChild(el("span", "small-text ask", "書き方のチェックで、要修正が" + q.issues + "件あります"));
-      row.appendChild(button("フォームで開く", function(){ applyLoadedRequirement(q.text, q.path); showTab("req"); }));
-      if (q.run) row.appendChild(button("結果を見る", function(){ openRun(q.run); }));
-      return [el("span", "pill " + q.state[0], q.state[1]), name, row];
+      row.appendChild(button("フォームで開く", function(){ applyLoadedRequirement(q.text, q.path); showTab("req"); }, "", "pencil"));
+      if (q.run) row.appendChild(button("結果を見る", function(){ openRun(q.run); }, "", "eye"));
+      return [pill(q.state), name, row];
     }), function(){ return ""; }));
-    var row = el("div", "btnrow"); row.appendChild(button("新しい要件を作る", function(){ showTab("req"); })); box.appendChild(row);
+    var row = el("div", "btnrow"); row.appendChild(button("新しい要件を作る", function(){ showTab("req"); }, "", "plus")); box.appendChild(row);
   });
 
   redraw(p, "viewRuns", v.runs.map(function(r){ return [r.run, r.end, r.id]; }), function(box){
-    box.appendChild(el("h2", "", "実行の履歴"));
+    box.appendChild(mark("h2", "", "clock", "実行の履歴"));
     box.appendChild(el("p", "lead", v.runs.length ? "無人モードの記録です（新しい" + RUNS_SHOWN + "回分まで）。対話モードの結果は、ターミナルの最終報告で確かめてください。" : "無人モードの記録は、まだありません。"));
     if (v.runs.length) box.appendChild(makeTable(["日時", "結果", "要件", "AI", "時間", "換算額", ""], v.runs.map(function(r){
-      return [timeText(r.start) || r.run, el("span", "pill " + r.result.state[0], r.result.state[1]), r.id || "不明", r.ai, r.time, r.result.cost, button("結果を見る", function(){ openRun(r.run); })];
+      return [timeText(r.start) || r.run, pill(r.result.state, LOOKS[r.result.kind].icon), r.id || "不明", r.ai, r.time, r.result.cost, button("結果を見る", function(){ openRun(r.run); }, "", "eye")];
     }), function(){ return ""; }));
   });
 
@@ -2663,13 +3021,14 @@ function lastFolder(mode, use){
     if (!dir || project) return;
     return dir.queryPermission({mode: "read"}).then(function(state){
       if (state === "granted") return openProject(dir);
-      byId("reopenBtn").hidden = false; byId("reopenBtn").textContent = "前回の「" + dir.name + "」を開く";
+      byId("reopenBtn").hidden = false; byId("reopenBtn").lastChild.textContent = "前回の「" + dir.name + "」を開く";
       byId("reopenBtn").addEventListener("click", function(){
         dir.requestPermission({mode: "read"}).then(function(s){ if (s === "granted") return openProject(dir); say("openMsg", "読み取りが許可されませんでした。", true); });
       });
     });
   }).catch(function(){ /* 覚えていなければ、選ぶところから始める */ });
 })();
+showRun();
 </script>
 </body>
 </html>

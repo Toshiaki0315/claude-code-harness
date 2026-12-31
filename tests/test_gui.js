@@ -25,6 +25,33 @@ ok("nothing is loaded or sent", !/(src|href)="|https?:\/\/(?!docs)|fetch\(|XMLHt
 ok("no file is ever written", !/createWritable|showSaveFilePicker|removeEntry|create:\s*true|mode:\s*"readwrite"|\.move\(/.test(script));
 ok("folders are opened for reading", (script.match(/(showDirectoryPicker|(query|request)Permission)\(\{/g) || []).length === (script.match(/mode: "read"\}\)/g) || []).length);
 
+// Icons and pictures. The page draws them itself, so no file is needed.
+const art = script.match(/\/\* -+ 絵（ここから[\s\S]*?絵（ここまで） -+ \*\//)[0], d = vm.createContext({}); vm.runInContext(art, d);
+const table = name => vm.runInNewContext("(" + script.match(new RegExp(`var ${name} = (\\{[\\s\\S]*?\\});\n`))[1] + ")");
+function drawn(svg) {
+  const open = [];
+  for (const [tag, end, name, single] of svg.matchAll(/<(\/?)(\w+)[^<>]*?(\/?)>/g)) {
+    if (!/^(svg|g|path|circle|rect|ellipse)$/.test(name)) return "unknown element " + tag;
+    if (end ? open.pop() !== name : !single && !open.push(name)) return "wrong order at " + tag;
+  }
+  if (open.length || svg.replace(/<[^<>]*>/g, "")) return "not closed, or text outside of the elements";
+  return /undefined|NaN|null|\sid=|url\(/.test(svg) || [...svg.matchAll(/ d="([^"]*)"/g)].some(m => !/^M[-MLHVCSQTAZ\d., ]+$/i.test(m[1])) ? "a value is wrong" : "ok";
+}
+for (const n of Object.keys(d.ICONS)) same("icon: " + n, drawn(d.iconSvg(n)), "ok");
+for (const n of Object.keys(d.PICTURES)) same("picture: " + n, drawn(d.pictureSvg(n)), "ok");
+const literals = (text, ...patterns) => patterns.flatMap(p => [...text.matchAll(p)].flatMap(m => [...m[1].matchAll(/"(\w+)"/g)].map(x => x[1])));
+const page = script.replace(art, ""), shapes = table("SHAPES"), looks = table("LOOKS");
+const icons = [...names("ic"), ...Object.values(shapes).map(x => x[0]), ...Object.values(looks).map(x => x.icon), ...Object.values(table("JUDGED")).map(x => x[2]),
+  ...literals(page.replace(/, "round"\)/g, ")"), /\bicon\(([^)]*)\)/g, /\bmark\("\w+", (?:"[^"]*"|[^",]+), ([^,]+),/g, /\btitle\(([^,]+),/g, /"", ("\w+")\)/g, /\{icon:("\w+")/g)];
+const pictures = [...names("pic"), ...Object.values(looks).map(x => x.pic), ...literals(page, /\bpic\(([^)]*)\)/g, /\b(?:empty|face)\(([^,)]*)/g, /\bpic:("\w+")/g)];
+same("every icon in use exists", icons.filter(n => !d.ICONS[n]), []);
+same("every picture in use exists", pictures.filter(n => !d.PICTURES[n]), []);
+same("no icon is left over", Object.keys(d.ICONS).filter(n => !icons.includes(n) && !art.includes(`badge("${n}"`) && !art.includes(`, "${n}")`)), []);
+same("no picture is left over", Object.keys(d.PICTURES).filter(n => !pictures.includes(n)), []);
+same("every template has an icon", g.TEMPLATES.map(t => t.key).filter(k => !shapes[k]), []);
+same("every state of a result has a face", [...pure.matchAll(/\bstate\("(\w+)"/g)].map(m => m[1]).filter(k => !looks[k]), []);
+ok("movement stops by itself, and only for those who want it", !/infinite/.test(html) && html.split("prefers-reduced-motion:no-preference")[0].indexOf("animation:") < 0);
+
 // Requirements
 const good = { title: "t", id: "2026-12-31-x", purpose: "p", scope: "s", nonScope: "n", crits: [{ cond: "Spaceで止まる", verify: "テスト `a` が通る" }] };
 const data = r => ({ fields: { fTitle: r.title, fId: r.id, fPurpose: r.purpose, fScope: r.scope, fNonScope: r.nonScope }, crits: r.crits.map(c => [c.cond, c.verify, false]), preserved: "" });
