@@ -25,17 +25,17 @@
 
   /* フロー図 */
   .flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;margin:18px 0 6px}
-  .step{flex:1 1 120px;min-width:118px;background:var(--panel);border:1px solid var(--line);
-        border-radius:var(--radius);padding:14px 12px;cursor:pointer;text-align:center;
+  .step{flex:1 1 90px;min-width:90px;overflow-wrap:anywhere;font-weight:400;color:var(--text);background:var(--panel);border:1px solid var(--line);
+        border-radius:var(--radius);padding:14px 4px;cursor:pointer;text-align:center;
         transition:border-color .15s,background .15s}
   .step:hover{border-color:var(--accent)}
   .step.active{border-color:var(--accent);background:var(--panel2)}
   .step .icon{font-size:24px;display:block;margin-bottom:4px}
   .step .name{font-weight:700;font-size:15px}
-  .step .who{font-size:12px;color:var(--muted)}
+  .step .who{display:block;font-size:12px;color:var(--muted)}
   .step.human{border-color:var(--accent2)}
   .step.stop{border-color:var(--ng)}
-  .arrow{align-self:center;padding:0 6px;color:var(--accent);font-size:20px;font-weight:700}
+  .arrow{align-self:center;padding:0 3px;color:var(--accent);font-size:20px;font-weight:700}
   .loopback{margin:8px 0 0;padding:10px 16px;border:1px dashed var(--warn);border-radius:var(--radius);
             color:var(--warn);font-size:14px;text-align:center}
   #stepDetail{background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);
@@ -93,6 +93,59 @@
   .msg{color:var(--ok);font-size:14px;align-self:center}
   #copyMsg{color:var(--ok);font-size:14px;align-self:center}
   .msg.warn,#copyMsg.warn{color:var(--warn);white-space:pre-wrap}
+  /* タブ */
+  .tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin-top:16px}
+  .tabs div{display:flex;gap:4px;max-width:1080px;margin:0 auto;padding:0 24px;overflow-x:auto}
+  .tabs button{background:transparent;color:var(--muted);border-radius:0;border-bottom:3px solid transparent;
+               padding:12px 14px;white-space:nowrap;flex:0 0 auto}
+  .tabs button:hover{color:var(--text)}
+  .tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
+  [hidden]{display:none !important}
+  main h2:first-child{margin-top:28px}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .scroll{overflow-x:auto}
+
+  /* はじめに */
+  .todo{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+  .todo li{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+  .todo p{margin:0 0 8px;color:var(--muted);font-size:14px}
+  .todo p:last-child{margin-bottom:0}
+
+  /* 要件のチェックと実行コマンド */
+  .checks{margin:10px 0 0;padding:0;list-style:none;font-size:14px}
+  .checks li{padding:4px 0 4px 64px;text-indent:-64px}
+  .checks b{display:inline-block;width:56px;margin-right:8px;text-indent:0;color:var(--warn)}
+  .checks .ng b{color:var(--ng)} .checks .ok b{color:var(--ok)}
+  .cmd{display:flex;gap:8px;align-items:center;margin-top:4px}
+  .cmd input{flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace !important;font-size:13px !important}
+  .cmd button{flex:0 0 auto}
+
+  /* 実行結果 */
+  .drop{border:2px dashed var(--line);border-radius:var(--radius);padding:18px}
+  .drop.over{border-color:var(--accent);background:var(--panel2)}
+  .drop label{margin-top:0}
+  .verdict{border:1px solid var(--line);border-left-width:6px;border-radius:var(--radius);
+           background:var(--panel);padding:16px 18px;margin-top:18px}
+  .verdict.ok{border-left-color:var(--ok)} .verdict.ng{border-left-color:var(--ng)}
+  .verdict.warn{border-left-color:var(--warn)}
+  .verdict h3{font-size:18px} .verdict p{margin:0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+  #resultView h3{margin-top:24px} #resultView .verdict h3{margin-top:0}
+  #resultView td{overflow-wrap:anywhere}
+  #resultView td.nowrap{white-space:nowrap}
+  #resultView ul{margin:6px 0;padding-left:20px;font-size:14px}
+  .report{background:#0b0f18;border:1px solid var(--line);border-radius:8px;padding:14px;margin:8px 0 0;
+          font-family:ui-monospace,Menlo,monospace;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;
+          max-height:520px;overflow-y:auto}
+  summary{cursor:pointer;font-weight:700;font-size:14px;margin-top:16px}
+
+  @media (max-width:640px){
+    header{padding:24px 16px 0} main{padding:0 16px 48px} footer{padding:0 16px 32px}
+    .tabs div{padding:0 8px} .form{padding:16px}
+    .flow{display:grid;grid-template-columns:1fr 1fr;gap:8px} .arrow{display:none}
+    .crit-row{flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:10px}
+    .crit-row input[type=text]{flex:1 1 100%}
+    .scroll table{min-width:520px}
+  }
   footer{color:var(--muted);font-size:13px;max-width:1080px;margin:0 auto;padding:0 24px 40px}
 </style>
 </head>
@@ -100,25 +153,60 @@
 <header>
   <h1>Claude Code 開発ハーネス</h1>
   <p class="lead">人間が要件を書き、AIが「実装 → テスト → レビュー → 要件照合 → 修正」のループを回して、
-  <strong>プッシュの手前まで</strong>進める仕組みの図解と、要件・ルール・改善履歴・権限設定の作成フォームです。</p>
-  <div class="note"><strong>このページでできること／できないこと：</strong>
-  仕組みの理解に加えて、要件ファイルの新規作成と既存ファイルの読み込み・編集・再生成、
-  <code>CLAUDE.md</code> への追記用ルール断片、README改善履歴の1行、
-  <code>.claude/settings.json</code> への追記用権限ルールの生成・コピー・ダウンロードができます。
-  一方、<strong>実ファイルへの直接書き込みや自動反映はしません</strong>（ブラウザのファイル書き込みAPIも使いません）。
-  生成結果をコピー／ダウンロードして、対象ファイルの該当箇所へ自分で貼り付けてください。
-  実際に Claude Code や Codex を起動したり、コードを変更したりもしないため、実行はターミナルで
-  <code>/dev-loop requirements/xxx.md</code>（Codex では <code>$dev-loop requirements/xxx.md</code>）または
-  <code>scripts/run-loop.sh requirements/xxx.md</code> を使ってください。</div>
+  <strong>プッシュの手前まで</strong>進める仕組みです。</p>
 </header>
 
+<nav class="tabs"><div role="tablist" aria-label="ページの内容">
+  <button type="button" role="tab" data-tab="guide">はじめに</button>
+  <button type="button" role="tab" data-tab="how">仕組み</button>
+  <button type="button" role="tab" data-tab="req">要件を作る</button>
+  <button type="button" role="tab" data-tab="result">実行結果</button>
+  <button type="button" role="tab" data-tab="rules">ルールと履歴</button>
+  <button type="button" role="tab" data-tab="perm">権限</button>
+</div></nav>
+
 <main>
-  <h2>1. 全体の流れ（クリックで詳細）</h2>
+<section data-panel="guide">
+  <h2>最初の1回</h2>
+  <ol class="todo">
+    <li><h3>1. プロジェクトの説明を埋める</h3>
+      <p><code>CLAUDE.md</code> と <code>README.md</code> に <code>{{...}}</code> が残っていれば、書き換えてコミットします。
+      未コミットの変更が残っていると、開発ループは始まりません。</p></li>
+    <li><h3>2. フォルダを信頼する</h3>
+      <p>プロジェクトのフォルダで <code>claude</code>（または <code>codex</code>）を起動し、フォルダを信頼します。
+      Codex では、続けて hook の承認も必要です。</p></li>
+    <li><h3>3. 開発の土台を作る</h3>
+      <p>最初の要件は <code>create-new.sh</code> が用意しています。
+      <code>/dev-loop requirements/&lt;日付&gt;-setup.md</code>（Codex では <code>/</code> の代わりに <code>$</code>）を実行します。
+      依存の追加などで確認が出るので、最初は対話モードで進めます。</p></li>
+  </ol>
+
+  <h2>2回目からの流れ</h2>
+  <ol class="todo">
+    <li><h3>1. 要件を書く</h3>
+      <p>作りたいものを1つに絞って書きます。書き忘れやあいまいな条件は、フォームが知らせます。</p>
+      <button type="button" class="secondary small" data-go="req">要件を作る</button></li>
+    <li><h3>2. 実行する</h3>
+      <p>要件ファイルを <code>requirements/</code> に置き、フォームの下に出るコマンドをターミナルで実行します。</p></li>
+    <li><h3>3. 結果を確かめる</h3>
+      <p>無人モードの記録は、このページで読めます。差分を自分の目で確かめてから、プッシュします。</p>
+      <button type="button" class="secondary small" data-go="result">実行結果を見る</button></li>
+  </ol>
+
+  <h2>このページがしないこと</h2>
+  <div class="note"><strong>ファイルへの書き込みも、AI の起動も、外部への送信もしません。</strong>
+  作った内容は、コピーかダウンロードをして、自分で対象のファイルへ置いてください。
+  読み込んだファイルは、このブラウザの中だけで処理します。
+  くわしい説明は、ハーネスの README（<code>docs/harness-readme.md</code>）にあります。</div>
+</section>
+
+<section data-panel="how">
+  <h2>全体の流れ（クリックで詳細）</h2>
   <div class="flow" id="flow"></div>
   <div class="loopback">↩ テスト失敗 ／ レビュー指摘（高・中） ／ 照合NG のいずれかがあれば、修正して実装へ戻る（最大5反復・同じ失敗3回で停止）</div>
   <div id="stepDetail"></div>
 
-  <h2>2. サブエージェントの役割分担</h2>
+  <h2>サブエージェントの役割分担</h2>
   <p class="lead">実装する人と判定する人を分けるのがポイントです。同じAIに自己採点させると「達成」になりやすいため、
   レビューと照合は読み取り専用の別エージェントが独立に行います。</p>
   <div class="grid">
@@ -150,11 +238,11 @@
   <p class="lead" style="margin-top:12px">メインセッションは進行役に徹し、自分ではコードを書きません。
   各担当の出力を受けて、次に何をするかだけを決めます。</p>
 
-  <h2>3. ファイルの役割</h2>
-  <table>
+  <h2>ファイルの役割</h2>
+  <div class="scroll"><table>
     <tr><th>ファイル</th><th>役割</th></tr>
     <tr><td><code>CLAUDE.md</code></td><td>プロジェクトのルール・コマンド・禁止事項。最初にカスタマイズする</td></tr>
-    <tr><td><code>requirements/_template.md</code></td><td>人間が書く要件のフォーマット。下のフォームでも生成できる</td></tr>
+    <tr><td><code>requirements/_template.md</code></td><td>人間が書く要件のフォーマット。「要件を作る」タブでも生成できる</td></tr>
     <tr><td><code>requirements/&lt;日付&gt;-setup.md</code></td><td>最初に実行する要件。ビルドとテストが動く最小構成を作る（<code>create-new.sh</code> が自動生成）</td></tr>
     <tr><td><code>docs/harness-loop.md</code></td><td>開発ループの手順書。終了条件・最大反復・失敗時の扱い</td></tr>
     <tr><td><code>.claude/agents/*.md</code></td><td>サブエージェント4種の定義（役割・使えるツール・モデル）</td></tr>
@@ -165,36 +253,22 @@
     <tr><td><code>AGENTS.md</code>、<code>.codex/</code>、<code>.agents/skills/</code></td><td>Codex で使うための入口・権限・担当・<code>$dev-loop</code>。指示の本文は <code>CLAUDE.md</code> と <code>.claude/</code> を読む</td></tr>
     <tr><td><code>scripts/run-loop.sh</code></td><td>無人実行（ヘッドレス）用スクリプト。ターン数・予算上限付き（<code>--codex</code> では上限なし）</td></tr>
     <tr><td><code>scripts/harness-check.sh</code></td><td><code>CLAUDE.md</code> のビルド・テスト・lint・型検査をまとめて実行する。無人実行の「成功」という報告を確かめるのに使う</td></tr>
-    <tr><td><code>gui.html</code></td><td>このページ。図解、要件の作成・読み込み編集、ルール追記・改善履歴・権限ルールの生成</td></tr>
-  </table>
+    <tr><td><code>gui.html</code></td><td>このページ。図解、要件の作成・読み込み編集、無人モードの結果の表示、ルール追記・改善履歴・権限ルールの生成</td></tr>
+  </table></div>
 
-  <h2>4. 権限設定の意味（.claude/settings.json）</h2>
-  <p class="lead">ルールは <span class="deny">deny → </span><span class="ask">ask → </span><span class="allow">allow</span>
-  の順で評価され、最初に一致したものが勝ちます。広い deny は狭い allow では上書きできません。</p>
-  <table>
-    <tr><th>区分</th><th>意味</th><th>このテンプレートでの例</th></tr>
-    <tr><td class="allow"><strong>allow</strong></td><td>確認なしで実行してよい</td>
-        <td><code>git status / diff / add / commit</code>、<code>cargo test</code>、<code>npm test</code> など</td></tr>
-    <tr><td class="ask"><strong>ask</strong></td><td>毎回人間に確認する</td>
-        <td><code>npm install</code>、<code>cargo add</code>（依存追加）、<code>git merge / rebase</code>、要件ファイルや <code>CLAUDE.md</code> の編集</td></tr>
-    <tr><td class="deny"><strong>deny</strong></td><td>実行禁止</td>
-        <td><code>git push</code>、<code>gh pr create</code>、<code>git reset --hard</code>、<code>.env</code> や鍵ファイルの読み取り</td></tr>
-  </table>
-  <p class="lead" style="margin-top:12px">プッシュ禁止は4層で守っています：
-  ① CLAUDE.md の指示 → ② settings.json の deny → ③ PreToolUse hook によるコマンド検査 → ④ git のプッシュ先の無効化（settings.json の env）。
-  それでも完全ではないため、<strong>プッシュ前の diff 確認が最終防衛線</strong>です。
-  Codex の権限は <code>.codex/</code> に別に書きます（ハーネスの README「Codex で使う」を参照）。</p>
+</section>
 
-  <h2>5. 要件ファイルを作る・編集する</h2>
+<section data-panel="req">
+  <h2>要件ファイルを作る・編集する</h2>
   <p class="lead">フォームを埋めると要件ファイル（Markdown）が生成されます。
   既存の要件ファイルは読み込んでフォームに反映し、編集して再生成できます。
   コピーまたはダウンロードして <code>requirements/</code> に置き、
   <code>/dev-loop requirements/ファイル名.md</code> で実行してください（要件ファイルのコミットは不要です）。
-  読み込みはこのブラウザ内だけで処理され、どこにも送信されません。</p>
+  入力の途中経過は、このブラウザの中にだけ自動で保存します。どこにも送信されません。</p>
 
-  <div class="form">
-    <div class="subbox">
-      <p><strong>既存の要件ファイルを読み込む</strong>（任意）。
+  <div class="form" id="reqForm">
+    <details class="subbox"><summary style="margin-top:0">既存の要件ファイルを読み込む（任意）</summary>
+      <p style="margin-top:8px">
       ファイルを選ぶか、Markdownを貼り付けて「フォームに反映」を押してください。
       <code>requirements/_template.md</code> と同じ見出し構成のファイルを想定しています。
       フォームに無い見出しのセクションは、再生成時に末尾へそのまま残します。</p>
@@ -204,9 +278,12 @@
       <textarea id="reqPaste" placeholder="# 要件: タイトル&#10;&#10;- ID: 2026-12-30-foo&#10;..."></textarea>
       <div class="btnrow" style="margin-top:12px">
         <button type="button" class="secondary" id="loadReqBtn">フォームに反映</button>
-        <button type="button" class="secondary" id="clearReqBtn">フォームを初期化</button>
-        <span class="msg" id="loadMsg"></span>
       </div>
+    </details>
+    <div class="btnrow" style="margin:12px 0">
+      <button type="button" class="secondary small" id="clearReqBtn">フォームを初期化</button>
+      <button type="button" class="secondary small" id="undoReqBtn" hidden>元に戻す</button>
+      <span class="msg" id="loadMsg" role="status"></span>
     </div>
 
     <label>タイトル <span class="hint">例: 一時停止機能の追加</span></label>
@@ -263,16 +340,47 @@
     <label>参考 <span class="hint">1行に1項目。無ければ空欄</span></label>
     <textarea id="fRefs" placeholder="関連Issue、ドキュメント等へのリンク"></textarea>
 
+    <h3 style="margin-top:24px">書き方のチェック</h3>
+    <ul class="checks" id="reqChecks"></ul>
+
     <div class="btnrow">
       <button type="button" id="genBtn">要件ファイルを生成</button>
       <button type="button" class="secondary" id="copyBtn">コピー</button>
       <button type="button" class="secondary" id="dlBtn">ダウンロード (.md)</button>
       <span id="copyMsg"></span>
     </div>
-    <textarea id="output" readonly placeholder="ここに生成結果が表示されます"></textarea>
+    <textarea id="output" readonly aria-label="生成した要件ファイル" placeholder="ここに生成結果が表示されます"></textarea>
+
+    <h3 style="margin-top:24px">実行するコマンド</h3>
+    <p class="lead" id="cmdLead" style="margin:0;font-size:14px"></p>
+    <div id="cmdList"></div>
   </div>
 
-  <h2>6. CLAUDE.md にルールを追加する</h2>
+</section>
+
+<section data-panel="result">
+  <h2>無人モードの結果を見る</h2>
+  <p class="lead"><code>scripts/run-loop.sh</code> の記録を読み込むと、成否、条件ごとの判定、拒否された操作、使用量を表示します。
+  読むだけで、ファイルは変えません。</p>
+  <div class="form">
+    <div class="drop" id="logDrop">
+      <label for="logFiles">記録のファイル <span class="hint">run-….json / run-….jsonl / run-….txt / check-….log / &lt;要件ID&gt;.md。まとめて選べます</span></label>
+      <input type="file" id="logFiles" multiple accept=".json,.jsonl,.txt,.log,.md">
+      <p class="lead" style="margin:6px 0 0;font-size:14px">記録は <code>.harness-logs</code> にあります。隠しフォルダなので、macOS ではプロジェクトのフォルダで
+      <code>open .harness-logs</code> を実行し、開いた画面からここへドラッグするのが簡単です。</p>
+    </div>
+    <details><summary>ファイルを選べないときは、中身を貼り付ける</summary>
+      <textarea id="logPaste" aria-label="記録の中身" placeholder="run-….json などの中身"></textarea>
+      <div class="btnrow" style="margin-top:10px"><button type="button" class="secondary" id="logPasteBtn">貼り付けた内容を読む</button></div>
+    </details>
+    <div id="runPick" hidden><label for="runSelect">表示する実行</label><select id="runSelect"></select></div>
+    <div class="msg warn" id="logMsg" role="status"></div>
+  </div>
+  <div id="resultView" aria-live="polite"></div>
+</section>
+
+<section data-panel="rules">
+  <h2>CLAUDE.md にルールを追加する</h2>
   <p class="lead">カテゴリとルール文を入力すると、<code>CLAUDE.md</code> の該当セクションへ
   追記するためのMarkdown断片を生成します。生成結果をコピーして、案内された場所へ貼り付けてください
   （このページから <code>CLAUDE.md</code> を直接書き換えることはできません）。
@@ -308,7 +416,7 @@
     <textarea class="output" id="ruleOutput" rows="7" readonly placeholder="ここに追記用Markdown断片が表示されます"></textarea>
   </div>
 
-  <h2>7. README改善履歴に1行追加する</h2>
+  <h2>README改善履歴に1行追加する</h2>
   <p class="lead">ハーネス自体をブラッシュアップしたら、README末尾「改善履歴」の表に記録します。
   生成した1行を、表の見出し行と区切り行の<strong>すぐ下（先頭）</strong>に貼り付けてください
   （新しいものを上に追記する運用です）。</p>
@@ -340,7 +448,27 @@
     <textarea class="output" id="histOutput" rows="4" readonly placeholder="ここに改善履歴の1行（Markdown表の行）が表示されます"></textarea>
   </div>
 
-  <h2>8. 権限ルール（settings.json）を追加する</h2>
+</section>
+
+<section data-panel="perm">
+  <h2>権限設定の意味（.claude/settings.json）</h2>
+  <p class="lead">ルールは <span class="deny">deny → </span><span class="ask">ask → </span><span class="allow">allow</span>
+  の順で評価され、最初に一致したものが勝ちます。広い deny は狭い allow では上書きできません。</p>
+  <div class="scroll"><table>
+    <tr><th>区分</th><th>意味</th><th>このテンプレートでの例</th></tr>
+    <tr><td class="allow"><strong>allow</strong></td><td>確認なしで実行してよい</td>
+        <td><code>git status / diff / add / commit</code>、<code>cargo test</code>、<code>npm test</code> など</td></tr>
+    <tr><td class="ask"><strong>ask</strong></td><td>毎回人間に確認する</td>
+        <td><code>npm install</code>、<code>cargo add</code>（依存追加）、<code>git merge / rebase</code>、要件ファイルや <code>CLAUDE.md</code> の編集</td></tr>
+    <tr><td class="deny"><strong>deny</strong></td><td>実行禁止</td>
+        <td><code>git push</code>、<code>gh pr create</code>、<code>git reset --hard</code>、<code>.env</code> や鍵ファイルの読み取り</td></tr>
+  </table></div>
+  <p class="lead" style="margin-top:12px">プッシュ禁止は4層で守っています：
+  ① CLAUDE.md の指示 → ② settings.json の deny → ③ PreToolUse hook によるコマンド検査 → ④ git のプッシュ先の無効化（settings.json の env）。
+  それでも完全ではないため、<strong>プッシュ前の diff 確認が最終防衛線</strong>です。
+  Codex の権限は <code>.codex/</code> に別に書きます（ハーネスの README「Codex で使う」を参照）。</p>
+
+  <h2>権限ルール（settings.json）を追加する</h2>
   <p class="lead"><code>.claude/settings.json</code> の <code>permissions</code> に追加するルールを組み立てます。
   生成したJSON断片は、既存ファイルの該当配列（<code>allow</code> / <code>ask</code> / <code>deny</code>）へ
   要素としてマージしてください。ファイル全体を置き換えないでください。
@@ -413,21 +541,63 @@
       <span class="msg" id="permMsg"></span>
     </div>
   </div>
+</section>
 </main>
 
 <footer>
   Claude Code 開発ハーネス テンプレート付属GUI（単一HTML・外部依存なし）。
-  このページは説明と各種断片の生成のみで、Claude Code の実行や実ファイルへの直接反映は行いません。
+  このページは説明・生成・記録の表示のみで、AI の実行や実ファイルへの直接反映は行いません。
   生成結果はコピー／ダウンロードして、対象ファイルへ自分で貼り付けてください。
 </footer>
 
 <script>
 "use strict";
 
+/* ---------- タブ ---------- */
+var tabs = [].slice.call(document.querySelectorAll("[data-tab]"));
+function showTab(name, keepAddress){
+  if (!tabs.some(function(t){ return t.dataset.tab === name; })) name = "guide";
+  tabs.forEach(function(t){
+    var on = t.dataset.tab === name;
+    t.setAttribute("aria-selected", on ? "true" : "false"); t.tabIndex = on ? 0 : -1;
+    t.id = "tab-" + t.dataset.tab; t.setAttribute("aria-controls", "panel-" + t.dataset.tab);
+    if (on) t.parentNode.scrollLeft = t.offsetLeft - (t.parentNode.clientWidth - t.offsetWidth) / 2;
+  });
+  document.querySelectorAll("[data-panel]").forEach(function(p){
+    p.hidden = p.dataset.panel !== name; p.id = "panel-" + p.dataset.panel;
+    p.setAttribute("role", "tabpanel"); p.setAttribute("aria-labelledby", "tab-" + p.dataset.panel);
+  });
+  if (keepAddress) return;
+  if (location.hash !== "#" + name) location.hash = name;
+  /* 前のタブで下まで読んでいても、新しいタブは先頭から見せる */
+  var top = document.querySelector("header").offsetHeight;
+  if (window.scrollY > top) window.scrollTo(0, top);
+}
+tabs.forEach(function(t, i){
+  t.addEventListener("click", function(){ showTab(t.dataset.tab); });
+  t.addEventListener("keydown", function(ev){
+    var to = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1}[ev.key];
+    if (to === undefined) return;
+    ev.preventDefault();
+    var next = tabs[(to + tabs.length) % tabs.length]; showTab(next.dataset.tab); next.focus();
+  });
+});
+document.querySelectorAll("[data-go]").forEach(function(b){
+  b.addEventListener("click", function(){ showTab(b.dataset.go); });
+});
+window.addEventListener("hashchange", function(){ showTab(location.hash.slice(1), true); });
+showTab(location.hash.slice(1), true);
+
+/* 見出しのすぐ後ろにある入力欄と結び付ける（見出しのクリックと読み上げのため） */
+document.querySelectorAll(".form label:not([for])").forEach(function(l){
+  var el = l.nextElementSibling;
+  if (el && el.id && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) l.htmlFor = el.id;
+});
+
 /* ---------- フロー図 ---------- */
 var steps = [
   {icon:"📝", name:"要件を書く", who:"人間", cls:"human",
-   detail:"人間が要件ファイル（requirements/xxx.md）を書きます。目的・スコープ・非スコープ・受け入れ条件・制約を明記します。特に受け入れ条件は「達成した」と判定できる検証可能な形で書くのが重要です。下のフォームで生成できます。"},
+   detail:"人間が要件ファイル（requirements/xxx.md）を書きます。目的・スコープ・非スコープ・受け入れ条件・制約を明記します。特に受け入れ条件は「達成した」と判定できる検証可能な形で書くのが重要です。「要件を作る」タブで生成できます。"},
   {icon:"🧭", name:"準備", who:"メイン（進行役）", cls:"",
    detail:"要件を読み受け入れ条件をチェックリスト化。要件ファイル以外に未コミットの変更が無いか確認し、作業ブランチ harness/<要件ID> を作成して要件ファイルをコミット。変更前にテストを実行してベースライン（合格／失敗／未整備）を記録します。"},
   {icon:"🛠", name:"実装", who:"implementer", cls:"",
@@ -464,7 +634,7 @@ steps.forEach(function(s, i){
     var a = document.createElement("div"); a.className="arrow"; a.textContent="→";
     flow.appendChild(a);
   }
-  var d = document.createElement("div");
+  var d = document.createElement("button"); d.type = "button";
   d.className = "step" + (s.cls ? " " + s.cls : "");
   d.innerHTML = '<span class="icon"></span><span class="name"></span><br><span class="who"></span>';
   d.querySelector(".icon").textContent = s.icon;
@@ -488,13 +658,15 @@ function addCrit(cond, verify, checked){
   v.placeholder = "検証（例: テスト pause_toggle が通る）"; v.value = verify || "";
   var del = document.createElement("button"); del.type="button";
   del.className="secondary small"; del.textContent="削除";
-  del.addEventListener("click", function(){ row.remove(); });
+  del.addEventListener("click", function(){ row.remove(); reqChanged(); });
   row.appendChild(chk); row.appendChild(c); row.appendChild(v); row.appendChild(del);
   critList.appendChild(row);
 }
 addCrit("", "");
 addCrit("既存のテストが全て通る", "テストコマンドが終了コード0");
-document.getElementById("addCrit").addEventListener("click", function(){ addCrit("", ""); });
+document.getElementById("addCrit").addEventListener("click", function(){
+  addCrit("", ""); critList.lastChild.querySelector(".crit-cond").focus();
+});
 
 function val(id){ return document.getElementById(id).value.trim(); }
 function setVal(id, v){ document.getElementById(id).value = v || ""; }
@@ -509,6 +681,178 @@ function todayStr(){
 }
 /* 読み込んだ要件のうちフォームに無いセクション（再生成時に末尾へ残す） */
 var preservedSections = "";
+
+/* ---------- 画面に触れない処理（ここから。tests/test_gui.js が単独で実行する） ---------- */
+/* ID はブランチ名 harness/<ID> とファイル名になるため、どちらでも使える形に限る */
+function validId(id){
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) && !/\.\.|\.$|\.lock$/.test(id);
+}
+
+/* 要件の書き方を確かめる。ng は直さないとループが止まるか、条件を判定できないもの */
+var VAGUE = /適切に|きちんと|ちゃんと|しっかり|いい感じ|使いやす|見やす|分かりやす|わかりやす|読みやす|快適|スムーズ|きれい|綺麗|高速に|速くな|早くな|なるべく|できるだけ|問題な[くい]/;
+function checkRequirement(r){
+  var out = [];
+  function ng(t){ out.push({level: "ng", text: t}); }
+  function warn(t){ out.push({level: "warn", text: t}); }
+  var crits = r.crits.filter(function(c){ return c.cond || c.verify; });
+  if (!r.title) warn("タイトルがありません。");
+  if (!r.id) ng("ID がありません。作業ブランチとファイルの名前に使います。");
+  else if (!validId(r.id)) ng("ID がブランチ名に使えません。英数字で始め、英数字・ハイフン・アンダースコア・ドットだけにしてください。");
+  if (!r.purpose) warn("目的がありません。書いてあると、AI が迷ったときの判断が安定します。");
+  if (!r.scope) ng("「やること」がありません。");
+  if (!r.nonScope) warn("「やらないこと」がありません。書いておくと、AI が範囲を広げにくくなります。");
+  if (!crits.length) ng("受け入れ条件がありません。");
+  crits.forEach(function(c){
+    var name = "条件「" + (c.cond.length > 24 ? c.cond.slice(0, 24) + "…" : c.cond) + "」";
+    var manual = /^手動/.test(c.verify);
+    if (!c.cond){ ng("検証だけが書かれた条件があります。条件を書かないと、生成した要件に入りません。"); return; }
+    if (!c.verify) ng(name + "に検証方法がありません。テスト名、コマンド、または「手動: 手順と期待する結果」を書いてください。");
+    else if (manual && !/^手動[:：]/.test(c.verify)) ng(name + "の検証は「手動:」で始めてください。コロンが無いと、人間が確かめる条件として扱われません。");
+    else if (manual && !c.verify.replace(/^手動[:：]\s*/, "")) ng(name + "の「手動:」の後に、手順と期待する結果を書いてください。");
+    var vague = c.cond.match(VAGUE);
+    if (vague && !manual) warn(name + "の「" + vague[0] + "」は、人によって判断が分かれます。数値や、画面に出る内容で書いてください。");
+  });
+  if (crits.length > 10) warn("受け入れ条件が" + crits.length + "件あります。要件を分けると、失敗したときに直しやすくなります。");
+  if (/\{\{|\}\}/.test([r.title, r.id, r.purpose, r.scope, r.nonScope, r.other || ""].concat(
+      crits.map(function(c){ return c.cond + c.verify; })).join("\n"))) ng("ひな型の {{...}} が残っています。");
+  return out;
+}
+
+function runCommands(id){
+  var f = "requirements/" + id + ".md";
+  return [
+    {label: "Claude Code（対話モード）", text: "/dev-loop " + f},
+    {label: "Claude Code（無人モード。ターミナルで実行）", text: "scripts/run-loop.sh " + f},
+    {label: "Codex（対話モード）", text: "$dev-loop " + f},
+    {label: "Codex（無人モード。ターミナルで実行）", text: "scripts/run-loop.sh --codex " + f}
+  ];
+}
+
+/* 記録を、同じ実行のものどうしにまとめる。名前で分からなければ中身で見分ける */
+function readLog(name, text){
+  var m = name.match(/^(run|check)-(.+)\.(jsonl?|txt|log)$/);
+  var kind = m ? (m[1] === "check" ? "check" : {json: "claude", jsonl: "codex", txt: "report"}[m[3]]) : "";
+  if (!kind && /\.md$/.test(name)) kind = "note";
+  if (!kind){
+    if (/^\s*\{/.test(text)) kind = /^\s*\{"type":\s*"thread\.started"/.test(text) ? "codex" : "claude";
+    else if (/^== /m.test(text) && /^(OK|NG): /m.test(text)) kind = "check";
+    else kind = "report";
+  }
+  return {name: name, kind: kind, run: m ? m[2] : "", text: text.replace(/\r\n?/g, "\n")};
+}
+function groupRuns(logs){
+  var runs = {}, order = [];
+  logs.forEach(function(l){
+    if (l.kind === "note") return;
+    if (!runs[l.run]){ runs[l.run] = {run: l.run}; order.push(l.run); }
+    runs[l.run][l.kind] = l.text;
+  });
+  return order.sort().reverse().map(function(k){ return runs[k]; });
+}
+
+/* 最終報告の表と箇条書きから、条件ごとの判定を拾う。決まった形で書かれていない報告もある */
+function findVerdicts(text){
+  var V = "(未達成|判定不能|人間の確認待ち|達成)", out = [];
+  function clean(t){ return t.replace(/\*\*/g, "").replace(/^[✅❌⚠️🟡⭕\s]+/u, "").trim(); }
+  text.split("\n").forEach(function(line){
+    line = line.trim(); var m;
+    if (/^\|.*\|$/.test(line)){
+      var cells = line.slice(1, -1).split(/(?<!\\)\|/).map(clean);
+      var at = cells.findIndex(function(c){ return new RegExp("^" + V + "$").test(c); });
+      if (at < 0) return;
+      var rest = cells.filter(function(c, i){ return i !== at && !/^(\d*|[-—])$/.test(c); });
+      out.push({verdict: cells[at], cond: rest[0] || "", why: rest.slice(1).join(" / ")});
+      return;
+    }
+    if (!/^([-*]|\d+[.)])\s/.test(line)) return;
+    line = clean(line.replace(/^([-*]|\d+[.)])\s+/, "").replace(/^\[[ xX]\]\s*/, ""));
+    m = line.match(new RegExp("^(?:[\\[【]" + V + "[\\]】]\\s*[:：]?|" + V + "\\s*[:：])\\s*(.+)$"));
+    if (m && !/^\d+\s*(件|\/|、|,|$)/.test(m[3])){
+      var cut = m[3].split(/\s*(?:[—–]|\s-\s)\s*/);
+      out.push({verdict: m[1] || m[2], cond: cut[0], why: cut.slice(1).join(" — ")});
+      return;
+    }
+    m = line.match(new RegExp("^(.+?)\\s*(?:[:：—–→]|\\s-)\\s*" + V + "(?:$|[\\s（(、。:：—–-]+(.*)$)"));
+    if (m && !/^\d+\s*(件|\/|、|,|$)/.test(m[3] || "")) out.push({verdict: m[2], cond: m[1], why: (m[3] || "").replace(/[）)]$/, "")});
+  });
+  return out;
+}
+
+function countLines(list){
+  var n = {}, order = [];
+  list.forEach(function(t){ if (!n[t]) order.push(t); n[t] = (n[t] || 0) + 1; });
+  return order.map(function(t){ return t + (n[t] > 1 ? "（" + n[t] + "回）" : ""); });
+}
+
+/* 1回分の記録を、画面に出す内容にまとめる */
+function analyzeRun(run){
+  var r = {report: run.report || "", ended: true, reason: "", denied: null, failed: [], usage: [], checks: null};
+  function num(n){ return Number(n || 0).toLocaleString("ja-JP"); }
+  if (run.claude !== undefined){
+    var d = null;
+    try { d = JSON.parse(run.claude); } catch (e) { /* 途中で切れた記録 */ }
+    if (!d || typeof d !== "object" || Array.isArray(d)){
+      r.ended = false; r.reason = "記録を JSON として読めません。実行中か、途中で切れている可能性があります。";
+    } else {
+      var text = typeof d.result === "string" ? d.result : "";
+      if (d.is_error || (d.subtype && d.subtype !== "success")){
+        r.ended = false;
+        r.reason = [d.subtype === "success" ? "" : d.subtype, text || (d.errors || []).join("; ")].filter(Boolean).join(": ");
+      } else r.report = text;
+      r.denied = countLines((d.permission_denials || []).map(function(p){
+        var i = p.tool_input || {};
+        return p.tool_name + ": " + String(i.command || i.file_path || i.url || "").split("\n")[0].slice(0, 160);
+      }));
+      var u = d.usage || {};
+      if (d.duration_ms) r.usage.push(["時間", Math.floor(d.duration_ms / 60000) + "分" + Math.round(d.duration_ms % 60000 / 1000) + "秒"]);
+      if (d.num_turns) r.usage.push(["ターン数", num(d.num_turns)]);
+      if (d.total_cost_usd !== undefined) r.usage.push(["API 料金に換算した額", "$" + Number(d.total_cost_usd).toFixed(2) + "（定額プランの請求額ではありません）"]);
+      if (d.usage) r.usage.push(["トークン（進行役）", "入力 " + num((u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0)) +
+        "（うちキャッシュの読み込み " + num(u.cache_read_input_tokens) + "）、出力 " + num(u.output_tokens)]);
+      if (d.modelUsage && Object.keys(d.modelUsage).length) r.usage.push(["モデル", Object.keys(d.modelUsage).join("、")]);
+    }
+  }
+  if (run.codex !== undefined){
+    var done = null, error = "", last = "";
+    run.codex.split("\n").forEach(function(line){
+      var e; try { e = JSON.parse(line); } catch (x) { return; }
+      var i = (e && e.item) || {};
+      if (e.type === "turn.completed"){ done = e.usage || {}; error = ""; }
+      if (e.type === "error" || e.type === "turn.failed"){ error = e.message || (e.error || {}).message || "理由の記録がありません。"; if (e.type === "turn.failed") done = null; }
+      if (e.type === "item.completed" && i.type === "agent_message") last = i.text || last;
+      if (e.type === "item.completed" && i.type === "command_execution" && (i.status === "failed" || i.status === "declined" || i.exit_code > 0))
+        r.failed.push(String(i.command || "").replace(/^\/bin\/\w+ -lc /, "").split("\n")[0].slice(0, 160));
+    });
+    r.failed = countLines(r.failed);
+    if (!done){ r.ended = false; r.reason = error || "終わりの記録がありません。実行中か、途中で止まった可能性があります。"; }
+    else {
+      if (!r.report) r.report = last;
+      r.usage.push(["トークン（進行役の記録）", "入力 " + num(done.input_tokens) + "（うちキャッシュ " + num(done.cached_input_tokens) + "）、出力 " + num(done.output_tokens)]);
+    }
+  }
+  if (run.check !== undefined) r.checks = run.check.split("\n").map(function(l){
+    var m = l.match(/^(OK|NG): (.*)$/); return m && {ok: m[1] === "OK", text: m[2]};
+  }).filter(Boolean);
+
+  var mark = r.report.match(/HARNESS_RESULT=(success|failure)/g);
+  mark = mark ? mark[mark.length - 1].split("=")[1] : "";
+  r.report = r.report.replace(/^HARNESS_RESULT=.*$/gm, "").trim();
+  r.verdicts = findVerdicts(r.report);
+  var bad = (r.checks || []).filter(function(c){ return !c.ok; }).length;
+  if (!r.ended) r.state = ["ng", "最後まで実行できませんでした", r.reason];
+  else if (mark === "failure") r.state = ["ng", "要件を満たせないまま終わりました", "何で止まったかは、下の最終報告にあります。途中までの変更は、作業ブランチに残っています。"];
+  else if (bad) r.state = ["ng", "成功と報告されましたが、再確認で通らないコマンドがあります", "報告を信じずに、下の「スクリプトによる再確認」を確かめてください。"];
+  else if (mark === "success" && r.verdicts.some(function(v){ return /^(未達成|判定不能)$/.test(v.verdict); }))
+    r.state = ["warn", "成功と報告されましたが、達成していない条件があるようです", "下の「条件ごとの判定」と最終報告を読み比べてください。"];
+  else if (mark === "success" && r.checks && r.checks.length) r.state = ["ok", "成功と報告され、再確認も通りました", (r.verdicts.some(function(v){ return v.verdict === "人間の確認待ち"; }) ? "「人間の確認待ち」の条件を、自分で確かめてください。" : "") +
+    "プッシュの前に、差分を自分の目で確かめてください。"];
+  else if (mark === "success") r.state = ["warn", "成功と報告されましたが、再確認の記録がありません",
+    "同じ番号の check-….log も読み込んでください。ファイルが無ければ、その前の確認（ブランチ、コミット、要件ファイルなど）で止まっています。理由はターミナルに表示されています。"];
+  else if (r.report) r.state = ["warn", "成否の記録がありません", "最終報告に結果の行がありません。下の内容を読んで判断してください。"];
+  else r.state = bad || !r.checks ? ["warn", "成否を判定できません", "run-… の記録も読み込んでください。"] : ["warn", "再確認の記録だけがあります", "成否を見るには、run-… の記録も読み込んでください。"];
+  return r;
+}
+/* ---------- 画面に触れない処理（ここまで） ---------- */
 
 /* ---------- 共通: コピー / ダウンロード ---------- */
 function copyText(text, outputId, msgId){
@@ -536,11 +880,6 @@ function downloadText(filename, text, mime){
   a.download = filename;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
-}
-
-/* ID はブランチ名 harness/<ID> とファイル名になるため、どちらでも使える形に限る */
-function validId(id){
-  return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) && !/\.\.|\.$|\.lock$/.test(id);
 }
 
 function generate(){
@@ -731,6 +1070,7 @@ function applyLoadedRequirement(md, sourceLabel){
     msg.textContent = "読み込む内容がありません。ファイルを選ぶか貼り付けてください。";
     return;
   }
+  var before = snapshotReq();
   var r = parseRequirement(md);
   var lost = lostLines(md, generate());
   msg.classList.toggle("warn", lost.length > 0);
@@ -740,6 +1080,7 @@ function applyLoadedRequirement(md, sourceLabel){
     (lost.length ? "\n注意: 次の" + lost.length + "行はフォームに入らず、再生成した要件には残りません。" +
       "必要なら出力に手で書き足してください。\n" + lost.slice(0, 10).join("\n") +
       (lost.length > 10 ? "\n…ほか" + (lost.length - 10) + "行" : "") : "");
+  offerUndo(before);
 }
 
 document.getElementById("reqFile").addEventListener("change", function(ev){
@@ -759,23 +1100,106 @@ document.getElementById("loadReqBtn").addEventListener("click", function(){
   applyLoadedRequirement(document.getElementById("reqPaste").value, "貼り付け内容");
 });
 document.getElementById("clearReqBtn").addEventListener("click", function(){
-  ["fTitle","fId","fDate","fPurpose","fBackground","fScope","fNonScope",
-   "fConstraints","fQuestions","fRefs","reqPaste","output"]
-    .forEach(function(id){ setVal(id, ""); });
-  document.getElementById("fStatus").value = "未着手";
-  document.getElementById("reqFile").value = "";
-  setVal("fDone", "上記の受け入れ条件が全て達成されている\n" +
-    "テスト・lint・型検査が全て通っている\n" +
-    "レビュー指摘（重大度: 高・中）が解消されている\n" +
-    "作業ブランチにコミット済みで、プッシュはしていない");
-  critList.innerHTML = "";
-  addCrit("", "");
-  addCrit("既存のテストが全て通る", "テストコマンドが終了コード0");
-  preservedSections = "";
+  var before = snapshotReq();
+  restoreReq(JSON.parse(EMPTY_REQ));
+  ["reqPaste","reqFile","output"].forEach(function(id){ setVal(id, ""); });
   document.getElementById("idMsg").textContent = "";
   document.getElementById("loadMsg").classList.remove("warn");
   document.getElementById("loadMsg").textContent = "初期化しました";
+  offerUndo(before);
 });
+
+/* ---------- 要件の自動保存・チェック・実行コマンド ---------- */
+var REQ_FIELDS = ["fTitle","fId","fDate","fStatus","fPurpose","fBackground","fScope","fNonScope",
+                  "fConstraints","fDone","fQuestions","fRefs"];
+/* file:// では全てのページが保存場所を共有するため、プロジェクトの場所で分ける */
+var DRAFT_KEY = "harness-gui:requirement:" + location.pathname;
+var saveTimer = null;
+
+function snapshotReq(){
+  var s = {fields: {}, crits: [], preserved: preservedSections};
+  REQ_FIELDS.forEach(function(id){ s.fields[id] = document.getElementById(id).value; });
+  critList.querySelectorAll(".crit-row").forEach(function(row){
+    s.crits.push([row.querySelector(".crit-cond").value, row.querySelector(".crit-verify").value, row.querySelector(".crit-done").checked]);
+  });
+  return s;
+}
+function restoreReq(s){
+  REQ_FIELDS.forEach(function(id){ if (typeof s.fields[id] === "string") document.getElementById(id).value = s.fields[id]; });
+  critList.innerHTML = "";
+  s.crits.forEach(function(c){ addCrit(c[0], c[1], c[2]); });
+  preservedSections = s.preserved || "";
+}
+var EMPTY_REQ = JSON.stringify(snapshotReq());
+
+function saveDraft(){
+  clearTimeout(saveTimer);
+  var now = JSON.stringify(snapshotReq());
+  try {
+    if (now === EMPTY_REQ) localStorage.removeItem(DRAFT_KEY); else localStorage.setItem(DRAFT_KEY, now);
+  } catch (e) { /* 保存できないブラウザの設定でも、フォームは使える */ }
+}
+function showChecks(){
+  var list = document.getElementById("reqChecks"); list.innerHTML = "";
+  function add(cls, mark, text){
+    var li = document.createElement("li"), b = document.createElement("b");
+    li.className = cls; b.textContent = mark; li.appendChild(b); li.appendChild(document.createTextNode(text)); list.appendChild(li);
+  }
+  if (JSON.stringify(snapshotReq()) === EMPTY_REQ){ add("", "入力待ち", "書き始めると、書き忘れやあいまいな条件をここで知らせます。"); return; }
+  var found = checkRequirement({
+    title: val("fTitle"), id: val("fId"), purpose: val("fPurpose"), scope: val("fScope"), nonScope: val("fNonScope"),
+    other: ["fBackground","fConstraints","fDone","fQuestions","fRefs"].map(val).join("\n"),
+    crits: snapshotReq().crits.map(function(c){ return {cond: c[0].trim(), verify: c[1].trim()}; })
+  });
+  found.sort(function(a, b){ return (a.level === "ng" ? 0 : 1) - (b.level === "ng" ? 0 : 1); });
+  found.forEach(function(f){ add(f.level, f.level === "ng" ? "要修正" : "注意", f.text); });
+  if (!found.length) add("ok", "OK", "書き忘れは見つかりませんでした。内容が正しいかは、自分で確かめてください。");
+}
+function showCommands(){
+  var id = val("fId"), ok = validId(id), box = document.getElementById("cmdList");
+  document.getElementById("cmdLead").textContent = ok ?
+    "要件ファイルを requirements/" + id + ".md に置いてから、どれか1つを実行します。" : "使える ID を入力すると、ここに表示します。";
+  box.innerHTML = "";
+  if (!ok) return;
+  runCommands(id).forEach(function(c, i){
+    var l = document.createElement("label"), row = document.createElement("div"), t = document.createElement("input"),
+        b = document.createElement("button"), m = document.createElement("span");
+    t.type = "text"; t.readOnly = true; t.value = c.text; t.id = "cmd" + i;
+    l.textContent = c.label; l.htmlFor = t.id;
+    m.className = "msg"; m.id = "cmdMsg" + i;
+    b.type = "button"; b.className = "secondary small"; b.textContent = "コピー"; b.setAttribute("aria-label", c.label + "のコマンドをコピー");
+    b.addEventListener("click", function(){ copyText(c.text, t.id, m.id); });
+    row.className = "cmd"; row.appendChild(t); row.appendChild(b);
+    box.appendChild(l); box.appendChild(row); box.appendChild(m);
+  });
+}
+function reqChanged(){
+  /* 生成済みの出力が、フォームより古いまま残らないようにする */
+  if (document.getElementById("output").value) generate();
+  saveDraft(); showChecks(); showCommands();
+}
+function offerUndo(before){
+  var btn = document.getElementById("undoReqBtn");
+  btn.hidden = JSON.stringify(before) === EMPTY_REQ;
+  btn.onclick = function(){
+    restoreReq(before); btn.hidden = true; reqChanged();
+    var msg = document.getElementById("loadMsg"); msg.classList.remove("warn"); msg.textContent = "元に戻しました";
+  };
+  reqChanged();
+}
+document.getElementById("reqForm").addEventListener("input", function(ev){
+  if (/^(reqPaste|reqFile|output)$/.test(ev.target.id)) return;
+  clearTimeout(saveTimer); saveTimer = setTimeout(reqChanged, 300);
+});
+window.addEventListener("pagehide", saveDraft);
+try {
+  var draft = localStorage.getItem(DRAFT_KEY);
+  if (draft){
+    restoreReq(JSON.parse(draft));
+    document.getElementById("loadMsg").textContent = "前回の入力を復元しました";
+  }
+} catch (e) { restoreReq(JSON.parse(EMPTY_REQ)); }
+showChecks(); showCommands();
 
 /* ---------- CLAUDE.md ルール追加 ---------- */
 var RULE_CATEGORIES = {
@@ -973,6 +1397,102 @@ document.getElementById("permDlBtn").addEventListener("click", function(){
 });
 renderPermList();
 syncPermForm();
+
+/* ---------- 実行結果 ---------- */
+var logs = [], runs = [];
+function el(tag, cls, text){
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function showRun(){
+  var view = document.getElementById("resultView"); view.innerHTML = "";
+  function title(t){ view.appendChild(el("h3", "", t)); }
+  function lead(t){ var p = el("p", "lead", t); p.style.margin = "0"; view.appendChild(p); }
+  function table(head, rows, color){
+    var box = el("div", "scroll"), t = el("table"), h = el("tr");
+    head.forEach(function(x){ h.appendChild(el("th", "", x)); }); t.appendChild(h);
+    rows.forEach(function(r){
+      var tr = el("tr");
+      r.forEach(function(x, i){ tr.appendChild(el("td", i === 0 ? "nowrap " + (color ? color(x) : "") : "", x)); });
+      t.appendChild(tr);
+    });
+    box.appendChild(t); view.appendChild(box);
+  }
+  function list(items){ var ul = el("ul"); items.forEach(function(x){ var li = el("li"); li.appendChild(el("code", "", x)); ul.appendChild(li); }); view.appendChild(ul); }
+
+  if (runs.length){
+    var run = runs[Number(document.getElementById("runSelect").value) || 0], r = analyzeRun(run);
+    var top = el("div", "verdict " + r.state[0]);
+    top.appendChild(el("h3", "", r.state[1])); top.appendChild(el("p", "", r.state[2])); view.appendChild(top);
+
+    if (r.report){
+      title("条件ごとの判定");
+      if (r.verdicts.length) table(["判定", "条件", "根拠"], r.verdicts.map(function(v){ return [v.verdict, v.cond, v.why]; }),
+        function(v){ return {"達成": "allow", "未達成": "deny"}[v] || "ask"; });
+      else lead("最終報告から、条件ごとの判定を読み取れませんでした。下の最終報告を確かめてください。");
+    }
+    if (r.checks){
+      title("スクリプトによる再確認");
+      if (r.checks.length) table(["結果", "コマンド"], r.checks.map(function(c){ return [c.ok ? "合格" : "不合格", c.text]; }),
+        function(x){ return x === "合格" ? "allow" : "deny"; });
+      else lead("実行されたコマンドの記録がありません。");
+    }
+    if (r.denied){
+      title("拒否された操作");
+      if (r.denied.length){ lead("開発に必要なものがあれば、「権限」タブで allow のルールを作れます。広げてよいかは、必ず自分で判断してください。"); list(r.denied); }
+      else lead("ありません。");
+    }
+    if (run.codex !== undefined){
+      title("失敗したコマンド");
+      lead("進行役が実行したものだけです。各担当の分は、Codex の記録に含まれません。" +
+           (r.failed.length ? "コードを書く前のテストのように、失敗が想定どおりのものも含みます。" : "失敗したものはありません。"));
+      if (r.failed.length) list(r.failed);
+    }
+    if (r.usage.length){ title("使用量"); table(["項目", "値"], r.usage); }
+    if (r.report){ title("最終報告"); view.appendChild(el("div", "report", r.report)); }
+  }
+  logs.filter(function(l){ return l.kind === "note"; }).forEach(function(l){
+    var d = el("details"); d.appendChild(el("summary", "", "反復の経過: " + l.name)); d.appendChild(el("div", "report", l.text)); view.appendChild(d);
+    if (!runs.length) d.open = true;
+  });
+}
+function takeLogs(list){
+  logs = list; runs = groupRuns(logs);
+  var sel = document.getElementById("runSelect"); sel.innerHTML = "";
+  runs.forEach(function(r, i){
+    var o = el("option", "", (r.run || "番号の無い記録") + (r.codex !== undefined ? "（Codex）" : r.claude !== undefined ? "（Claude Code）" : "")); o.value = i; sel.appendChild(o);
+  });
+  document.getElementById("runPick").hidden = runs.length < 2;
+  showRun();
+}
+function readFiles(files){
+  var msg = document.getElementById("logMsg"), skipped = [], left = [];
+  [].slice.call(files).forEach(function(f){ (/\.(jsonl?|txt|log|md)$/.test(f.name) ? left : skipped).push(f); });
+  msg.textContent = skipped.length ? "読まなかったファイル: " + skipped.map(function(f){ return f.name; }).join("、") : "";
+  if (!left.length) return;
+  Promise.all(left.map(function(f){ return f.text().then(function(t){ return readLog(f.name, t); }); })).then(takeLogs, function(){
+    msg.textContent = "ファイルの読み込みに失敗しました。フォルダではなく、中のファイルを選んでください。";
+  });
+}
+document.getElementById("logFiles").addEventListener("change", function(ev){ if (ev.target.files.length) readFiles(ev.target.files); });
+document.getElementById("runSelect").addEventListener("change", showRun);
+document.getElementById("logPasteBtn").addEventListener("click", function(){
+  var t = document.getElementById("logPaste").value;
+  document.getElementById("logMsg").textContent = t.trim() ? "" : "貼り付けた内容がありません。";
+  if (t.trim()) takeLogs([readLog("", t)]);
+});
+(function(){
+  var zone = document.getElementById("logDrop");
+  /* 枠の外に落としたファイルを、ブラウザがこのページの代わりに開かないようにする */
+  ["dragover", "drop"].forEach(function(n){ window.addEventListener(n, function(ev){
+    if (ev.dataTransfer && [].indexOf.call(ev.dataTransfer.types, "Files") >= 0 && ev.target.type !== "file") ev.preventDefault();
+  }); });
+  zone.addEventListener("dragover", function(){ zone.classList.add("over"); });
+  ["dragleave", "drop"].forEach(function(n){ zone.addEventListener(n, function(){ zone.classList.remove("over"); }); });
+  zone.addEventListener("drop", function(ev){ ev.preventDefault(); if (ev.dataTransfer.files.length) readFiles(ev.dataTransfer.files); });
+})();
 </script>
 </body>
 </html>
