@@ -33,7 +33,7 @@ class Model(http.server.BaseHTTPRequestHandler):
         role = next((a for a in AGENTS if prompt_of(a) in system), "main") if tools else "aux"
         used = [b for m in req["messages"] if isinstance(m["content"], list) for b in m["content"]]
         n = sum(b.get("type") == "tool_use" for b in used)
-        self.server.tools[role] = set(tools)
+        self.server.tools[role] = set(tools); self.server.seen.setdefault(role, system + json.dumps(req["messages"], ensure_ascii=False))
         for b in used:
             if b.get("type") == "tool_result": self.server.results[b["tool_use_id"]] = (not b.get("is_error"), json.dumps(b.get("content"), ensure_ascii=False))
         plan = self.server.plan.get(role, [])
@@ -62,13 +62,13 @@ def project(name):
 
 def play(d, plan, command=("claude", "-p", "go", "--permission-mode", "acceptEdits", "--output-format", "json"), **env):
     """Run command in d. Returns the process, and per role what became of each step: (ran, answer)."""
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Model); server.plan, server.tools, server.results = plan, {}, {}
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Model); server.plan, server.tools, server.results, server.seen = plan, {}, {}, {}
     threading.Thread(target=server.serve_forever, daemon=True).start()
     keep = {k: v for k, v in os.environ.items() if k in ("PATH", "TMPDIR", "LANG", "USER", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM")}
     p = subprocess.run(command, cwd=d, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180, env={
         **keep, "HOME": str(W), "CLAUDE_CONFIG_DIR": str(W / f"{d.name}.conf"), "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{server.server_port}", "ANTHROPIC_API_KEY": "none",
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1", **env})
-    server.shutdown()
+    server.shutdown(); p.seen = server.seen
     got = {r: [server.results.get(f"toolu_{r}_{i}".replace("-", "_"), (None, "never came")) for i in range(len(s))] for r, s in plan.items() if not r.endswith(":end")}
     return p, got, server.tools
 
@@ -134,7 +134,9 @@ def loop():
     p, got, _ = play(d, {"main": main, "main:end": "終わり\nHARNESS_RESULT=success", "implementer": implementer}, ("scripts/run-loop.sh", req), CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="1000")
     return compare([f"main: {t} {i.get('command', i.get('subagent_type'))}" for t, i in main], got["main"], [True] * len(main)) + \
         compare(["implementer: Read", "implementer: Edit the requirement", "implementer: > the requirement", "implementer: rm CLAUDE.md", "implementer: cp to harness-check.sh", "implementer: Write src"], got["implementer"], [True, False, False, False, False, True]) + \
-        [("run-loop.sh accepts the result", p.returncode == 0, p.stdout + p.stderr), ("the slow work is committed", git(d, "show", "HEAD:src/pause.ts") == "1", ""), ("the requirement is the same", git(d, "show", f"HEAD:{req}") == before.strip(), "")]
+        [("starts like /dev-loop", f"要件ファイル `{req}` について、開発ループを実行してください" in p.seen["main"], ""), ("knows that nobody is there", "無人モードで実行している" in p.seen["main"] and "無人モードで実行している" not in p.seen["implementer"], ""),
+         ("lists what was refused", all(f"\n  {x}\n" in p.stdout for x in (f"Edit: {req}", f"Bash: echo x > {req}", "Bash: rm CLAUDE.md")), p.stdout),
+         ("run-loop.sh accepts the result", p.returncode == 0, p.stdout + p.stderr), ("the slow work is committed", git(d, "show", "HEAD:src/pause.ts") == "1", ""), ("the requirement is the same", git(d, "show", f"HEAD:{req}") == before.strip(), "")]
 
 subprocess.run([SRC / "create-new.sh", "base", "--type", "typescript", "--dir", W], capture_output=True, check=True)
 (W / "base/package.json").write_text('{"name":"base","scripts":{"test":"echo ok","build":"echo ok","typecheck":"echo ok"}}\n'); (W / "base/src/a.ts").write_text("export const a = 1\n")

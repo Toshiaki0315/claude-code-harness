@@ -28,6 +28,8 @@ r success false 'log said \"is_error\":true here\nHARNESS_RESULT=success' > ment
 # Texts of earlier turns come after the final report in the log.
 r success false '全て達成\nHARNESS_RESULT=success' ',"earlier_results":["完了を待つ\nHARNESS_RESULT=failure"]' > waited.json
 r success false 'テストが落ちた\nHARNESS_RESULT=failure' ',"earlier_results":["全て達成\nHARNESS_RESULT=success"]' > too-early.json
+D='{"tool_name":"Bash","tool_input":{"command":"%s"}}'; denied=$(printf "$D,$D,$D" 'npm install x\nmore' 'git push' 'git push')
+r success false 'HARNESS_RESULT=failure' ",\"permission_denials\":[$denied,{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$T/app/CLAUDE.md\"}}]" > denied.json
 agents() { r success false 'HARNESS_RESULT=success' ",\"subagent_stats\":{\"by_type\":{$1}}"; }
 agents '"implementer":2,"tester":2,"reviewer":1,"requirements-verifier":1' > agents.json
 agents '"implementer":1,"tester":1,"requirements-verifier":1' > no-reviewer.json
@@ -52,8 +54,11 @@ t "no python3"                  auth.json    1 1 "Failed to authenticate" "$T/no
 t "the loop gave up"            gave-up.json 0 2 "要件を満たせないまま"
 t "the last line counts"        both.json    0 2 "要件を満たせないまま"
 t "no result line"              unclear.json 0 3 "判定できませんでした"
+t "what was refused"            denied.json  0 2 "  Bash: git push (x2)"
+if ! grep -qx '  Edit: CLAUDE.md' <<<"$out" || ! grep -qx '  Bash: npm install x' <<<"$out"; then bad "refused operations: $out"; fi
 DO=$DONE
 t "success"                     ok.json      0 0 "完了。結果:"
+if grep -q "拒否された" <<<"$out"; then bad "lists refused operations where there are none"; fi
 t "success without python3"     ok.json      0 0 "完了。結果:" "$T/nopy"
 t "text mentioning is_error"    mention.json 0 0 "完了。結果:"
 t "all agents ran"              agents.json  0 0 "完了。結果:"
@@ -69,7 +74,7 @@ for p in "$T/bin:$PATH" "$T/nopy"; do
 done
 
 # The agents are waited for, long commands get time, and the yardstick is out of reach.
-for x in CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 BASH_DEFAULT_TIMEOUT_MS=600000 '--disallowedTools Edit(./requirements) Edit(./CLAUDE.md) ' 'Edit(./scripts/harness-check.sh) --output-format json'; do
+for x in "-p /dev-loop $REQ --append-system-prompt " 'HARNESS_RESULT=success と書き' '--permission-prompts none' CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 BASH_DEFAULT_TIMEOUT_MS=600000 '--disallowedTools Edit(./requirements) Edit(./CLAUDE.md) ' 'Edit(./scripts/harness-check.sh) --output-format json'; do
   grep -qF -- "$x" "$T/args" || bad "claude did not get: $x"; done
 
 # A success that is reported but not real.
@@ -150,6 +155,7 @@ DO=$DONE
 c "success"           c-ok      0 0 "完了。結果: .harness-logs/run-"
 if grep -q '警告' <<<"$out"; then bad "codex: warns although the hook ran"; fi
 if grep -qE -- '--sandbox|--dangerously|--max' "$T/args"; then bad "codex options: $(cat "$T/args")"; fi
+if ! grep -qF -- " \$dev-loop $REQ" "$T/args" || ! grep -q 'HARNESS_RESULT=success と書き' "$T/args"; then bad "codex prompt: $(cat "$T/args")"; fi
 grep -qx 'sh -c cargo test --locked' "$T/sandboxed" || bad "codex: the tests ran outside the sandbox"
 POLICY='{"matchedRules":[{}],"decision":"allow"}'
 c "allowed outside"   c-ok      0 0 "完了。結果: .harness-logs/run-"

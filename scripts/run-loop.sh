@@ -107,11 +107,9 @@ fi
 MAX_TURNS="${MAX_TURNS:-200}"
 MAX_BUDGET="${MAX_BUDGET:-10}"
 
-PROMPT="要件ファイル ${REQ} について、docs/harness-loop.md の手順に従って開発ループを実行してください。
-実装は implementer、テストは tester、レビューは reviewer、要件照合は requirements-verifier
-サブエージェントに委譲すること。最大5反復、同じ失敗が3回続いたら停止して報告すること。
-成功したらローカルコミットまで行い、git push は絶対にしないこと。
-最後に CLAUDE.md の報告フォーマットで最終報告を出すこと。
+# The loop starts with the same command as in a terminal, so its instructions exist only once.
+# This is all that an unattended run has to know on top of them.
+NOTE="無人モードで実行している。途中で人間に質問したり、承認を求めたりはできない。
 最終報告の最後の行には、手順書の「成功終了」の条件を全て満たしてコミットまで終えた場合だけ
 HARNESS_RESULT=success と書き、それ以外は HARNESS_RESULT=failure と書くこと。"
 
@@ -126,7 +124,9 @@ fi
 RC=0
 if [ "$AI" = codex ]; then
   # No --sandbox here: it would replace the permissions of .codex/config.toml.
-  HARNESS_HOOK_MARK="$HOOK_MARK" codex exec --json -o "$REPORT" "$PROMPT" < /dev/null > "$LOG" || RC=$?
+  HARNESS_HOOK_MARK="$HOOK_MARK" codex exec --json -o "$REPORT" "\$dev-loop $REQ
+
+$NOTE" < /dev/null > "$LOG" || RC=$?
   if [ ! -e "$HOOK_MARK" ]; then
     echo "警告: Codex の hook が一度も動いていません。codex を起動し、/hooks で内容を確認して承認してください。" >&2
   fi
@@ -138,12 +138,35 @@ else
   export BASH_DEFAULT_TIMEOUT_MS="${BASH_DEFAULT_TIMEOUT_MS:-600000}"
   set --
   for f in $GUARDED; do set -- "$@" "Edit(./$f)"; done
-  claude -p "$PROMPT" \
+  # The note goes into the system prompt, where it outlives the compaction of a long session.
+  claude -p "/dev-loop $REQ" \
+    --append-system-prompt "$NOTE" \
     --permission-mode acceptEdits \
+    --permission-prompts none \
     --max-turns "$MAX_TURNS" \
     --max-budget-usd "$MAX_BUDGET" \
     --disallowedTools "$@" \
     --output-format json > "$LOG" || RC=$?
+
+  # Often the reason why a loop got stuck, but only the log knows.
+  DENIED=$(python3 -I -c '
+import json, sys
+sys.stdout.reconfigure(encoding="utf-8")
+count = {}
+for d in json.load(open(sys.argv[1], encoding="utf-8")).get("permission_denials") or []:
+    given = d.get("tool_input") or {}
+    what = str(given.get("command") or given.get("file_path") or given.get("url") or "").replace(sys.argv[2] + "/", "")
+    line = d.get("tool_name", "") + ": " + what.split("\n")[0][:100]
+    count[line] = count.get(line, 0) + 1
+for line, n in list(count.items())[:20]:
+    print(line + (f" (x{n})" if n > 1 else ""))
+if len(count) > 20:
+    print(f"... (+{len(count) - 20})")
+' "$LOG" "$ROOT" 2>/dev/null || true)
+  if [ -n "$DENIED" ]; then
+    echo "拒否された操作（開発に必要なコマンドがあれば、.claude/settings.json の allow に追加してください）:"
+    printf '%s\n' "$DENIED" | sed 's/^/  /'
+  fi
 fi
 
 # The reason for a failure is only in the JSON log, so print it here.
