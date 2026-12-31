@@ -94,7 +94,7 @@ mkdir "$W/other"; cd "$W/other"; refuse "no name, other folder" . "展開した�
 cp -Rp "$SRC" "$W/master"; cd "$W/master"; refuse "master in place" . "配布元" ./create-new.sh
 refuse "named inside master" . "二重" ./create-new.sh my-app
 fresh "$W/done"; cd "$W/done"; ./create-new.sh >/dev/null 2>&1; cp "$W/harness/create-new.sh" .; refuse "already initialised" . "テンプレートではない" ./create-new.sh
-for f in docs/harness-readme.md "requirements/$D-setup.md" .claude/settings.json; do
+for f in docs/harness-readme.md "requirements/$D-setup.md" .claude/settings.json AGENTS.md .codex/config.toml .codex/hooks.json; do
   fresh "$W/own"; cd "$W/own"; echo '{"mine": 1}' > "$f"; refuse "user's own $f" . "$f" ./create-new.sh; done
 mkdir -p "$W/n/my-app"; echo x > "$W/n/my-app/x"; cd "$W"; refuse "existing destination" "$W/n" "既に存在" ./harness/create-new.sh my-app --dir "$W/n"
 
@@ -168,6 +168,7 @@ for from in clone zipped; do
   ok "$from: history kept" "[ \$(git -C '$t' rev-parse HEAD) = $head ] && [ -z \"\$(git -C '$t' remote)\" ]"
   ok "$from: user's files kept" "[ -z \"\$(git -C '$t' status --porcelain | grep -v '^??')\" ]"
   ok "$from: harness copied" "[ -x '$t/.claude/hooks/guard-push.sh' ] && [ -f '$t/docs/harness-loop.md' ]"
+  ok "$from: codex files copied" "[ -f '$t/AGENTS.md' ] && [ -f '$t/.codex/rules/harness.rules' ] && [ -f '$t/.agents/skills/dev-loop/SKILL.md' ]"
   ok "$from: nothing of the master copy" "! ls -A '$t' | grep -qE '^(create-new.sh|make-zip.sh|tests|.github|.gitattributes|dist)\$'"
 done
 

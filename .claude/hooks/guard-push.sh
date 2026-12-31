@@ -2,18 +2,24 @@
 # PreToolUse hook: block pushing, other outbound sends and destructive git commands.
 # The read-only agents (reviewer, requirements-verifier) may not change git state either.
 # The hook input JSON arrives on stdin. Exit 2 blocks the tool call, and stderr is
-# passed to Claude as the reason.
+# passed to the model as the reason.
+#
+# Claude Code (.claude/settings.json) and Codex (.codex/hooks.json) share this script.
+# Codex passes --codex: it has no deny list for reading files and no per-agent tool list,
+# so reading .env and edits by the read-only agents are blocked here as well.
 #
 # This is one layer of several and not complete: commands hidden in script files,
 # variables or pipes into a shell (`echo ... | sh`) are not seen here.
 # The human reviewing the diff before pushing is the last line of defence.
 
 input=$(cat)
+# run-loop.sh checks this file to see whether the hook was active at all.
+if [ -n "${HARNESS_HOOK_MARK:-}" ]; then : > "$HARNESS_HOOK_MARK"; fi
 
 # Preferred path: split the command into words, so that a commit message that merely
 # mentions a push passes while `bash -c 'git push'` and `/usr/bin/git push` do not.
-# Exit codes: 0 = allowed, 10-13 = blocked (see below), anything else = undecided.
-HOOK_INPUT="$input" python3 -I - 2>/dev/null <<'PY'
+# Exit codes: 0 = allowed, 10-15 = blocked (see below), anything else = undecided.
+HOOK_INPUT="$input" python3 -I - "$@" 2>/dev/null <<'PY'
 import json, os, re, shlex, subprocess, sys
 
 if sys.version_info < (3, 8):
@@ -31,6 +37,8 @@ GIT_CHANGES = {"add", "am", "apply", "checkout", "cherry-pick", "clean", "commit
                "switch", "update-index", "update-ref", "worktree"}
 GIT_QUERIES = {"status", "diff", "log", "show", "blame", "grep", "ls-files", "ls-tree",
                "rev-parse", "rev-list", "branch", "tag", "config", "init", "remote"}
+CODEX = "--codex" in sys.argv[1:]
+SECRET = re.compile(r"(^|[/<>=@:])\.env(\.(?!(example|sample|template)$)[^/]*|[*?][^/]*)?$|(^|/)\.ssh(/|$)")
 SEPARATORS = set(";&|()`\n")
 HEREDOC = re.compile(
     r"([^\n]*)(?<!<)<<(?!<)-?[ \t]*(['\"]?)(\w+)\2([^\n]*)\n(.*?)(?:\n[ \t]*\3(?=\W|$)|\Z)", re.S)
@@ -96,6 +104,8 @@ def check_words(words, depth):
         words = words[1:]
     if not words:
         return None
+    if CODEX and any(SECRET.search(w) for w in words):
+        return "secret"
     name, rest = os.path.basename(words[0]), words[1:]
     if name == "git":
         while rest and rest[0].startswith("-"):
@@ -178,28 +188,38 @@ def check(text, depth=0):
 try:
     data = json.loads(os.environ["HOOK_INPUT"])
     READ_ONLY = data.get("agent_type") in READ_ONLY_AGENTS
-    result = check(data["tool_input"]["command"])
+    if data.get("tool_name") == "apply_patch":  # its input is a patch, not a command
+        result = "edit" if READ_ONLY else None
+    else:
+        result = check(data["tool_input"]["command"])
 except Exception:
     sys.exit(3)
-sys.exit({None: 0, "push": 10, "send": 11, "destructive": 12, "readonly": 13}[result])
+sys.exit({None: 0, "push": 10, "send": 11, "destructive": 12, "readonly": 13,
+          "edit": 14, "secret": 15}[result])
 PY
 status=$?
 
 # Fallback (no python3, or a command that could not be split): plain text matching
 # on the raw input. It may block a harmless mention, which is the safe direction.
 case "$status" in
-  0|10|11|12|13) ;;
+  0|10|11|12|13|14|15) ;;
   *)
     status=0
     raw=$(printf '%s' "$input" | sed 's/\\\\*[nrt]/ /g')
     has() { printf '%s' "$raw" | grep -Eq -- "$1"; }
-    if has '(^|[^[:alnum:]_.-])git([[:space:]]+-[^[:space:]]+([[:space:]]+[^[:space:]]+)?)*[[:space:]]+push([^[:alnum:]_-]|$)'; then
+    read_only_agent() { has '"agent_type"[[:space:]]*:[[:space:]]*"(reviewer|requirements-verifier)"'; }
+    if has '"tool_name"[[:space:]]*:[[:space:]]*"apply_patch"'; then
+      if read_only_agent; then status=14; fi
+    elif has '(^|[^[:alnum:]_.-])git([[:space:]]+-[^[:space:]]+([[:space:]]+[^[:space:]]+)?)*[[:space:]]+push([^[:alnum:]_-]|$)'; then
       status=10
     elif has '(^|[^[:alnum:]_.-])gh[[:space:]]+(pr[[:space:]]+create|release)([^[:alnum:]_-]|$)'; then
       status=11
     elif has 'git[[:space:]]+reset[[:space:]].*--hard|git[[:space:]]+clean[[:space:]].*-([a-zA-Z]*f|-force)'; then
       status=12
-    elif has '"agent_type"[[:space:]]*:[[:space:]]*"(reviewer|requirements-verifier)"' &&
+    elif [ "${1:-}" = --codex ] && printf '%s' "$raw" | sed -E 's/\.env\.(example|sample|template)//g' |
+         grep -Eq '(^|[[:space:]"/<>=@:])\.env([^[:alnum:]_-]|$)|/\.ssh(/|[^[:alnum:]_-]|$)'; then
+      status=15
+    elif read_only_agent &&
          has '(^|[^[:alnum:]_.-])git[[:space:]]+(add|am|apply|checkout|cherry-pick|clean|commit|fetch|merge|mv|pull|rebase|reset|restore|revert|rm|stash|switch|update-index|update-ref|worktree)([^[:alnum:]_-]|$)'; then
       status=13
     fi ;;
@@ -210,5 +230,7 @@ case "$status" in
   11) echo "ブロック: 外部送信（gh pr create / gh release）は禁止されています。" >&2; exit 2 ;;
   12) echo "ブロック: 破壊的な git 操作（reset --hard / clean -f）は禁止されています。" >&2; exit 2 ;;
   13) echo "ブロック: レビュー担当と照合担当は、git の状態を変える操作（add / commit / switch / stash など）をできません。" >&2; exit 2 ;;
+  14) echo "ブロック: レビュー担当と照合担当は、ファイルを編集できません。指摘や判定は報告に書いてください。" >&2; exit 2 ;;
+  15) echo "ブロック: .env と ~/.ssh は、秘密情報を含むため扱えません。" >&2; exit 2 ;;
 esac
 exit 0

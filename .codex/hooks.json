@@ -1,0 +1,17 @@
+{
+  "description": "git push、外部送信、破壊的な git 操作、.env の読み取りを止める",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/hooks/guard-push.sh\" --codex",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

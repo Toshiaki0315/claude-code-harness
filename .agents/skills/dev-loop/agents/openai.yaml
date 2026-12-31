@@ -1,0 +1,7 @@
+interface:
+  display_name: "dev-loop"
+  short_description: "開発ループを実行する"
+
+policy:
+  # Like disable-model-invocation in .claude/commands: only a person starts it.
+  allow_implicit_invocation: false

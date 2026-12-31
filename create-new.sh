@@ -30,7 +30,7 @@ usage() {
                   python は uv + pytest + ruff + mypy 構成
                   tauri は TypeScript + Rust + Tauri v2 構成
                   CLAUDE.md のコマンド表と .claude/settings.json の
-                  許可コマンドを種別に合わせて調整する
+                  許可コマンドを種別に合わせて調整する（Codex 用の規則も同様）
   --dir <パス>    作成先の親ディレクトリ（プロジェクト名を付けたときだけ使える）
   --no-git        git init をしない
   --no-commit     git init はするが初回コミットをしない
@@ -104,12 +104,17 @@ IS_MASTER=0
 if [ -f "$SCRIPT_DIR/make-zip.sh" ]; then IS_MASTER=1; fi
 
 # テンプレートが揃っているか先に確認する（途中で失敗して中途半端に残さない）
-for f in CLAUDE.md README.md gui.html \
+for f in CLAUDE.md AGENTS.md README.md gui.html \
          requirements/_template.md requirements/example.md \
          docs/harness-loop.md \
          .claude/agents/implementer.md .claude/agents/tester.md \
          .claude/agents/reviewer.md .claude/agents/requirements-verifier.md \
          .claude/commands/dev-loop.md .claude/commands/verify-only.md \
+         .codex/config.toml .codex/hooks.json .codex/rules/harness.rules \
+         .codex/agents/implementer.toml .codex/agents/tester.toml \
+         .codex/agents/reviewer.toml .codex/agents/requirements-verifier.toml \
+         .agents/skills/dev-loop/SKILL.md .agents/skills/dev-loop/agents/openai.yaml \
+         .agents/skills/verify-only/SKILL.md .agents/skills/verify-only/agents/openai.yaml \
          .claude/hooks/guard-push.sh scripts/run-loop.sh; do
   if [ ! -f "$SCRIPT_DIR/$f" ]; then
     echo "エラー: テンプレートが見つかりません: $SCRIPT_DIR/$f" >&2
@@ -147,6 +152,13 @@ check_in_place() {
     echo "  今の設定を別の場所に移し、zip の .claude/settings.json を展開してから実行してください。" >&2
     return 1
   fi
+  for f in AGENTS.md .codex/config.toml .codex/hooks.json; do
+    if ! grep -qE 'Codex 用の入口|permissions\.harness|guard-push\.sh' "$DEST/$f"; then
+      echo "エラー: $f がハーネスのものではないため、初期化しません" >&2
+      echo "  今のファイルを別の場所に移し、zip の $f を展開してから実行してください。" >&2
+      return 1
+    fi
+  done
   for f in docs/harness-readme.md "$SETUP_REQ"; do
     if [ -e "$DEST/$f" ]; then
       echo "エラー: 同じ名前のファイルが既にあるため、初期化しません: $f" >&2
@@ -521,7 +533,8 @@ trap 'echo "中断されたため、生成途中の $STAGE を削除します" >
 generate() {
   cd "$STAGE"
   mkdir -p requirements docs scripts \
-           .claude/agents .claude/commands .claude/hooks
+           .claude/agents .claude/commands .claude/hooks \
+           .codex .agents
 
   cp "$SCRIPT_DIR/gui.html" gui.html
   cp "$SCRIPT_DIR/requirements/_template.md" requirements/_template.md
@@ -537,6 +550,17 @@ generate() {
   cp "$SCRIPT_DIR/.claude/commands/verify-only.md" .claude/commands/verify-only.md
   cp "$SCRIPT_DIR/.claude/hooks/guard-push.sh" .claude/hooks/guard-push.sh
   cp "$SCRIPT_DIR/scripts/run-loop.sh" scripts/run-loop.sh
+  # Codex: thin files that point to CLAUDE.md and .claude/, so nothing here needs filling in.
+  cp "$SCRIPT_DIR/AGENTS.md" AGENTS.md
+  for f in config.toml hooks.json rules/harness.rules agents/implementer.toml agents/tester.toml \
+           agents/reviewer.toml agents/requirements-verifier.toml; do
+    mkdir -p "$(dirname -- ".codex/$f")"
+    cp "$SCRIPT_DIR/.codex/$f" ".codex/$f"
+  done
+  for f in dev-loop/SKILL.md dev-loop/agents/openai.yaml verify-only/SKILL.md verify-only/agents/openai.yaml; do
+    mkdir -p "$(dirname -- ".agents/skills/$f")"
+    cp "$SCRIPT_DIR/.agents/skills/$f" ".agents/skills/$f"
+  done
   chmod +x .claude/hooks/guard-push.sh scripts/run-loop.sh
 
   # 種別ごとのディレクトリ（EXTRA_DIRS は tauri の crates/ tests/ 等）
@@ -603,8 +627,8 @@ generate() {
     printf '# %s\n\n' "$PROJECT_NAME"
     printf '%s\n\n' "$OVERVIEW"
     printf '## 開発の進め方\n\n'
-    printf 'Claude Code 用の開発ハーネスが入っている。\n'
-    printf '要件を書いて `/dev-loop requirements/<要件ファイル>.md` を実行すると、\n'
+    printf 'Claude Code と Codex 用の開発ハーネスが入っている。\n'
+    printf '要件を書いて `/dev-loop requirements/<要件ファイル>.md`（Codex では `$dev-loop …`）を実行すると、\n'
     printf '実装・テスト・レビュー・要件照合のループがプッシュ手前まで進む。\n\n'
     printf '%s\n' '- ハーネスの説明・改善履歴: `docs/harness-readme.md`'
     printf '%s\n' '- 図解と各種フォーム: `gui.html`（ブラウザで開く）'
@@ -633,6 +657,7 @@ generate() {
 
   write_setup_requirement
   write_settings
+  write_codex_rules
 }
 
 # The first requirement: build the minimum project so that the commands listed
@@ -765,7 +790,7 @@ $SETUP_SCOPE
 ## やらないこと（非スコープ）
 
 - アプリ固有の機能は作らない
-- ハーネスのファイル（CLAUDE.md、.claude/、docs/、scripts/run-loop.sh、gui.html）は変更しない
+- ハーネスのファイル（CLAUDE.md、AGENTS.md、.claude/、.codex/、.agents/、docs/、scripts/run-loop.sh、gui.html）は変更しない
 
 ## 受け入れ条件
 
@@ -951,6 +976,28 @@ ${ASK_EXTRA}      "Bash(git merge:*)",
 EOF
 }
 
+# The commands of CLAUDE.md that do not work inside the sandbox of Codex: uv needs its cache
+# in the home folder, and nothing is known about a command that the user typed. The same
+# commands are in permissions.allow. The others run in the sandbox and need no rule.
+write_codex_rules() {
+  {
+    case "$TYPE" in
+      python)
+        printf 'prefix_rule(pattern = ["uv", "run", ["pytest", "mypy"]], decision = "allow")\n'
+        printf 'prefix_rule(pattern = ["uv", "run", "ruff", ["check", "format"]], decision = "allow")\n' ;;
+      generic)
+        for c in "$CUSTOM_TEST" "$CUSTOM_BUILD" "$CUSTOM_LINT" "$CUSTOM_FMT"; do
+          # A rule always covers every longer command, so a bare runner (`make`) gets none.
+          # ask_command allowed no quotes or backslashes: the words can be quoted as they are.
+          case "$(allow_rule "$c")" in
+            *':*)'*) printf 'prefix_rule(pattern = ["%s"], decision = "allow")\n' \
+                       "$(printf '%s' "$c" | sed -e 's/  */", "/g')" ;;
+          esac
+        done ;;
+    esac
+  } >> .codex/rules/harness.rules
+}
+
 # In place only: copy STAGE over the extracted harness. The templates are replaced;
 # anything the user already had is kept.
 apply_stage() {
@@ -1083,10 +1130,11 @@ if [ "$INTERACTIVE" -eq 1 ]; then echo "技術スタック: $STACK"; fi
 echo "種別: $TYPE / $GIT_NOTE"
 echo
 echo "配置したもの:"
-echo "  CLAUDE.md / README.md / gui.html / .gitignore"
+echo "  CLAUDE.md / AGENTS.md / README.md / gui.html / .gitignore"
 echo "  requirements/（$TODAY-setup.md, _template.md, example.md）"
 echo "  docs/（harness-loop.md, harness-readme.md）"
 echo "  .claude/（agents 4種, commands 2種, settings.json, hooks/guard-push.sh）"
+echo "  .codex/ と .agents/（Codex 用。担当4種, スキル2種, 権限と規則, hook の登録）"
 if [ -n "$EXTRA_DIRS" ]; then
   echo "  scripts/run-loop.sh / $DIR1 / $DIR2 / $EXTRA_DIRS"
 else
@@ -1133,7 +1181,8 @@ if [ -n "$TODO_LIST" ]; then
   cat <<'EOF'
   1. 上の要記入項目を埋めてコミットする（未コミットの変更が残っていると開発ループは止まる）。
        git commit -am "プロジェクトの概要を記入"
-     コマンドを変えたら .claude/settings.json の permissions.allow にも追加する。
+     コマンドを変えたら .claude/settings.json の permissions.allow にも追加する
+     （Codex のサンドボックスで動かないものは .codex/rules/harness.rules にも）。
 EOF
 else
   cat <<EOF
@@ -1149,4 +1198,7 @@ cat <<EOF
        /dev-loop requirements/<要件ファイル>.md
      を実行する。要件ファイルはコミットしなくてよい（ループが作業ブランチにコミットする）。
   ループはローカルコミットまでで止まり、プッシュは人間が行う。
+
+  Codex で使う場合: 初回だけ、フォルダを信頼し、hook を確認して承認する
+  （docs/harness-readme.md の「Codex で使う」）。コマンドは /dev-loop の代わりに \$dev-loop と書く。
 EOF

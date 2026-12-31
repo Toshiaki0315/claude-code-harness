@@ -24,11 +24,11 @@ ALLOW = [
     "git add docs/git-push.md", "ls # git push", "",
 ]
 
-def run(cmd, env=None, agent=None):
-    data = {"tool_name": "Bash", "tool_input": {"command": cmd}}
+def run(cmd, env=None, agent=None, tool="Bash", args=()):
+    data = {"tool_name": tool, "tool_input": {"command": cmd}}
     if agent: data["agent_type"] = agent
     data = json.dumps(data)
-    r = subprocess.run(["/bin/sh", HOOK], input=data.encode(), capture_output=True, env=env)
+    r = subprocess.run(["/bin/sh", HOOK, *args], input=data.encode(), capture_output=True, env=env)
     return r.returncode, r.stderr.decode()
 
 bad = 0
@@ -67,6 +67,21 @@ for a in ("reviewer", "requirements-verifier"):
     for c in query: t(0, c, agent=a)
 for c in change: t(0, c); t(0, c, agent="implementer"); t(0, c, agent="tester")
 print(f"aliases, here-strings and read-only agents: {bad - before} wrong")
+
+# Codex: no reading of secrets, and no edits by the read-only agents. Without --codex,
+# as in Claude Code, commands that mention .env are left to permissions.deny.
+before = bad
+secret = ["cat .env", "cat ./.env", "head -3 app/.env.local", "cat < .env", "cat <.env", "cp .env /tmp/x", "git add .env", "git show HEAD:.env", "bash -c 'cat .env'", "npm test && cat .env.production", 'echo "$(cat .env)"', "cat .env*", "cat ~/.ssh/id_rsa", "ls /Users/me/.ssh"]
+harmless = ["cat .env.example", "cp .env.sample /tmp/x", "cat .envrc", "ls src/environment", "npm test", "cat docs/dotenv.md", "git commit -m 'ignore .env files'"]
+patch = "*** Begin Patch\n*** Add File: a.md\n+git push, .env\n+git reset --hard\n*** End Patch"
+for e in (None, env):
+    for c in secret: t(2, c, env=e, args=["--codex"])
+    for c in harmless if e is None else harmless[:-1]: t(0, c, env=e, args=["--codex"])
+    for a in (None, "implementer", "tester"): t(0, patch, env=e, agent=a, tool="apply_patch", args=["--codex"])
+    for a in ("reviewer", "requirements-verifier"): t(2, patch, env=e, agent=a, tool="apply_patch", args=["--codex"])
+    t(2, "git push", env=e, args=["--codex"]); t(0, "git status", env=e, args=["--codex"])
+for c in secret: t(0, c)
+print(f"codex: {bad - before} wrong")
 
 # Without python3 the read-only agents are still kept from the usual changes.
 miss += [c for c in change[:6] if run(c, env, "reviewer")[0] != 2]

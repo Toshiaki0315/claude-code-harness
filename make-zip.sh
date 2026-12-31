@@ -11,6 +11,7 @@
 set -eu
 
 FILES="CLAUDE.md
+AGENTS.md
 README.md
 create-new.sh
 gui.html
@@ -25,7 +26,18 @@ scripts/run-loop.sh
 .claude/agents/requirements-verifier.md
 .claude/commands/dev-loop.md
 .claude/commands/verify-only.md
-.claude/hooks/guard-push.sh"
+.claude/hooks/guard-push.sh
+.codex/config.toml
+.codex/hooks.json
+.codex/rules/harness.rules
+.codex/agents/implementer.toml
+.codex/agents/tester.toml
+.codex/agents/reviewer.toml
+.codex/agents/requirements-verifier.toml
+.agents/skills/dev-loop/SKILL.md
+.agents/skills/dev-loop/agents/openai.yaml
+.agents/skills/verify-only/SKILL.md
+.agents/skills/verify-only/agents/openai.yaml"
 
 cd -- "$(dirname -- "$0")"
 OUT="dist/claude-code-harness.zip"
@@ -38,7 +50,7 @@ for f in $FILES; do
 done
 
 # A newly added file is easy to forget here, so report whatever is left out.
-SKIPPED=$(find .claude docs requirements scripts -type f ! -name .DS_Store ! -name settings.local.json | while IFS= read -r f; do
+SKIPPED=$(find .claude .codex .agents docs requirements scripts -type f ! -name .DS_Store ! -name settings.local.json | while IFS= read -r f; do
   printf '%s\n' "$FILES" | grep -qxF -- "$f" || printf '  %s\n' "$f"
 done)
 

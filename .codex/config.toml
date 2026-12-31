@@ -1,0 +1,21 @@
+# Codex の権限設定（.claude/settings.json に当たるもの）。
+# Codex でこのフォルダを信頼したときだけ読み込まれる。緩める変更は、人間が必ず確認すること。
+
+# サンドボックスの外で動かすときは、AI の自動判定ではなく人間が承認する。
+approval_policy = "on-request"
+approvals_reviewer = "user"
+
+default_permissions = "harness"
+
+# プロジェクトの中だけに書き込める。外部との通信はできない。
+[permissions.harness]
+description = "開発ハーネス: コミットまでできて、外部とは通信できない"
+extends = ":workspace"
+
+[permissions.harness.filesystem.":workspace_roots"]
+# ブランチの作成とコミットに必要。サンドボックスの外で動く hook と設定は書き換えさせない。
+".git" = "write"
+".git/hooks" = "read"
+".git/config" = "read"
+# ハーネスの設定と hook。.codex と .agents は、:workspace が最初から保護している。
+".claude" = "read"
