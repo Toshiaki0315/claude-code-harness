@@ -8,6 +8,7 @@
 make-zip.sh    export-ignore
 /tests         export-ignore
 /.github       export-ignore
+/docs/claude-code-harness-guide.pptx export-ignore
 
 # Covers the harness itself. In a project folder it would look like the
 # license of that project.

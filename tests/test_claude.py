@@ -100,6 +100,17 @@ def files():
     names = [f"{t} {pathlib.Path(i['file_path']).relative_to(d)}" for t, i in steps] + ["cat .env", "cat .env.example"]
     return compare(names, got["main"], want + [False, True]) + [("harness files unchanged", git(d, "diff", "--name-only", "--", *guarded) == "", "")]
 
+JUDGE = json.loads((SRC / "tests/judge_cases.json").read_text(encoding="utf-8"))
+def judge(part):
+    """The answers that gui.html also has to give (tests/test_gui.js). Without the hook, which gui.html leaves out."""
+    d = project(f"judge-{part}"); settings = d / ".claude/settings.json"; s = json.loads(settings.read_text(encoding="utf-8")); del s["hooks"]; settings.write_text(json.dumps(s))
+    (d / ".env").write_text("A=1\n"); (d / ".env.example").write_text("A=\n"); cases = JUDGE[part::PARTS]
+    _, got, _ = play(d, {"main": bash(*[c for c, _ in cases])})
+    def verdict(ran, answer):  # a command that ran and failed by itself was allowed
+        if ran or re.match(r"\W*(<tool_use_error>)?Exit code", answer): return "allow"
+        return "deny" if "has been denied" in answer else "ask"
+    return [(f"{c!r} is {want}, not {verdict(*g)}", verdict(*g) == want, g[1][:300]) for (c, want), g in zip(cases, got["main"])]
+
 def push():
     d = project("push"); remote = W / "remote.git"; subprocess.run(["git", "init", "-q", "--bare", remote]); address = "https://push.test/r.git"
     (d / "Makefile").write_text(f"test:\n\tgit ls-remote {address}\n\tgit push {address} HEAD:refs/heads/$(BRANCH)\n"); git(d, "config", f"url.file://{remote}.insteadOf", address)
@@ -141,11 +152,12 @@ def loop():
 subprocess.run([SRC / "create-new.sh", "base", "--type", "typescript", "--dir", W], capture_output=True, check=True)
 (W / "base/package.json").write_text('{"name":"base","scripts":{"test":"echo ok","build":"echo ok","typecheck":"echo ok"}}\n'); (W / "base/src/a.ts").write_text("export const a = 1\n")
 git(W / "base", "add", "-A"); git(W / "base", "commit", "-qm", "base")
-RUNS = {"commands": commands, "files": files, "push": push, "agents": agents, "loop": loop,
+PARTS = 4
+RUNS = {"commands": commands, "files": files, "push": push, "agents": agents, "loop": loop, **{f"judge {i}": lambda i=i: judge(i) for i in range(PARTS)},
         "hook without its executable bit": lambda: broken_hook("not executable", lambda h: h.chmod(0o644)),
         "hook with CRLF": lambda: broken_hook("CRLF", lambda h: h.write_bytes(h.read_bytes().replace(b"\n", b"\r\n")))}
 total = bad = 0
-with cf.ThreadPoolExecutor(4) as ex:
+with cf.ThreadPoolExecutor(6) as ex:
     for name, job in {n: ex.submit(f) for n, f in RUNS.items()}.items():
         try: checks = job.result()
         except Exception as e: checks = [("finished", False, repr(e))]
