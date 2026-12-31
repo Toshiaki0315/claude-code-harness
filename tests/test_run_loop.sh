@@ -55,6 +55,9 @@ t "the loop gave up"            gave-up.json 0 2 "要件を満たせないまま
 t "the last line counts"        both.json    0 2 "要件を満たせないまま"
 t "no result line"              unclear.json 0 3 "判定できませんでした"
 t "what was refused"            denied.json  0 2 "  Bash: git push (x2)"
+# For the dashboard: the last run has left its start and its end, with the exit code.
+recorded() { [ "$(tail -n 2 .harness-logs/progress.jsonl | python3 -I -c 'import json, sys; a, b = map(json.loads, sys.stdin); print(a["event"], b["event"], a["branch"] == b["branch"] == "harness/" + sys.argv[1], a["run"] == b["run"] != "", b["code"])' "$ID" 2>&1)" = "LoopStart LoopEnd True True $1" ]; }
+ID=$(sed -n 's/^- ID: //p' "$REQ"); recorded 2 || bad "start and end are not recorded for the dashboard: $(tail -n 2 .harness-logs/progress.jsonl)"
 if ! grep -qx '  Edit: CLAUDE.md' <<<"$out" || ! grep -qx '  Bash: npm install x' <<<"$out"; then bad "refused operations: $out"; fi
 DO=$DONE
 t "success"                     ok.json      0 0 "完了。結果:"
@@ -166,6 +169,7 @@ BROKEN="test"; DO=$DONE; c "tests fail" c-ok 0 4 "NG: cargo test --locked（終�
 c "gave up"           c-gave-up 0 2 "要件を満たせないまま"
 c "no report"         c-unclear 0 3 "判定できませんでした"
 c "usage limit"       c-limit   1 1 "理由: usage limit reached"
+ID=$(sed -n 's/^- ID: //p' "$REQ"); recorded 1 || bad "codex: start and end are not recorded: $(tail -n 2 .harness-logs/progress.jsonl)"
 HOOKED=0;  c "hook not approved" c-ok 0 0 "hook が一度も動いていません"
 SANDBOX=1; c "not trusted"       c-ok 0 1 "フォルダを信頼したか"
 mkdir "$T/nocodex"; ln -s "$T/bin/claude" "$T/nocodex/claude"

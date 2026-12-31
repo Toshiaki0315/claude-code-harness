@@ -1,5 +1,5 @@
 {
-  "description": "git push、外部送信、破壊的な git 操作、.env の読み取りを止める",
+  "description": "guard-push.sh: git push、外部送信、破壊的な git 操作、.env の読み取りを止める。record-progress.sh: 担当の開始と終了などを .harness-logs/ に書く（scripts/dashboard.sh 用）",
   "hooks": {
     "PreToolUse": [
       {
@@ -9,6 +9,52 @@
             "type": "command",
             "command": "\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/hooks/guard-push.sh\" --codex",
             "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "implementer|tester|reviewer|requirements-verifier",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/hooks/record-progress.sh\" --codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "implementer|tester|reviewer|requirements-verifier",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/hooks/record-progress.sh\" --codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/hooks/record-progress.sh\" --codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/hooks/record-progress.sh\" --codex",
+            "timeout": 10
           }
         ]
       }
