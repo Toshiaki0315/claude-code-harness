@@ -495,10 +495,21 @@ Codex CLI が無ければ、`npm install -g @openai/codex` か `brew install --c
 | 表示 | 選ぶもの |
 |---|---|
 | `Trust this folder?` | 内容を確認して `Trust and continue`。信頼するまで `.codex/` の設定は全て無視される |
-| `1 hook is new or changed.` | `Review hooks` で中身（`guard-push.sh` を呼ぶだけ）を確認して承認する |
+| `1 hook is new or changed.` | `Review hooks`。続けて次の手順で中身を確認し、承認する |
+
+hook の承認の手順（0.180.0 の画面で確認）:
+
+1. `Review hooks` を選んで Enter を押す。hook の一覧が出る。
+2. `PreToolUse` を選んで Enter を押す。hook の中身が出る。
+3. `Command` の末尾が `/.claude/hooks/guard-push.sh" --codex` であることを確かめる。
+4. **`t` を押す**（日本語入力はオフにする）。`Trust  New hook - review required` の表示が `Trusted` に変われば承認済み。
+   変わらなければ、キーが届いていない。
+5. Esc を2回押すと、入力欄に戻る。
+
+承認できたかは、`/hooks` の一覧で確かめられる。`PreToolUse` の行の `Active` が `1` なら動いている（承認前は `0`）。
 
 - **hook を承認しないと、`Continue without trusting (hooks won't run)` のとおり、検査なしで動く。**
-  後から承認するときは `/hooks`。`.codex/hooks.json` を書き換えると、もう一度承認が要る。
+  後から承認するときは、`/hooks` と入力して手順の2から行う。`.codex/hooks.json` を書き換えると、もう一度承認が要る。
 - ChatGPT アプリで使うときは、入力欄の下の権限を「Ask for approval」にする。
   「Approve for me」では、確認を人間ではなく AI が判断することがある。
 - アプリでは、worktree（別の作業フォルダ）ではなく Local で始める。worktree ではサンドボックスの中でコミットできない。
@@ -658,6 +669,7 @@ Codex では、コマンドに `.env` や `~/.ssh` が出てきたら hook で�
 
 | 日付 | 詰まったこと | 直した内容 | 対象ファイル |
 |---|---|---|---|
+| 2026-12-31 | Codex で hook を承認するとき、押すキーも、承認できたかの見分け方も書いておらず、未承認のまま次へ進みそうになった | 承認の手順（`t` を押す）と、承認後の表示、`/hooks` での確かめ方を書き足した | README.md |
 | 2026-12-31 | Codex では、`CLAUDE.md` も `.claude/` の設定も読まれず、禁止事項や担当の分け方が効かなかった。Codex の取り込み機能で変換したファイルは、hook の場所がそのパソコンの絶対パスになり、Claude Code 専用の書き方も残っていた | Codex 用の入口・担当・スキル・権限・規則・hook の登録を追加。指示の本文は `CLAUDE.md` と `.claude/` に一本化し、Codex 側は読み替えだけにした。`run-loop.sh --codex` で無人実行もできる。Claude Code の許可範囲は変えていない | AGENTS.md, .codex/, .agents/, .claude/hooks/guard-push.sh, create-new.sh, make-zip.sh, scripts/run-loop.sh, docs/harness-loop.md, gui.html, tests/, README.md |
 | 2026-12-31 | 確認画面が英語で、許可してよいかを判断しにくかった。記録を見ると、レビュー担当と照合担当はコマンドに説明を付けておらず、他の担当の説明は英語だった | コマンドの説明を日本語で必ず付けるよう指示し、確認画面の選択肢の意味を README に追加（選択肢の文言は変えられない） | CLAUDE.md, .claude/agents/, tests/, README.md |
 | 2026-12-31 | python で `/dev-loop` を1回流したところ、最初の要件が依存を限定しすぎていてビルドバックエンドを入れられず、作ったパッケージをテスト以外から読み込めなかった。また、`ruff format` が Markdown の中の Python コードも書き換えることが分かった | 最初の要件で `uv_build` を認め、パッケージとして読み込めることを受け入れ条件に追加（Django を除く）。Markdown をフォーマットの対象から外すよう指定 | create-new.sh, tests/, README.md |
