@@ -174,15 +174,15 @@ unzip /path/to/claude-code-harness.zip
 | 用途 | コマンド |
 |---|---|
 | ビルド | なし（配布用のパッケージを作る場合は、`uv build` を `CLAUDE.md` と allow に追加する） |
-| テスト | `uv run pytest` |
-| lint | `uv run ruff check` |
-| 型検査 | `uv run mypy .` |
-| フォーマット | `uv run ruff format` |
+| テスト | `uv run --locked pytest` |
+| lint | `uv run --locked ruff check` |
+| 型検査 | `uv run --locked mypy .` |
+| フォーマット | `uv run --locked ruff format` |
 
 - `.claude/settings.json` の allow に入る Python 用のコマンドは、上の4つだけ。`uv run python` や `uv sync` などは、
   実行前に確認が出る（無人モードでは拒否される）。依存の追加（`uv add`）は ask。
-- `pyproject.toml` を直接書き換えて依存を足すと、次の `uv run` が確認なしでインストールする。
-  最初の要件では、追加してよい依存を限定している。
+- `pyproject.toml` を直接書き換えて依存を足しても、`--locked` が付いているので、確認なしにはインストールされない
+  （「安全設計」の「依存の追加」を参照）。
 - 最初の要件では、ソースを `uv_build` でパッケージにする（Django を除く）。
   パッケージにしないと、テスト以外（`uv run <コマンド名>` など）から読み込めないため。
 - `ruff format` は Markdown の中の Python コードも書き換える。要件や文書が変わらないよう、
@@ -199,7 +199,7 @@ unzip /path/to/claude-code-harness.zip
 - `CLAUDE.md` の技術スタック・主要ディレクトリ（`src/`＝フロントエンド、
   `src-tauri/`＝Tauri バックエンド、`crates/`＝Rust コア、`tests/`）と
   コマンド表（`npm run build` / `npm test` / `npm run typecheck` / `npm run format`、
-  `cargo test|clippy|fmt --manifest-path src-tauri/Cargo.toml`、
+  `cargo test|clippy --locked --manifest-path src-tauri/Cargo.toml`、`cargo fmt --manifest-path src-tauri/Cargo.toml`、
   `npm run tauri dev` / `npm run tauri build`）が Tauri 構成で生成される。
   コーディング規約にはフロントと Rust の境界（invoke / Channel、serde の型）と
   Tauri 権限（capabilities）変更時の注意も入る。
@@ -352,7 +352,7 @@ GitHub の「Download ZIP」や「Source code」も中身は同じだが、`clau
    特に **ビルド／テスト／lint コマンド** は必ず実プロジェクトのものに合わせる。
 
 3. `.claude/settings.json` の `permissions.allow` に、プロジェクトで使う
-   ビルド・テストコマンドを追加する（例: `Bash(cargo test:*)`, `Bash(npm test:*)`）。
+   ビルド・テストコマンドを追加する（例: `Bash(cargo test --locked:*)`, `Bash(npm test:*)`）。
    ここに無いコマンドは無人実行時に拒否され、ループが止まる。
    Codex でも使う場合は、サンドボックスの中で動かないコマンドだけを `.codex/rules/harness.rules` に追加する。
 
@@ -425,7 +425,7 @@ scripts/run-loop.sh requirements/2026-12-30-foo.md
    入力欄が出たら `/exit` で終了してよい。
 
 信頼していないフォルダでは `.claude/settings.json` の allow が全て無視され、
-`cargo test` などの許可済みコマンドも拒否される。
+`npm test` などの許可済みコマンドも拒否される。
 
 確認（ask）が必要なコマンドは無人では実行できないため、最初の土台作りは対話モードで行うこと。
 ログは `.harness-logs/` に残る。終わったら結果JSONと `git log` / `git diff` を確認すること。
@@ -644,6 +644,18 @@ Codex では、2 が `.codex/rules/harness.rules` に、4 がサンドボック�
 Codex では、どの方法でもサンドボックスが止める（`.codex/config.toml`）。
 要件ファイルを AI に書かせるときや、ハーネス自体を直すときにも確認が出るので、内容を見て許可する。
 
+### 依存の追加
+
+依存を追加するコマンド（`npm install`、`cargo add`、`uv add`）は、毎回確認が出る。
+`Cargo.toml` や `pyproject.toml` を直接書き換えた場合も、`cargo` と `uv` のコマンドに `--locked` を付けてあるので、
+`Cargo.lock` / `uv.lock` と合わずに止まる。付けないと、次のビルドやテストが確認なしにダウンロードする。
+
+- ロックファイルを更新するコマンド（`cargo update --workspace`、`uv lock`）は許可していないので、確認が出る。
+  パッケージ自身のバージョン番号を変えたときにも要る。
+- 無人モードでは、どれも拒否される。依存を追加する要件は、対話モードで行う。
+- 前からあるプロジェクトを同じようにするには、`CLAUDE.md` のコマンド表と `.claude/settings.json` の allow
+  （`python` は `.codex/rules/harness.rules` も）を、`cargo test --locked` や `uv run --locked pytest` の形に直す。
+
 ### 作業中の変更
 
 反復ごとに作業ブランチへコミットする。未コミットの変更を消す `git checkout`、`git restore`、`git stash` は許可していないので、
@@ -756,6 +768,7 @@ Codex では、コマンドに `.env` や `~/.ssh` が出てきたら hook で�
 
 | 日付 | 詰まったこと | 直した内容 | 対象ファイル |
 |---|---|---|---|
+| 2026-12-31 | 依存の追加は確認が出るはずだったが、`Cargo.toml` や `pyproject.toml` に直接書くと、次の `cargo build` や `uv run` が確認なしにダウンロードしていた | `rust`・`tauri`・`python` のコマンドと許可リストに `--locked` を付け、ロックファイルと合わなければ止まるようにした。最初の要件で `Cargo.lock` を作る | create-new.sh, CLAUDE.md, .claude/settings.json, .claude/agents/implementer.md, tests/, README.md |
 | 2026-12-31 | 作業ブランチをどこから作るかが書かれていなかった。ループは作業ブランチにいるまま終わるので、続けて次の要件を始めると、前の要件の変更の上に積み上がった。また、main への直接コミットは指示で禁止しているだけで、許可リストの `git commit` はそのまま通っていた | 起点は今いるブランチ（通常は main）とし、別の要件のブランチにいるときは始める前に止まるようにした。`main` と `master` での `git commit` を hook で止める（最初の1つを除く） | docs/harness-loop.md, .claude/commands/dev-loop.md, .claude/hooks/guard-push.sh, scripts/run-loop.sh, tests/, README.md |
 | 2026-12-31 | 要件のテンプレートは検証方法に「手動確認手順」を書けるとしていたが、手順書の成功の条件は「全て達成」で、照合担当は証拠の無いものを達成にしない。そのため、見た目のように人間が確かめる条件を1つでも書くと、ループは成功で終われなかった | 検証を「手動:」で始めた条件は「人間の確認待ち」と判定し、ほかが全て達成なら成功で終わるようにした。手順と期待する結果は、最終報告と `run-loop.sh` の最後に並べる | requirements/, docs/harness-loop.md, .claude/, CLAUDE.md, scripts/run-loop.sh, gui.html, tests/, README.md |
 | 2026-12-31 | テストが Claude Code 本体を動かしていなかったため、権限ルールや hook が書いたとおりに効くかを確かめられず、下の2行の問題に気付けなかった | モデルの代わりに決まった操作を返すサーバーを用意し、本物の Claude Code で、通る操作と止まる操作、担当に渡るツール、無人モードの一連の流れを確かめるテストを追加。GitHub Actions でも実行する | tests/test_claude.py, tests/run.sh, .github/workflows/test.yml, README.md |

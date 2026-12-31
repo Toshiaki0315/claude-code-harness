@@ -135,10 +135,14 @@ echo "== I. rust: the foundation the setup requirement asks for, using the CLAUD
 command -v cargo >/dev/null || { echo "skipped: no cargo"; echo "[$1] passed=0 failed=0"; exit 0; }
 fresh "$W/i-app"; cd "$W/i-app"; ./create-new.sh --type rust >/dev/null 2>&1
 cargo init --offline --quiet >/dev/null 2>&1; printf '\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn works() {\n        assert_eq!(1 + 1, 2);\n    }\n}\n' >> src/main.rs
-for c in "cargo build" "cargo test" "cargo clippy -- -D warnings" "cargo fmt"; do $c >"$W/i.out" 2>&1; rc=$?; ok "$c" "[ $rc -eq 0 ]"; done
+ok "requirement: lock file" "grep -q 'cargo generate-lockfile' requirements/$D-setup.md"; cargo generate-lockfile --offline > /dev/null 2>&1
+sed -n 's/^| .* | `\(cargo [^`]*\)` |$/\1/p' CLAUDE.md > "$W/cmds"; ok "four commands" "[ \$(wc -l < '$W/cmds') -eq 4 ]"
+while IFS= read -r c; do $c > "$W/i.out" 2>&1 < /dev/null; rc=$?; ok "$c" "[ $rc -eq 0 ]"; done < "$W/cmds"
 ok "target/ ignored" "! git status --porcelain | grep -q target"
 ok "harness-check.sh" "scripts/harness-check.sh > '$W/i.out' && [ \$(grep -c '^OK' '$W/i.out') -eq 3 ]"
 sed -i.bak 's/1 + 1, 2/1 + 1, 3/' src/main.rs; ok "harness-check.sh: a failing test" "! scripts/harness-check.sh > '$W/i.out' 2>&1 && grep -q '^NG: cargo test' '$W/i.out'"
+( mkdir ../dep && cd ../dep && cargo init --lib --offline --quiet --name dep ) > /dev/null 2>&1; printf 'dep = { path = "../dep" }\n' >> Cargo.toml
+head -n 2 "$W/cmds" | while IFS= read -r c; do $c 2>&1 < /dev/null | grep -c 'locked was passed'; done > "$W/i.out"; ok "a dependency typed into Cargo.toml stops" "[ \"\$(tr -d '\n' < '$W/i.out')\" = 11 ]"
 
 ;;
 L)
@@ -159,6 +163,8 @@ printf '\n[tool.ruff.format]\n%s\n' "$X" >> pyproject.toml; printf '```python\nx
 sed -n 's/^| .* | `\(uv [^`]*\)` |$/\1/p' CLAUDE.md > "$W/cmds"; ok "four commands" "[ \$(wc -l < '$W/cmds') -eq 4 ]"
 while IFS= read -r c; do $c > "$W/l.out" 2>&1 < /dev/null; rc=$?; ok "$c" "[ $rc -eq 0 ]"; done < "$W/cmds"
 ok "harness-check.sh" "scripts/harness-check.sh > '$W/l.out' 2>&1 && [ \$(grep -c '^OK' '$W/l.out') -eq 3 ]"
+cp pyproject.toml "$W/py"; sed -i.bak 's/^dependencies = \[\]/dependencies = ["six"]/' pyproject.toml; rm pyproject.toml.bak
+while IFS= read -r c; do $c 2>&1 < /dev/null | grep -c 'uv.lock.*needs to be updated'; done < "$W/cmds" > "$W/l.out"; ok "a dependency typed into pyproject.toml stops" "[ \"\$(tr -d '\n' < '$W/l.out')\" = 1111 ]"; cp "$W/py" pyproject.toml
 ok "uv keeps the project's files" "cmp -s .gitignore '$W/ignore' && cmp -s README.md '$W/readme'"
 ok "documents not reformatted" "cmp -s docs/note.md '$W/note'"
 ok "importable outside the tests" "grep -q uv_build pyproject.toml && ! grep -q pythonpath pyproject.toml && uv run python -c 'import py_app.core'"

@@ -213,9 +213,11 @@ set_type_defaults() {
       STACK="Rust"
       DIR1="src/"; DIR1_ROLE="ソースコード"
       DIR2="tests/"; DIR2_ROLE="統合テスト"
-      CMD_BUILD="cargo build"
-      CMD_TEST="cargo test"
-      CMD_LINT="cargo clippy -- -D warnings"
+      # --locked: a dependency that was only typed into Cargo.toml stops here instead of being
+      # downloaded without a question. The same goes for uv and pyproject.toml.
+      CMD_BUILD="cargo build --locked"
+      CMD_TEST="cargo test --locked"
+      CMD_LINT="cargo clippy --locked -- -D warnings"
       CMD_FMT="cargo fmt"
       RULE="既存コードのスタイルに合わせる。clippy の警告を残さない。"
       ;;
@@ -234,9 +236,9 @@ set_type_defaults() {
       DIR1="src/"; DIR1_ROLE="ソースコード"
       DIR2="tests/"; DIR2_ROLE="テスト"
       CMD_BUILD="なし"
-      CMD_TEST="uv run pytest"
-      CMD_LINT="uv run ruff check"
-      CMD_FMT="uv run ruff format"
+      CMD_TEST="uv run --locked pytest"
+      CMD_LINT="uv run --locked ruff check"
+      CMD_FMT="uv run --locked ruff format"
       RULE='既存コードのスタイルに合わせる。関数には型ヒントを付け、`# type: ignore` や `# noqa` を安易に使わない。'
       ;;
     tauri)
@@ -264,9 +266,9 @@ set_type_defaults() {
       STACK="{{例: Rust + TypeScript + Tauri / Godot 4.x / TypeScript + Vite}}"
       DIR1="src/"; DIR1_ROLE="ソースコード"
       DIR2="tests/"; DIR2_ROLE="テスト"
-      CMD_BUILD="{{例: cargo build / npm run build / make build}}"
-      CMD_TEST="{{例: cargo test / npm test / make test}}"
-      CMD_LINT="{{例: cargo clippy / npm run lint / npx tsc --noEmit}}"
+      CMD_BUILD="{{例: cargo build --locked / npm run build / make build}}"
+      CMD_TEST="{{例: cargo test --locked / npm test / make test}}"
+      CMD_LINT="{{例: cargo clippy --locked / npm run lint / npx tsc --noEmit}}"
       CMD_FMT="{{例: cargo fmt / npm run format}}"
       RULE="{{言語・フレームワーク固有の規約。既存コードのスタイルに合わせる、等}}"
       ;;
@@ -579,9 +581,9 @@ generate() {
     -e "s|{{tests/}}|$(esc "$DIR2")|g" \
     -e "s|- \`$(esc "$DIR1")\` : {{役割}}|- \`$(esc "$DIR1")\` : $(esc "$DIR1_ROLE")|" \
     -e "s|- \`$(esc "$DIR2")\` : {{役割}}|- \`$(esc "$DIR2")\` : $(esc "$DIR2_ROLE")|" \
-    -e "s|{{例: cargo build / npm run build / make build}}|$(esc "$CMD_BUILD")|g" \
-    -e "s|{{例: cargo test / npm test / make test}}|$(esc "$CMD_TEST")|g" \
-    -e "s|{{例: cargo clippy / npm run lint / npx tsc --noEmit}}|$(esc "$CMD_LINT")|g" \
+    -e "s|{{例: cargo build --locked / npm run build / make build}}|$(esc "$CMD_BUILD")|g" \
+    -e "s|{{例: cargo test --locked / npm test / make test}}|$(esc "$CMD_TEST")|g" \
+    -e "s|{{例: cargo clippy --locked / npm run lint / npx tsc --noEmit}}|$(esc "$CMD_LINT")|g" \
     -e "s|{{例: cargo fmt / npm run format}}|$(esc "$CMD_FMT")|g" \
     -e "s|{{言語・フレームワーク固有の規約。既存コードのスタイルに合わせる、等}}|$(esc "$RULE")|g" \
     -e "s|{{例: Conventional Commits / 日本語で簡潔に}}|日本語で簡潔に|g" \
@@ -599,8 +601,8 @@ generate() {
       }
       /^\| フォーマット \|/ {
         print
-        print "| Rust テスト | `cargo test --manifest-path src-tauri/Cargo.toml` |"
-        print "| Rust lint | `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings` |"
+        print "| Rust テスト | `cargo test --locked --manifest-path src-tauri/Cargo.toml` |"
+        print "| Rust lint | `cargo clippy --locked --manifest-path src-tauri/Cargo.toml -- -D warnings` |"
         print "| Rust フォーマット | `cargo fmt --manifest-path src-tauri/Cargo.toml` |"
         print "| アプリ開発起動 | `npm run tauri dev`（GUI が開くため開発ループ内では原則実行しない） |"
         print "| アプリビルド | `npm run tauri build` |"
@@ -616,7 +618,7 @@ generate() {
       /^\| lint \/ 型検査 \|/ {
         sub(/lint \/ 型検査/, "lint")
         print
-        print "| 型検査 | `uv run mypy .` |"
+        print "| 型検査 | `uv run --locked mypy .` |"
         next
       }
       { print }
@@ -667,7 +669,9 @@ write_setup_requirement() {
   SETUP_EXTRA_CHECKS=""
   case "$TYPE" in
     rust)
-      SETUP_SCOPE='- `Cargo.toml` と最小のソース（`src/main.rs` または `src/lib.rs`）を作る'
+      SETUP_SCOPE='- `Cargo.toml` と最小のソース（`src/main.rs` または `src/lib.rs`）を作る
+- `Cargo.lock` も作ってコミットする（`cargo generate-lockfile`）。
+  コマンドに `--locked` が付いているため、無いとビルドもテストも動かない'
       SETUP_DEPS='- 依存クレートは追加しない（標準ライブラリのみ）'
       if [ -n "$FRAMEWORK" ]; then
         SETUP_DEPS="- 追加してよい依存は、${FRAMEWORK} と、その動作・テストに必要なクレートのみ"
@@ -687,6 +691,8 @@ write_setup_requirement() {
     tauri)
       SETUP_SCOPE='- Tauri v2 の最小アプリ（`package.json`、`src/`、`src-tauri/`）を作る
 - 公式雛形（`npm create tauri-app@latest`）を使う場合は、別フォルダに生成してから取り込む
+- `src-tauri/Cargo.lock` も作ってコミットする（`cargo generate-lockfile --manifest-path src-tauri/Cargo.toml`）。
+  Rust 側のコマンドに `--locked` が付いているため、無いと動かない
 - `package.json` の scripts に build / test / typecheck / format を定義する
 - `npm test` は監視モードにせず、1回実行して終了する設定にする
 - `prettier` はハーネスのファイルと文書も書き換えるため、対象から外す
@@ -694,7 +700,7 @@ write_setup_requirement() {
       SETUP_DEPS='- 追加してよい依存は、公式雛形（vanilla-ts）に含まれるものと、開発用の `vitest`、`prettier` のみ
 - Tauri の権限（capabilities）は公式雛形の初期値から広げない'
       SETUP_EXTRA_CHECKS='- [ ] Rust 側のテストと lint が通る
-      - 検証: `cargo test --manifest-path src-tauri/Cargo.toml` と `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings` が終了コード0
+      - 検証: `cargo test --locked --manifest-path src-tauri/Cargo.toml` と `cargo clippy --locked --manifest-path src-tauri/Cargo.toml -- -D warnings` が終了コード0
 '
       ;;
     python)
@@ -705,7 +711,7 @@ write_setup_requirement() {
   （`[tool.ruff.format]` の `exclude = ["*.md"]`）'
       SETUP_TOOLS='開発用の `pytest`、`ruff`、`mypy`'
       SETUP_EXTRA_CHECKS='- [ ] 型検査が通る
-      - 検証: `uv run mypy .` が終了コード0
+      - 検証: `uv run --locked mypy .` が終了コード0
 '
       # A Django project runs from manage.py. Everything else has to be installable, or
       # only the tests could import it. The check gets by with an allowed command.
@@ -715,7 +721,7 @@ write_setup_requirement() {
         SETUP_TOOLS="${SETUP_TOOLS}と、ビルドバックエンドの \`uv_build\`"
         SETUP_EXTRA_CHECKS="$SETUP_EXTRA_CHECKS- [ ] ソースがパッケージとして読み込める
       - 検証: \`pyproject.toml\` に \`[build-system]\` があり、pytest の \`pythonpath\` を設定せずに
-        \`uv run pytest\` が終了コード0
+        \`uv run --locked pytest\` が終了コード0
 "
       fi
       SETUP_DEPS="- 追加してよい依存は、${SETUP_TOOLS} のみ"
@@ -841,9 +847,9 @@ write_settings() {
   ASK_EXTRA=""
   case "$TYPE" in
     rust)
-      ALLOW_EXTRA='      "Bash(cargo test:*)",
-      "Bash(cargo build:*)",
-      "Bash(cargo clippy:*)",
+      ALLOW_EXTRA='      "Bash(cargo test --locked:*)",
+      "Bash(cargo build --locked:*)",
+      "Bash(cargo clippy --locked:*)",
       "Bash(cargo fmt:*)",
       "Bash(make test:*)",
       "Bash(make build:*)",
@@ -865,10 +871,10 @@ write_settings() {
 '
       ;;
     tauri)
-      ALLOW_EXTRA='      "Bash(cargo test:*)",
-      "Bash(cargo build:*)",
-      "Bash(cargo check:*)",
-      "Bash(cargo clippy:*)",
+      ALLOW_EXTRA='      "Bash(cargo test --locked:*)",
+      "Bash(cargo build --locked:*)",
+      "Bash(cargo check --locked:*)",
+      "Bash(cargo clippy --locked:*)",
       "Bash(cargo fmt:*)",
       "Bash(npm test:*)",
       "Bash(npm run build:*)",
@@ -889,10 +895,10 @@ write_settings() {
 '
       ;;
     python)
-      ALLOW_EXTRA='      "Bash(uv run pytest:*)",
-      "Bash(uv run ruff check:*)",
-      "Bash(uv run ruff format:*)",
-      "Bash(uv run mypy:*)",
+      ALLOW_EXTRA='      "Bash(uv run --locked pytest:*)",
+      "Bash(uv run --locked ruff check:*)",
+      "Bash(uv run --locked ruff format:*)",
+      "Bash(uv run --locked mypy:*)",
 '
       ASK_EXTRA='      "Bash(uv add:*)",
 '
@@ -904,9 +910,9 @@ write_settings() {
 '
       ;;
     generic)
-      ALLOW_EXTRA='      "Bash(cargo test:*)",
-      "Bash(cargo build:*)",
-      "Bash(cargo clippy:*)",
+      ALLOW_EXTRA='      "Bash(cargo test --locked:*)",
+      "Bash(cargo build --locked:*)",
+      "Bash(cargo clippy --locked:*)",
       "Bash(cargo fmt:*)",
       "Bash(npm test:*)",
       "Bash(npm run build:*)",
@@ -1009,8 +1015,8 @@ write_codex_rules() {
   {
     case "$TYPE" in
       python)
-        printf 'prefix_rule(pattern = ["uv", "run", ["pytest", "mypy"]], decision = "allow")\n'
-        printf 'prefix_rule(pattern = ["uv", "run", "ruff", ["check", "format"]], decision = "allow")\n' ;;
+        printf 'prefix_rule(pattern = ["uv", "run", "--locked", ["pytest", "mypy"]], decision = "allow")\n'
+        printf 'prefix_rule(pattern = ["uv", "run", "--locked", "ruff", ["check", "format"]], decision = "allow")\n' ;;
       generic)
         for c in "$CUSTOM_TEST" "$CUSTOM_BUILD" "$CUSTOM_LINT" "$CUSTOM_FMT"; do
           # A rule always covers every longer command, so a bare runner (`make`) gets none.

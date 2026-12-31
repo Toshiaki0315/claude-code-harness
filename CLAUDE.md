@@ -19,9 +19,9 @@
 
 | 用途 | コマンド |
 |---|---|
-| ビルド | `{{例: cargo build / npm run build / make build}}` |
-| テスト | `{{例: cargo test / npm test / make test}}` |
-| lint / 型検査 | `{{例: cargo clippy / npm run lint / npx tsc --noEmit}}` |
+| ビルド | `{{例: cargo build --locked / npm run build / make build}}` |
+| テスト | `{{例: cargo test --locked / npm test / make test}}` |
+| lint / 型検査 | `{{例: cargo clippy --locked / npm run lint / npx tsc --noEmit}}` |
 | フォーマット | `{{例: cargo fmt / npm run format}}` |
 
 コマンドを実行するときは、許可済みのものも含めて、説明（Bash ツールの `description`）を必ず日本語で付ける。

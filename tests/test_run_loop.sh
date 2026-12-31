@@ -83,7 +83,7 @@ m "requirement rewritten"       "$DONE; echo >> $REQ; git commit -qam y"        
 m "rules rewritten"             "$DONE; echo >> CLAUDE.md; git commit -qam y"    "  CLAUDE.md"
 m "permissions rewritten"       "$DONE; echo >> .codex/config.toml; git commit -qam y" "  .codex/config.toml"
 m "no review took place"        "$DONE" "担当が一度も動いていません: reviewer" no-reviewer.json
-BROKEN="test"; m "tests fail"     "$DONE" "NG: cargo test（終了コード 1）"; BROKEN=""
+BROKEN="test"; m "tests fail"     "$DONE" "NG: cargo test --locked（終了コード 1）"; BROKEN=""
 # A branch from an earlier run: its old commits are not what this run has done.
 git switch -qc harness/x; echo 1 > src/old.rs; git add -A; git commit -qm old; git switch -q main
 m "nothing new on an old branch" 'git switch -q harness/x' "コミットされた変更がありません"
@@ -150,13 +150,13 @@ DO=$DONE
 c "success"           c-ok      0 0 "完了。結果: .harness-logs/run-"
 if grep -q '警告' <<<"$out"; then bad "codex: warns although the hook ran"; fi
 if grep -qE -- '--sandbox|--dangerously|--max' "$T/args"; then bad "codex options: $(cat "$T/args")"; fi
-grep -qx 'sh -c cargo test' "$T/sandboxed" || bad "codex: the tests ran outside the sandbox"
+grep -qx 'sh -c cargo test --locked' "$T/sandboxed" || bad "codex: the tests ran outside the sandbox"
 POLICY='{"matchedRules":[{}],"decision":"allow"}'
 c "allowed outside"   c-ok      0 0 "完了。結果: .harness-logs/run-"
 if grep -q cargo "$T/sandboxed"; then bad "codex: an allowed command ran in the sandbox"; fi
 POLICY='{"matchedRules":[]}'
 DO=:;     c "nothing was done" c-ok 0 4 "作業ブランチ（harness/<要件ID>）にいません"
-BROKEN="test"; DO=$DONE; c "tests fail" c-ok 0 4 "NG: cargo test（終了コード 1）"; BROKEN=""
+BROKEN="test"; DO=$DONE; c "tests fail" c-ok 0 4 "NG: cargo test --locked（終了コード 1）"; BROKEN=""
 c "gave up"           c-gave-up 0 2 "要件を満たせないまま"
 c "no report"         c-unclear 0 3 "判定できませんでした"
 c "usage limit"       c-limit   1 1 "理由: usage limit reached"

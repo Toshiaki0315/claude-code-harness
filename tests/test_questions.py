@@ -80,9 +80,9 @@ def godot(b):
 def python_fastapi(b):
     d = harness(b / "api"); rc, o, left = run(d, ["1", "4", "2", "", "予約API", "y"])
     a = allow(d); c = (d / "CLAUDE.md").read_text(); s = setup(d)
-    return [rc == 0, not left, "技術スタック: Python + FastAPI\n" in c, "| テスト | `uv run pytest` |" in c, "| lint | `uv run ruff check` |" in c, "| 型検査 | `uv run mypy .` |" in c, "- [ ] lint が通る" in s,
-            "FastAPI とその動作・テストに必要なもの" in s, "ビルドバックエンドの `uv_build` のみ" in s, "ソースがパッケージとして読み込める" in s, "テスト以外からも読み込める" in s, "`uv run mypy .` が終了コード0" in s, "ビルドが通る" not in s, "{{" not in c + s,
-            {x for x in a if "uv" in x} == {f"Bash(uv run {t}:*)" for t in ("pytest", "ruff check", "ruff format", "mypy")},
+    return [rc == 0, not left, "技術スタック: Python + FastAPI\n" in c, "| テスト | `uv run --locked pytest` |" in c, "| lint | `uv run --locked ruff check` |" in c, "| 型検査 | `uv run --locked mypy .` |" in c, "- [ ] lint が通る" in s,
+            "FastAPI とその動作・テストに必要なもの" in s, "ビルドバックエンドの `uv_build` のみ" in s, "ソースがパッケージとして読み込める" in s, "テスト以外からも読み込める" in s, "`uv run --locked mypy .` が終了コード0" in s, "ビルドが通る" not in s, "{{" not in c + s,
+            {x for x in a if "uv" in x} == {f"Bash(uv run --locked {t}:*)" for t in ("pytest", "ruff check", "ruff format", "mypy")},
             not any("cargo" in x or "npm" in x for x in a), "db.sqlite3" not in (d / ".gitignore").read_text(), clean(d)], o
 @case
 def python_django_ignore(b):
