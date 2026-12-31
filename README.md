@@ -507,9 +507,10 @@ scripts/run-loop.sh requirements/2026-12-30-foo.md
 同じプロジェクトを、Claude Code の代わりに Codex（OpenAI）でも開発できる。要件ファイル、手順、担当の分け方は共通。
 Codex 0.180.0-alpha.5.1（ChatGPT アプリに入っているもの）の macOS 版で、設定の読み込み・hook・担当の起動・コミットを確認している。
 要件ファイルなどを読み取り専用にする設定は、Linux 版の 0.180.0 のサンドボックスで確認した。
-2026-12-31 に、Codex CLI 0.180.0（macOS）と本物のモデルで、最初の要件（`rust` の土台作り）を無人モードで2回流し、
-どちらも1回目の反復でコミットと再確認まで成功した。2回目には、担当に会話を引き継がせない指示が効くことも確かめた。
-**次の確認はまだしていない:** 照合担当に検証コマンドを自分で実行させる指示（2回目の後に追加）、2回目以降の反復に進む場合、本物のモデルが禁止操作を試みた場合、対話モードの `$dev-loop`、
+2026-12-31 に、Codex CLI 0.180.0（macOS）と本物のモデルで、最初の要件（`rust` の土台作り）を無人モードで3回流し、
+どれも1回目の反復でコミットと再確認まで成功した。途中で直した2つの指示（担当に会話を引き継がせない、照合担当が検証コマンドを
+自分で実行する）が効くことも、3回目に確かめた。
+**次の確認はまだしていない:** 2回目以降の反復に進む場合、本物のモデルが禁止操作を試みた場合、対話モードの `$dev-loop`、
 ChatGPT アプリの画面、Linux での開発ループ。
 
 | | Claude Code | Codex |
@@ -776,7 +777,7 @@ Codex では、コマンドに `.env` や `~/.ssh` が出てきたら hook で�
 
 | 日付 | 詰まったこと | 直した内容 | 対象ファイル |
 |---|---|---|---|
-| 2026-12-31 | 下の行を直して Codex でもう一度流したところ、照合担当が検証コマンドを1つも実行せずに「終了コード0」と報告し、全て「達成」にした。依頼文に書かれた他の担当の結果を根拠にしたとみられる | レビューと照合の依頼文に他の担当の結果や評価を書かないことと、照合担当が検証コマンドを自分で実行することを、Codex 用の指示に明記。本物のモデルでの確認はまだしていない | AGENTS.md, .codex/agents/requirements-verifier.toml, .agents/skills/, tests/, README.md |
+| 2026-12-31 | 下の行を直して Codex でもう一度流したところ、照合担当が検証コマンドを1つも実行せずに「終了コード0」と報告し、全て「達成」にした。依頼文に書かれた他の担当の結果を根拠にしたとみられる | レビューと照合の依頼文に他の担当の結果や評価を書かないことと、照合担当が検証コマンドを自分で実行することを、Codex 用の指示に明記。もう一度流し、照合担当が4つの検証コマンドを自分で実行してから判定することを確認 | AGENTS.md, .codex/agents/requirements-verifier.toml, .agents/skills/, tests/, README.md |
 | 2026-12-31 | Codex の本物のモデルで開発ループを流したところ、最後まで成功したが、各担当がそれまでの会話を全て引き継いでいた（Codex の既定の動作）。レビュー担当と照合担当が進行役の考えを見たうえで判断するので、独立した目にならない | 担当を起動するときは会話を引き継がせず（`fork_turns` に `none`）、必要なことを依頼文に書くよう指示した。もう一度流し、4つの担当とも引き継がないことを確認。使用量は、小さな要件ではほとんど変わらなかった。README の確認状況も更新 | AGENTS.md, .agents/skills/, README.md |
 | 2026-12-31 | GitHub Actions に、`actions/checkout@v4` が古い Node.js 20 向けだという警告が出ていた。また、npm 12 は許可していないインストール用スクリプトを動かさないため、そのままの書き方では Claude Code が起動しなくなることが分かった | `actions/checkout` を v7 に上げた。Claude Code を入れるコマンドに `--allow-scripts` を付け、npm の 10・11・12 で起動することを確かめた | .github/workflows/test.yml, README.md |
 | 2026-12-31 | レビューで見つかった小さな穴。`gh pr create` の別名の `gh pr new` と、GitHub 上の main を変える `gh pr merge` を止めていなかった。gui.html が作る `Write(パス)` のルールは、書いても効かなかった。GitHub Actions に uv が無く、`python` のコマンドの確認が毎回省略されていた | `gh pr new` と `gh pr merge` を禁止に加えた。gui.html のツールの選択肢から Write を外し、効かない書き方には注意を出す。GitHub Actions に uv を入れ、確認が省略されたら失敗にする | .claude/settings.json, .claude/hooks/guard-push.sh, .codex/rules/harness.rules, create-new.sh, gui.html, .github/workflows/test.yml, tests/, README.md |
