@@ -68,12 +68,14 @@ if tomllib:
     loop = re.search(r'^GUARDED="(.*?)"', read(d / "scripts/run-loop.sh"), re.S | re.M).group(1).split()
     ok("run-loop.sh: the same protected paths", set(loop) == guarded, set(loop) ^ guarded)
 
+ok("requirements-verifier: runs the checks itself", "必ず自分で実行する" in read(d / ".codex/agents/requirements-verifier.toml"))
 for name in ("dev-loop", "verify-only"):
     s = d / ".agents/skills" / name; text = read(s / "SKILL.md"); command = f".claude/commands/{name}.md"
     ok(f"{name}: skill", re.match(rf"---\nname: {name}\ndescription: .+\n---\n", text) and command in text and (d / command).is_file())
     ok(f"{name}: started by a person only", "allow_implicit_invocation: false" in read(s / "agents/openai.yaml") and "disable-model-invocation: true" in read(d / command))
     # Codex hands the whole conversation to an agent unless it is told not to.
     ok(f"{name}: agents start without the conversation", all("`fork_turns` に `none` を指定" in t for t in (text, agents)))
+    ok(f"{name}: the verifier is not told the results", all("他の担当の実行結果・報告・評価を書かない" in t for t in (text, agents)))
 
 h = json.loads(read(d / ".codex/hooks.json"))["hooks"]["PreToolUse"][0]
 ok("hook: matches commands and edits", all(re.fullmatch(h["matcher"], x) for x in ("Bash", "apply_patch")))
