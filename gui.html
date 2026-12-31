@@ -107,8 +107,8 @@
   <code>.claude/settings.json</code> への追記用権限ルールの生成・コピー・ダウンロードができます。
   一方、<strong>実ファイルへの直接書き込みや自動反映はしません</strong>（ブラウザのファイル書き込みAPIも使いません）。
   生成結果をコピー／ダウンロードして、対象ファイルの該当箇所へ自分で貼り付けてください。
-  実際に Claude Code を起動したり、コードを変更したりもしないため、実行はターミナルで
-  <code>/dev-loop requirements/xxx.md</code> または
+  実際に Claude Code や Codex を起動したり、コードを変更したりもしないため、実行はターミナルで
+  <code>/dev-loop requirements/xxx.md</code>（Codex では <code>$dev-loop requirements/xxx.md</code>）または
   <code>scripts/run-loop.sh requirements/xxx.md</code> を使ってください。</div>
 </header>
 
@@ -162,7 +162,8 @@
     <tr><td><code>.claude/commands/verify-only.md</code></td><td><code>/verify-only &lt;要件ファイル&gt;</code> で照合だけ実行するコマンド</td></tr>
     <tr><td><code>.claude/settings.json</code></td><td>権限設定。許可するコマンド／確認する操作／禁止する操作</td></tr>
     <tr><td><code>.claude/hooks/guard-push.sh</code></td><td><code>git push</code> 等を機械的にブロックする安全装置</td></tr>
-    <tr><td><code>scripts/run-loop.sh</code></td><td>無人実行（ヘッドレス）用スクリプト。ターン数・予算上限付き</td></tr>
+    <tr><td><code>AGENTS.md</code>、<code>.codex/</code>、<code>.agents/skills/</code></td><td>Codex で使うための入口・権限・担当・<code>$dev-loop</code>。指示の本文は <code>CLAUDE.md</code> と <code>.claude/</code> を読む</td></tr>
+    <tr><td><code>scripts/run-loop.sh</code></td><td>無人実行（ヘッドレス）用スクリプト。ターン数・予算上限付き（<code>--codex</code> では上限なし）</td></tr>
     <tr><td><code>gui.html</code></td><td>このページ。図解、要件の作成・読み込み編集、ルール追記・改善履歴・権限ルールの生成</td></tr>
   </table>
 
@@ -180,7 +181,8 @@
   </table>
   <p class="lead" style="margin-top:12px">プッシュ禁止は3層で守っています：
   ① CLAUDE.md の指示 → ② settings.json の deny → ③ PreToolUse hook によるコマンド検査。
-  それでも完全ではないため、<strong>プッシュ前の diff 確認が最終防衛線</strong>です。</p>
+  それでも完全ではないため、<strong>プッシュ前の diff 確認が最終防衛線</strong>です。
+  Codex の権限は <code>.codex/</code> に別に書きます（ハーネスの README「Codex で使う」を参照）。</p>
 
   <h2>5. 要件ファイルを作る・編集する</h2>
   <p class="lead">フォームを埋めると要件ファイル（Markdown）が生成されます。

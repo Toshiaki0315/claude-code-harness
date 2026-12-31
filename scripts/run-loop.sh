@@ -1,27 +1,46 @@
 #!/bin/sh
 # 開発ループをヘッドレス（無人）で実行する。
-# 使い方: scripts/run-loop.sh requirements/<要件ファイル>.md
+# 使い方: scripts/run-loop.sh [--codex] requirements/<要件ファイル>.md
+#   --codex を付けると、Claude Code の代わりに Codex で実行する。
 #
-# 前提:
+# 前提（Claude Code）:
 # - Claude Code CLI (claude) がインストール・ログイン済みであること
 # - このフォルダで一度 claude を対話モードで起動し、フォルダを信頼済みであること
 #   （信頼していないと .claude/settings.json の allow が全て無視される）
 # - .claude/settings.json の allow に必要なビルド/テストコマンドが入っていること
 #   （allow に無いコマンドは無人実行では拒否され、ループが止まる）
 #
-# 環境変数:
+# 前提（Codex）:
+# - Codex CLI (codex) がインストール・ログイン済みであること
+# - このフォルダで一度 codex を対話モードで起動し、フォルダを信頼し、/hooks で hook を承認済みであること
+#
+# 環境変数（Claude Code だけ。Codex には同じ上限が無い）:
 # - MAX_TURNS   : ターン数上限（既定 200）
 # - MAX_BUDGET  : 予算上限 USD（既定 10。空にしても 10 のまま。増やすときは金額を指定する）
 set -eu
 
+AI=claude
+AI_NAME="Claude Code"
+if [ "${1:-}" = "--codex" ]; then AI=codex; AI_NAME="Codex CLI"; shift; fi
+
 REQ="${1:-}"
 if [ -z "$REQ" ] || [ ! -f "$REQ" ]; then
-  echo "使い方: $0 requirements/<要件ファイル>.md" >&2
+  echo "使い方: $0 [--codex] requirements/<要件ファイル>.md" >&2
   exit 1
 fi
 
-if ! command -v claude >/dev/null 2>&1; then
-  echo "エラー: claude コマンドが見つかりません。Claude Code をインストールしてください。" >&2
+if ! command -v "$AI" >/dev/null 2>&1; then
+  echo "エラー: $AI コマンドが見つかりません。$AI_NAME をインストールしてください。" >&2
+  exit 1
+fi
+
+# Codex silently ignores .codex/ in a folder that is not trusted, and the loop would only
+# find out at its first commit. Opening .git/HEAD for appending changes nothing.
+if [ "$AI" = codex ] &&
+   ! codex sandbox -- sh -c ': >> "$(git rev-parse --git-path HEAD)"' >/dev/null 2>&1; then
+  echo "エラー: Codex のサンドボックスの中でコミットできない状態です。次を確認してください。" >&2
+  echo "  - このフォルダで codex を一度起動し、フォルダを信頼したか（信頼するまで .codex/ は無視される）" >&2
+  echo "  - git worktree ではなく、元のフォルダで実行しているか" >&2
   exit 1
 fi
 
@@ -37,6 +56,16 @@ fi
 mkdir -p .harness-logs
 STAMP=$(date +%Y%m%d-%H%M%S)
 LOG=".harness-logs/run-${STAMP}.json"
+# Where the final report is, for the checks and the messages below.
+REPORT="$LOG"
+REPORT_AT="result の項目"
+if [ "$AI" = codex ]; then
+  STAMP="$STAMP-$$"  # these files are read back, so never share them with another run
+  LOG=".harness-logs/run-${STAMP}.jsonl"
+  REPORT=".harness-logs/run-${STAMP}.txt"
+  REPORT_AT="$REPORT"
+  HOOK_MARK="$(pwd)/.harness-logs/run-${STAMP}.hook"
+fi
 
 MAX_TURNS="${MAX_TURNS:-200}"
 MAX_BUDGET="${MAX_BUDGET:-10}"
@@ -51,10 +80,20 @@ HARNESS_RESULT=success と書き、それ以外は HARNESS_RESULT=failure と書
 
 echo "要件: ${REQ}"
 echo "ログ: ${LOG}"
-echo "実行中...（ターン上限 ${MAX_TURNS}）"
+if [ "$AI" = codex ]; then
+  echo "実行中...（Codex。ターン数と予算の上限はありません）"
+else
+  echo "実行中...（ターン上限 ${MAX_TURNS}）"
+fi
 
 RC=0
-if [ -n "$MAX_BUDGET" ]; then
+if [ "$AI" = codex ]; then
+  # No --sandbox here: it would replace the permissions of .codex/config.toml.
+  HARNESS_HOOK_MARK="$HOOK_MARK" codex exec --json -o "$REPORT" "$PROMPT" < /dev/null > "$LOG" || RC=$?
+  if [ ! -e "$HOOK_MARK" ]; then
+    echo "警告: Codex の hook が一度も動いていません。codex を起動し、/hooks で内容を確認して承認してください。" >&2
+  fi
+elif [ -n "$MAX_BUDGET" ]; then
   claude -p "$PROMPT" \
     --permission-mode acceptEdits \
     --max-turns "$MAX_TURNS" \
@@ -68,10 +107,15 @@ else
 fi
 
 # The reason for a failure is only in the JSON log, so print it here.
-if [ "$RC" -ne 0 ] || grep -q '"is_error":true' "$LOG"; then
+if [ "$RC" -ne 0 ] || { [ "$AI" = claude ] && grep -q '"is_error":true' "$LOG"; }; then
   REASON=$(python3 -I -c '
 import json, sys
 sys.stdout.reconfigure(encoding="utf-8")
+if sys.argv[1].endswith(".jsonl"):  # Codex: one event per line, the last error is the reason
+    events = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8") if x.strip()]
+    errors = [e.get("message") or (e.get("error") or {}).get("message") for e in events if e.get("type") in ("error", "turn.failed")]
+    print(errors[-1] if errors else "")
+    sys.exit()
 d = json.load(open(sys.argv[1], encoding="utf-8"))
 kind = d.get("subtype") or ""
 text = d.get("result") or "; ".join(map(str, d.get("errors") or []))
@@ -88,20 +132,20 @@ print(": ".join(x for x in ("" if kind == "success" else kind, text) if x))
 fi
 
 # A normal exit only means that the session ended: the loop itself may have given up.
-RESULT=$(grep -oE 'HARNESS_RESULT=(success|failure)' "$LOG" | tail -n 1 || true)
+RESULT=$(grep -oE 'HARNESS_RESULT=(success|failure)' "$REPORT" 2>/dev/null | tail -n 1 || true)
 case "$RESULT" in
   HARNESS_RESULT=success) ;;
   HARNESS_RESULT=failure)
     echo "エラー: 開発ループは、要件を満たせないまま終わりました。" >&2
-    echo "ログ: ${LOG}（最終報告は result の項目）" >&2
+    echo "ログ: ${LOG}（最終報告は ${REPORT_AT}）" >&2
     echo "途中までの変更が残っている場合があります。git status と git branch で確認してください。" >&2
     exit 2 ;;
   *)
     echo "エラー: 開発ループが成功したかどうかを判定できませんでした（最終報告に結果の行がありません）。" >&2
-    echo "ログ: ${LOG}（最終報告は result の項目）" >&2
+    echo "ログ: ${LOG}（最終報告は ${REPORT_AT}）" >&2
     exit 3 ;;
 esac
 
-echo "完了。結果: ${LOG}"
+echo "完了。結果: ${REPORT}"
 echo "確認: git log --oneline -5 / git diff HEAD~1 --stat"
 echo "プッシュは人間が diff を確認してから行ってください。"

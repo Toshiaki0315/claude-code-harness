@@ -37,6 +37,7 @@ def run(cwd, answers, script="./create-new.sh", shell=None, env=None):
 def git(d, *a): return subprocess.run(["git", "-C", d, *a], capture_output=True, text=True).stdout.strip()
 def setup(d): return next((d / "requirements").glob("*-setup.md")).read_text()
 def allow(d): return json.loads((d / ".claude/settings.json").read_text())["permissions"]["allow"]
+def rules(d): return (d / ".codex/rules/harness.rules").read_text()
 def clean(d): return git(d, "status", "--porcelain") == "" and git(d, "rev-list", "--count", "HEAD") == "1"
 CASES = {}
 def case(f): CASES[f.__name__] = f; return f
@@ -94,12 +95,13 @@ def python_without_uv(b):
     d = harness(b / "api"); rc, o, left = run(d, ["1", "5", "Python", "FastAPI", "pytest", "", "ruff check .", "python3 -m black .", "", "予約API", "y"])
     a = allow(d); c = (d / "CLAUDE.md").read_text(); s = setup(d)
     return [rc == 0, not left, {"Bash(pytest:*)", "Bash(ruff check .:*)", "Bash(python3 -m black .:*)"} <= set(a), not any("cargo" in x or "npm" in x for x in a),
-            "| テスト | `pytest` |" in c, "| ビルド | `なし` |" in c, "ビルドが通る" not in s, "`ruff check .` が終了コード0" in s, "{{" not in c + s, "Python + FastAPI" in c, clean(d)], o
+            "| テスト | `pytest` |" in c, "| ビルド | `なし` |" in c, "ビルドが通る" not in s, "`ruff check .` が終了コード0" in s, "{{" not in c + s, "Python + FastAPI" in c, clean(d),
+            all(f"pattern = [{x}], decision = \"allow\"" in rules(d) for x in ('"pytest"', '"ruff", "check", "."', '"python3", "-m", "black", "."')), rules(d).count('"allow"') == 3], o
 @case
 def risky_commands_refused(b):
     d = harness(b / "r"); bad = ["git push", "rm -rf /", "/bin/sh -c x", 'x"y', "a && b", "a|b", "FOO=1 pytest", "$(id)", "curl example.com"]
     rc, o, left = run(d, ["1", "5", "Go", ""] + bad + ["go test ./...", "make", "", "", "", "x", "y"])
-    a = allow(d); return [rc == 0, not left, "Bash(go test ./...:*)" in a, "Bash(make)" in a, len([x for x in a if not x.startswith("Bash(git ")]) == 4, "Bash(git push:*)" in json.loads((d / ".claude/settings.json").read_text())["permissions"]["deny"]], o + str(a)
+    a = allow(d); return [rc == 0, not left, '["go", "test", "./..."]' in rules(d), rules(d).count('"allow"') == 1, "Bash(go test ./...:*)" in a, "Bash(make)" in a, len([x for x in a if not x.startswith("Bash(git ")]) == 4, "Bash(git push:*)" in json.loads((d / ".claude/settings.json").read_text())["permissions"]["deny"]], o + str(a)
 @case
 def text_is_not_executed(b):
     d = harness(b / "inj"); t = "$(touch pwned) `touch pwned` \\1 & | \"q\" 'q' {{x}} %s"

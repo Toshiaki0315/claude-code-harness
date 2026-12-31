@@ -1,17 +1,18 @@
 # Claude Code 開発ハーネス（テンプレート）
 
-人間が要件を書き、AI（Claude Code）が **実装 → テスト → レビュー → 要件照合 → 修正** のループを回し、
+人間が要件を書き、AI（Claude Code または Codex）が **実装 → テスト → レビュー → 要件照合 → 修正** のループを回し、
 **プッシュの手前まで**（作業ブランチ作成・ローカルコミットまで）を自動で進めるためのファイル一式です。
 プッシュとマージは人間が最終確認して行います。
 
-> **非公式のテンプレートです。** 個人が作成したもので、Anthropic が作成・承認・提携しているものではありません。
-> 「Claude」「Claude Code」は Anthropic の製品の名前で、このハーネスが対象とするツールを示すために使っています。
+> **非公式のテンプレートです。** 個人が作成したもので、Anthropic や OpenAI が作成・承認・提携しているものではありません。
+> 「Claude」「Claude Code」は Anthropic の、「Codex」「ChatGPT」は OpenAI の製品の名前で、このハーネスが対象とするツールを示すために使っています。
 
 ## 構成
 
 ```
 .
 ├── CLAUDE.md                        # プロジェクトのルール・禁止事項（要カスタマイズ）
+├── AGENTS.md                        # Codex 用の入口（CLAUDE.md を読むよう指示する）
 ├── requirements/
 │   ├── _template.md                 # 要件ファイルのテンプレート
 │   └── example.md                   # 記入例
@@ -28,7 +29,13 @@
 │   │   ├── dev-loop.md              # /dev-loop <要件ファイル> でループ開始
 │   │   └── verify-only.md           # /verify-only <要件ファイル> で照合だけ実行
 │   └── hooks/
-│       └── guard-push.sh            # git push 等を機械的にブロックするhook
+│       └── guard-push.sh            # git push 等を機械的にブロックするhook（Codex と共用）
+├── .codex/                          # Codex 用（「Codex で使う」を参照）
+│   ├── config.toml                  # 権限設定（サンドボックスの範囲、人間による承認）
+│   ├── rules/harness.rules          # 禁止・確認・許可するコマンドの規則
+│   ├── hooks.json                   # guard-push.sh の登録
+│   └── agents/*.toml                # 担当4種（.claude/agents/ の指示を読んで動く）
+├── .agents/skills/                  # Codex 用の $dev-loop と $verify-only
 ├── scripts/
 │   └── run-loop.sh                  # ヘッドレス（無人）実行用スクリプト
 ├── create-new.sh                    # プロジェクトの初期化・新規作成コマンド
@@ -88,7 +95,7 @@ unzip /path/to/claude-code-harness.zip
 
 - 選んだフレームワークは、`CLAUDE.md` の技術スタックと、最初の要件（作るもの、追加してよい依存）に反映される。
   フレームワーク本体は、この段階ではインストールされない。
-- 「その他」で入力したコマンドは、`.claude/settings.json` の allow に追加され、開発ループが確認なしで実行する。
+- 「その他」で入力したコマンドは、`.claude/settings.json` の allow と Codex 用の規則に追加され、開発ループが確認なしで実行する。
   `git`、`rm`、`curl` などのコマンドと、`&&` や `|` を使うものは登録できない。
 - 別の場所を選ぶ場合、親フォルダは先に作っておく。中身のあるフォルダは選べない（空のフォルダは選べる）。
 
@@ -112,7 +119,7 @@ unzip /path/to/claude-code-harness.zip
   `.gitignore` があれば、足りない行だけを追記する。
 - それ以外の、フォルダに元からあったファイルは変更せず、初回コミットにも含めない（一覧で知らせる）。
   新しく作るファイル（`docs/harness-readme.md`、`requirements/<日付>-setup.md`）と同じ名前のものがある場合や、
-  `.claude/settings.json` がハーネスのものでない場合は、何も変更せずに止まる。
+  `.claude/settings.json`、`AGENTS.md`、`.codex/` の設定がハーネスのものでない場合は、何も変更せずに止まる。
 - 途中で中断した場合（Ctrl-C）、ファイルの配置が終わっていればプロジェクトは消さずに残す。
 - 既に git リポジトリならそのまま使う。コミット履歴がある場合、自動コミットはしない。
 
@@ -146,7 +153,7 @@ unzip /path/to/claude-code-harness.zip
 - `--type` は `rust` / `typescript` / `python` / `tauri` / `godot` / `generic`（既定 `generic`）。
   `python` は uv + pytest + ruff + mypy 構成、`tauri` は TypeScript + Rust + Tauri v2 構成（どちらも下記）。
   `CLAUDE.md` の技術スタック・主要ディレクトリ・コマンド表、
-  `.claude/settings.json` の許可コマンド（allow / ask）、最初の要件を種別に合わせて調整する。
+  `.claude/settings.json` の許可コマンド（allow / ask）、`.codex/rules/harness.rules`、最初の要件を種別に合わせて調整する。
   プッシュ禁止などの deny は種別によらず固定。
 - プロジェクト名は `CLAUDE.md` / `README.md` に自動で入る。
   置換できなかった `{{...}}` は「要記入」として一覧表示される。
@@ -284,7 +291,7 @@ tests/run.sh    # zip を作り直してから、全ての確認を並行して�
 ```
 
 `main` へのプッシュとプルリクエストでは、GitHub Actions が同じものを Linux と macOS で実行する。
-Claude Code 自体は呼び出さないので、利用枠は消費しない。
+Claude Code も Codex も呼び出さないので、利用枠は消費しない。
 Python のコマンドの確認には uv とネットワーク接続が必要で、使えない環境では省略する（`skipped` と表示する）。
 
 ### 配布するとき
@@ -325,7 +332,7 @@ GitHub の「Download ZIP」や「Source code」も中身は同じだが、`clau
    ```
 
    - `--ignore-existing` を付けているので、対象リポジトリに既にあるファイルは上書きされない。
-     `CLAUDE.md` や `.claude/settings.json` が既にある場合は、
+     `CLAUDE.md`、`AGENTS.md`、`.claude/settings.json`、`.codex/` の設定が既にある場合は、
      必要なセクション（特に「絶対禁止事項」と権限設定）を手でマージすること。
    - **`--exclude .git` を外さないこと。** `git clone` したフォルダからコピーすると、
      対象リポジトリの履歴が配布元のものに置き換わる。
@@ -338,6 +345,7 @@ GitHub の「Download ZIP」や「Source code」も中身は同じだが、`clau
 3. `.claude/settings.json` の `permissions.allow` に、プロジェクトで使う
    ビルド・テストコマンドを追加する（例: `Bash(cargo test:*)`, `Bash(npm test:*)`）。
    ここに無いコマンドは無人実行時に拒否され、ループが止まる。
+   Codex でも使う場合は、サンドボックスの中で動かないコマンドだけを `.codex/rules/harness.rules` に追加する。
 
 4. hook スクリプトに実行権限を付ける。
 
@@ -460,6 +468,69 @@ scripts/run-loop.sh requirements/2026-12-30-foo.md
   2行目は待つ時間の上限（ミリ秒。この例は6時間）。リセットがそれより先なら、待たずに失敗する。
   省くと無制限に待つため、週の枠を使い切ったときは何日も待ち続けることがある。
 
+## Codex で使う
+
+同じプロジェクトを、Claude Code の代わりに Codex（OpenAI）でも開発できる。要件ファイル、手順、担当の分け方は共通。
+Codex 0.180.0-alpha.5.1（ChatGPT アプリに入っているもの）の macOS 版で、設定の読み込み・hook・担当の起動・コミットを確認している。
+**本物のモデルで開発ループを最後まで流す確認と、ChatGPT アプリの画面での確認はまだしていない。**
+
+| | Claude Code | Codex |
+|---|---|---|
+| ループの開始 | `/dev-loop <要件ファイル>` | `$dev-loop <要件ファイル>` |
+| 照合だけ | `/verify-only <要件ファイル>` | `$verify-only <要件ファイル>` |
+| 無人モード | `scripts/run-loop.sh <要件ファイル>` | `scripts/run-loop.sh --codex <要件ファイル>` |
+| 入口 | `CLAUDE.md` | `AGENTS.md`（`CLAUDE.md` を読むよう指示する） |
+| 権限 | `.claude/settings.json` | `.codex/config.toml` と `.codex/rules/harness.rules` |
+
+指示の本文は `CLAUDE.md`、`docs/harness-loop.md`、`.claude/` にだけあり、Codex 用のファイルはそこを読むよう指示している。
+**ルールや担当の指示を直すときは、これまでどおり `CLAUDE.md` と `.claude/` を直せばよい。**
+例外は2つ。禁止事項は `AGENTS.md` にも同じ文があり、許可するコマンドは次の「権限の違い」のとおり別に書く。
+
+### 最初の1回: 信頼と hook の承認
+
+Codex CLI が無ければ、`npm install -g @openai/codex` か `brew install --cask codex` で入れる
+（ChatGPT アプリだけを使う場合も、無人モードと hook の承認のために入れておくとよい）。
+プロジェクトのフォルダで `codex` を起動すると、続けて2つの確認が出る。
+
+| 表示 | 選ぶもの |
+|---|---|
+| `Trust this folder?` | 内容を確認して `Trust and continue`。信頼するまで `.codex/` の設定は全て無視される |
+| `1 hook is new or changed.` | `Review hooks` で中身（`guard-push.sh` を呼ぶだけ）を確認して承認する |
+
+- **hook を承認しないと、`Continue without trusting (hooks won't run)` のとおり、検査なしで動く。**
+  後から承認するときは `/hooks`。`.codex/hooks.json` を書き換えると、もう一度承認が要る。
+- ChatGPT アプリで使うときは、入力欄の下の権限を「Ask for approval」にする。
+  「Approve for me」では、確認を人間ではなく AI が判断することがある。
+- アプリでは、worktree（別の作業フォルダ）ではなく Local で始める。worktree ではサンドボックスの中でコミットできない。
+
+### 権限の違い
+
+Codex はコマンドをサンドボックスの中で動かす。許可の一覧を作る代わりに、できることの範囲で守っている。
+
+| 操作 | Codex での扱い |
+|---|---|
+| プロジェクト内の編集、テスト、ビルド、コミット | 確認なしで動く |
+| 外部との通信、プロジェクトの外への書き込み | できない。必要なときは理由付きで確認が出る |
+| 依存の追加、`git merge` / `git rebase` | 毎回、確認が出る |
+| `git push`、`gh pr create`、`gh release`、`git reset --hard`、`git clean`、`sudo` | 規則と hook で止める |
+| `.claude/`、`.codex/`、`.agents/`、`.git/hooks`、`.git/config` の書き換え | できない。必要なときは確認が出る |
+
+- サンドボックスの中で動かないコマンドは、`.codex/rules/harness.rules` に `decision = "allow"` で書くと、
+  確認なしで**サンドボックスの外**で動く。`create-new.sh` が入れるのは、`python` の4つのコマンド（uv はホームフォルダの
+  キャッシュを使うため）と、「その他」で入力したコマンドだけ。どちらも `.claude/settings.json` の allow にもある。
+- 規則は先頭の単語が一致すると、後ろに何が続いても有効になる。`["make"]` のように短く書かないこと。
+- ローカルのポートを開くテストや、依存をまだ取得していないビルドは、サンドボックスで止まって確認が出ることがある。
+- 規則を確かめるコマンド: `codex execpolicy check --rules .codex/rules/harness.rules -- git push`
+
+### 無人モードの違い
+
+- 始める前に、サンドボックスの中でコミットできるかを調べ、できなければ（信頼していないなど）何もせずに止まる。
+- hook が一度も動かなかった場合は、終わった後に警告を出す。
+- **ターン数と予算の上限は無い**（`MAX_TURNS` と `MAX_BUDGET` は効かない）。反復の上限（最大5回）だけが歯止めになる。
+- 確認が必要な操作は、すべて拒否される。最初の土台作りは対話モードで行う。
+- 最終報告は `.harness-logs/run-<日時>-<番号>.txt`、経過は同じ名前の `.jsonl` に残る。終了コードの意味は同じ。
+- 利用枠を使い切って止まったときは、リセット後に `codex resume` で会話を選び、「続けて」と送る。
+
 ## 運用のコツ
 
 - **要件の受け入れ条件は検証可能な形で書く。**
@@ -487,6 +558,8 @@ hook はコマンドを単語に分けて調べるので、`bash -c 'git push'` 
 
 Git の alias（設定済みのもの、`-c alias.x=push`）や、`bash <<< 'git push'` も止める。
 
+Codex では、2 が `.codex/rules/harness.rules` に代わり、さらにサンドボックスが外部との通信を止める。
+
 ただし完全ではない。例えばスクリプトファイルや変数を経由した間接実行はすり抜け得る。
 **最終防衛線は人間の確認**であり、プッシュ前に必ず diff を見ること。
 より強くしたい場合は、GitHub 側のブランチ保護や、push 権限のないトークンでの運用を検討する。
@@ -505,11 +578,23 @@ Git の alias（設定済みのもの、`-c alias.x=push`）や、`bash <<< 'git
 ファイルの変更は起こり得る。`/verify-only` も、フォーマットのコマンドがファイルを書き換えることがある。
 変わったファイルは報告に書かれるが、気になる場合は実行の前後に `git status` で確認すること。
 
+Codex には担当ごとに使えるツールを決める設定が無いため、編集（`apply_patch`）も `guard-push.sh` で止めている。
+
 ### `.env` などの秘密情報
 
 `Read(./.env)` の deny は、Read ツールと、`cat` や `head` のような Claude Code が認識できるコマンドに効く。
 `grep -r` やスクリプトの中からの読み取りには効かない。本物の秘密情報は、開発フォルダに置かないのが確実。
 OS のレベルで防ぎたい場合は、Claude Code のサンドボックス機能を使う。
+
+Codex では、コマンドに `.env` や `~/.ssh` が出てきたら hook で止める（`grep -r` などには効かない）。
+`.codex/config.toml` で読み取りを禁止すると確実だが、人間が承認した通信まで止まり、依存を追加できなくなる
+（0.180.0-alpha.5.1 で確認）。依存の追加が終わったプロジェクトでは、次の行を足して守ることもできる
+（`allow` の規則も効かなくなるので、uv を使う `python` では使えない）。
+
+```toml
+# [permissions.harness.filesystem.":workspace_roots"] の中に書く
+".env" = "deny"
+```
 
 ## 注意点
 
@@ -541,7 +626,7 @@ OS のレベルで防ぎたい場合は、Claude Code のサンドボックス�
    - 照合担当が証拠なしに「達成」と判定した／逆に厳しすぎて通らない
 3. その詰まり自体を要件ファイルとして書く（`requirements/` に置く。
    受け入れ条件は「同じ要件を再実行して詰まらずに通ること」のように検証可能な形で）。
-4. ハーネスのファイル（`CLAUDE.md`、`.claude/` 配下、`docs/harness-loop.md` 等）を
+4. ハーネスのファイル（`CLAUDE.md`、`.claude/` と `.codex/` 配下、`docs/harness-loop.md` 等）を
    対象に `/dev-loop` を回し、ハーネス自身の仕組みで直す（自己適用）。
    設定ファイルもエージェント定義もただのテキストなので、同じループで扱える。
 5. 直したら小さな要件で再実行し、詰まりが解消したことを確認してから
@@ -550,7 +635,7 @@ OS のレベルで防ぎたい場合は、Claude Code のサンドボックス�
 ### 注意
 
 - **権限設定を緩める変更は、人間が必ず diff を確認する。**
-  `.claude/settings.json` の allow 追加・deny 削除、`.claude/hooks/guard-push.sh` の変更は、
+  `.claude/settings.json` の allow 追加・deny 削除、`.codex/` の設定、`.claude/hooks/guard-push.sh` の変更は、
   エージェントが自分の権限を広げる方向に直すと安全側（プッシュ禁止など）が崩れる。
   ループに任せてよいのは提案までで、採用判断は人間が行う。
 - **一度に大きく変えない。** 詰まりを1つずつ直して回し直す。
@@ -573,6 +658,7 @@ OS のレベルで防ぎたい場合は、Claude Code のサンドボックス�
 
 | 日付 | 詰まったこと | 直した内容 | 対象ファイル |
 |---|---|---|---|
+| 2026-12-31 | Codex では、`CLAUDE.md` も `.claude/` の設定も読まれず、禁止事項や担当の分け方が効かなかった。Codex の取り込み機能で変換したファイルは、hook の場所がそのパソコンの絶対パスになり、Claude Code 専用の書き方も残っていた | Codex 用の入口・担当・スキル・権限・規則・hook の登録を追加。指示の本文は `CLAUDE.md` と `.claude/` に一本化し、Codex 側は読み替えだけにした。`run-loop.sh --codex` で無人実行もできる。Claude Code の許可範囲は変えていない | AGENTS.md, .codex/, .agents/, .claude/hooks/guard-push.sh, create-new.sh, make-zip.sh, scripts/run-loop.sh, docs/harness-loop.md, gui.html, tests/, README.md |
 | 2026-12-31 | 確認画面が英語で、許可してよいかを判断しにくかった。記録を見ると、レビュー担当と照合担当はコマンドに説明を付けておらず、他の担当の説明は英語だった | コマンドの説明を日本語で必ず付けるよう指示し、確認画面の選択肢の意味を README に追加（選択肢の文言は変えられない） | CLAUDE.md, .claude/agents/, tests/, README.md |
 | 2026-12-31 | python で `/dev-loop` を1回流したところ、最初の要件が依存を限定しすぎていてビルドバックエンドを入れられず、作ったパッケージをテスト以外から読み込めなかった。また、`ruff format` が Markdown の中の Python コードも書き換えることが分かった | 最初の要件で `uv_build` を認め、パッケージとして読み込めることを受け入れ条件に追加（Django を除く）。Markdown をフォーマットの対象から外すよう指定 | create-new.sh, tests/, README.md |
 | 2026-12-30 | Python は「その他」を選んで、コマンドを全て手で入力する必要があった | 種別 `python`（uv + pytest + ruff + mypy）を追加し、質問でも Python と FastAPI / Django を選べるようにした。hook は `uv run git push` も止める | create-new.sh, .claude/hooks/guard-push.sh, tests/, README.md |

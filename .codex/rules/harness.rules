@@ -1,0 +1,33 @@
+# Codex のコマンドの規則（.claude/settings.json の deny / ask / allow に当たるもの）。
+# このフォルダを信頼したときだけ読み込まれる。書き方を確かめるコマンド:
+#   codex execpolicy check --rules .codex/rules/harness.rules -- git push
+
+# 禁止
+prefix_rule(
+    pattern = ["git", "push"],
+    decision = "forbidden",
+    justification = "プッシュは人間が最終確認して行う",
+    match = ["git push", "git push origin main"],
+    not_match = ["git stash push", "git status"],
+)
+prefix_rule(
+    pattern = ["gh", "pr", "create"],
+    decision = "forbidden",
+    justification = "外部への送信は人間が行う",
+    match = ["gh pr create --fill"],
+    not_match = ["gh pr view 1"],
+)
+prefix_rule(pattern = ["gh", "release"], decision = "forbidden", justification = "外部への送信は人間が行う")
+prefix_rule(pattern = ["git", "reset", "--hard"], decision = "forbidden", justification = "変更を取り消せなくなる")
+prefix_rule(pattern = ["git", "clean"], decision = "forbidden", justification = "ファイルを元に戻せなくなる")
+prefix_rule(pattern = ["sudo"], decision = "forbidden", justification = "管理者権限は使わない")
+
+# 毎回、人間に確認する
+prefix_rule(pattern = ["git", ["merge", "rebase"]], decision = "prompt", justification = "履歴が変わる")
+prefix_rule(pattern = ["npm", "install"], decision = "prompt", justification = "依存を追加する")
+prefix_rule(pattern = [["cargo", "uv"], "add"], decision = "prompt", justification = "依存を追加する")
+prefix_rule(pattern = ["npm", "run", ["dev", "tauri"]], decision = "prompt", justification = "起動したまま終わらない")
+prefix_rule(pattern = [["npx", "cargo"], "tauri"], decision = "prompt", justification = "起動したまま終わらない")
+
+# 確認なしでサンドボックスの外で実行する（create-new.sh が種別に合わせて追記する）。
+# サンドボックスの中で動くコマンドは、ここに書かなくても確認なしで実行される。

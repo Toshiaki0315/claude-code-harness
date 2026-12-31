@@ -1,0 +1,7 @@
+interface:
+  display_name: "verify-only"
+  short_description: "受け入れ条件だけを照合する"
+
+policy:
+  # Like disable-model-invocation in .claude/commands: only a person starts it.
+  allow_implicit_invocation: false

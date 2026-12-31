@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build the zip, then run every check in parallel. Nothing outside a temp folder and dist/ is
-# written (except uv's own download cache), and Claude Code is never called. Usage: tests/run.sh
+# written (except uv's own download cache), and no AI is ever called. Usage: tests/run.sh
 cd "$(dirname "$0")/.." || exit 1
 WORK=$(cd "$(mktemp -d)" && pwd -P); export WORK
 trap 'chmod -R u+rwX "$WORK"; rm -rf "$WORK"' EXIT
@@ -14,6 +14,7 @@ start() { local name=$1; shift; "$@" > "$WORK/log/$name" 2>&1 & pids+=($!); }
 for s in A-rust A-typescript A-python A-tauri A-godot A-generic B C D E F G H I J K L; do start "zip-$s" bash tests/check_zip.sh "$s"; done
 start questions python3 -I tests/test_questions.py
 start hook python3 -I tests/test_hook.py
+start codex python3 -I tests/test_codex.py
 start run-loop bash tests/test_run_loop.sh
 rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done
 
