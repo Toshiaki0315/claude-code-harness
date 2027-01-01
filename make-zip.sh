@@ -76,7 +76,8 @@ fi
 mkdir -p dist
 mv -f "$TMP/harness.zip" "$OUT"
 
-echo "作成しました: $(pwd)/$OUT（展開と初期化の動作確認済み）"
+# ${OUT} needs the braces: in a UTF-8 terminal, the sh of macOS takes the next character into the name.
+echo "作成しました: $(pwd)/${OUT}（展開と初期化の動作確認済み）"
 if [ -n "$SKIPPED" ]; then
   echo "zip に入れていないファイル:"
   printf '%s\n' "$SKIPPED"
