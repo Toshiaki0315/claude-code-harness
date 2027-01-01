@@ -157,7 +157,7 @@ unzip /path/to/claude-code-harness.zip
   新しく作るファイル（`docs/harness-readme.md`、`requirements/<日付>-setup.md`）と同じ名前のものがある場合や、
   `.claude/settings.json`、`AGENTS.md`、`.codex/` の設定がハーネスのものでない場合は、何も変更せずに止まる。
 - 途中で中断した場合（Ctrl-C）、ファイルの配置が終わっていればプロジェクトは消さずに残す。
-- 既に git リポジトリならそのまま使う。コミット履歴がある場合、自動コミットはしない。
+- 既に git リポジトリならそのまま使う。コミット履歴がある場合と、`git add` したファイルが既にある場合、自動コミットはしない。
 
 ### 方法2: ハーネスを1か所に置き、名前を付けて作る
 
@@ -175,6 +175,7 @@ unzip /path/to/claude-code-harness.zip
 1. `CLAUDE.md` と `README.md` に要記入項目（`{{...}}`。概要など）が残っていれば、埋めてコミットする。
    未コミットの変更が残っていると開発ループは止まる。
    コミットは自分のターミナルで行う（Claude Code と Codex からの main へのコミットは、hook が止める）。
+   初回コミットを見送った場合は、ハーネスのファイルも一緒にコミットする。手順は、`create-new.sh` が最後に表示する。
 2. Claude Code で `/dev-loop requirements/<日付>-setup.md` を実行する。
    これは自動で作られる最初の要件で、ビルドとテストが動く最小構成
    （`package.json`、`Cargo.toml`、`pyproject.toml`、`Makefile` など）を作る。
@@ -542,7 +543,8 @@ scripts/run-loop.sh requirements/2026-12-30-foo.md
 - 担当の作業は、終わるまで待つ。`claude -p` のままだと、バックグラウンドで動く担当は10分で打ち切られる。
   1つのコマンドは10分で打ち切る。それより長いビルドがあれば、`BASH_DEFAULT_TIMEOUT_MS`（ミリ秒）を増やして実行する。
 - `scripts/harness-check.sh` は、手で実行してもよい。対象は、コマンド表の用途が「ビルド」の行と、「テスト」「lint」「型検査」を
-  含む行。コマンドは、表のとおりバッククォートで囲んでおく。
+  含む行。コマンドは、表のとおりバッククォートで囲んでおく。1つの欄に2つ以上あれば、書いた順に全て実行する。
+  ただし、かっこの中にあるものは補足とみなし、実行しない（例: `npm run lint`（直すときは `npm run lint -- --fix`））。
 
 #### 続けて進める（--all と --count）
 
@@ -791,7 +793,9 @@ hook はコマンドを単語に分けて調べるので、`bash -c 'git push'` 
 コミットメッセージに「git push」と書いただけなら止めない。`python3`（3.8 以上）が無い環境では
 単純な文字列検査になり、メッセージに書いただけでも止まることがある（安全側に倒している）。
 
-Git の alias（設定済みのもの、`-c alias.x=push`）や、`bash <<< 'git push'` も止める。
+Git の alias（設定済みのもの、`-c alias.x=push`）や、`bash <<< 'git push'`、リダイレクトを付けた `git push>log`、
+`git reset --har` のような省略形も止める。引用符・コメント・ヒアドキュメント・`$(...)` は、shell と同じ順に読む。
+コメントに「git push」と書いただけなら止めず、コメントの次の行にあるコマンドは見逃さない。
 
 hook のスクリプトを起動できないとき（実行権限が無い、改行が CRLF になった、など）は、検査なしで通さず、
 コマンドを全て止める（`"onFailure": "block"`）。Bash が何も動かなくなったら、`chmod +x .claude/hooks/guard-push.sh` を試す。
@@ -805,6 +809,8 @@ hook のスクリプトを起動できないとき（実行権限が無い、改
 Codex では、2 が `.codex/rules/harness.rules` に、4 がサンドボックス（外部との通信を止める）に代わる。
 
 ただし完全ではない。スクリプトファイルや変数を経由した間接実行は 2 と 3 をすり抜け得るし、4 には上の例外がある。
+動かすまで分からないことも、hook には見えない。例えば `npm test && git switch -c x` の次の行に `git commit` があると、
+テストが失敗したときは、ブランチが変わらないまま main にコミットされる。
 **最終防衛線は人間の確認**であり、プッシュ前に必ず diff を見ること。
 より強くしたい場合は、GitHub 側のブランチ保護や、push 権限のないトークンでの運用を検討する。
 
@@ -820,6 +826,7 @@ Codex では、2 が `.codex/rules/harness.rules` に、4 がサンドボック�
 
 - 要件ファイル（`requirements/`）、`CLAUDE.md`、`AGENTS.md`、`docs/harness-loop.md`
 - `scripts/run-loop.sh`、`scripts/harness-check.sh`、`.claude/`、`.codex/`、`.agents/`
+- `scripts/dashboard.sh`（次の要件を選ぶときに、確認なしで実行される）
 
 | 書き換える方法 | 対話モード | 無人モード |
 |---|---|---|
@@ -957,6 +964,8 @@ Codex では、コマンドに `.env` や `~/.ssh` が出てきたら hook で�
 
 | 日付 | 詰まったこと | 直した内容 | 対象ファイル |
 |---|---|---|---|
+| 2027-01-02 | 下の8件を直した後に残っていた3件。初回コミットを見送った場合も、最後の案内は `git commit -am` のままで、そのまま打つとハーネスのファイルがコミットに入らなかった。hook は `time -p git push` と、`# don't` のようなコメント2つに挟まれた行の `git push` や main への `git commit` を見逃していた。コメントの中の引用符を、コマンドの引用符として読んでいたため | 見送った場合は、ハーネスのファイルごとコミットする手順を案内する。hook は、引用符・コメント・ヒアドキュメント・`$(...)` を shell と同じ順に読むように書き直した。同じ原因の見逃し（行末が `\` のコメントの次の行、引用符の無いヒアドキュメントの中で動く `` `git push` ``、`git -C $(pwd) push`、かっこの中で `cd` した後の main へのコミットなど）も止まる。コメントに書いただけのものは止めない。判定は、bash と zsh で実際に動かした結果と突き合わせて確かめた | .claude/hooks/guard-push.sh, create-new.sh, tests/, README.md |
+| 2027-01-02 | 全コードのレビューで見つかった8件。確認なしで実行される `scripts/dashboard.sh` を、ループの中で書き換えられた。hook は、`git push>log` のようにリダイレクトを付けた書き方と、`git reset --har` のような省略形を見逃し、`git checkout <ファイル>` の後では main へのコミットも通していた。コマンド表の1つの欄に2つ書いても、再確認は1つ目しか実行しなかった。展開先で先に `git add` してあったファイルが、知らせのないまま初回コミットに入った。`gui.html` では、別のプロジェクトを開いても前の実行結果が残り、途中で止まった Codex の実行が別の要件のものとして並ぶことがあった | `scripts/dashboard.sh` を、書き換えから守るファイルの全ての一覧に足した（`.claude/settings.json` は、確認を出す編集が1つ増えただけで、許可範囲は広げていない）。hook は、リダイレクトを除いてから調べ、省略形も見分け、main へのコミットかどうかは、同じ呼び出しの中でブランチが本当に変わるかを Git に聞いて決める。再確認は、欄の中のコマンドを書いた順に全て実行する（かっこの中は補足とみなし、実行しない）。先に `git add` したファイルがあれば、初回コミットをせずに知らせる。`gui.html` は、記録や設定の無いプロジェクトでは表示を空にし、どの要件の実行かは、進み具合の記録があればそれで決める。どれも `tests/` で確かめる | .claude/hooks/guard-push.sh, .claude/settings.json, .codex/config.toml, scripts/, create-new.sh, gui.html, CLAUDE.md, AGENTS.md, docs/harness-loop.md, tests/, README.md |
 | 2027-01-02 | 要件が増えると、何がいくつ残り、どれから作るのかを、ファイルを1つずつ開かないと見渡せなかった。作る順番を書く場所も無く、要件は毎回パスで指定していた。1件終わるたびに止まるので、まとめて任せることもできなかった | 要件ファイルに「優先順位」と「見積」の行を足し、作る順に見渡して、並べ替えや見積の変更ができる「PBL」のタブを `gui.html` に追加した。変えると、その行を書き換える（`gui.html` がファイルに書くのは、この2行だけ）。要件を指定せずに始めると一番上の要件になり、無人モードでは `--all` と `--count` で続けて進められる。次の要件は、前の要件の変更の上に積むか、要件ごとに main から作るか（`--no-stack`）を選べる。並べ替えや書きかけの要件でループが止まらないよう、`requirements/` の中は未コミットでもよいことにし、この2行を合否の基準から外した。`.claude/settings.json` の許可範囲は変えていない | gui.html, scripts/, .claude/commands/dev-loop.md, .agents/skills/dev-loop/, docs/harness-loop.md, docs/claude-code-harness-guide.pptx, CLAUDE.md, requirements/, create-new.sh, tests/, README.md |
 | 2027-01-01 | ループを動かしている間、どの工程まで進み、何回やり直し、何が残っているかが、流れる文章を読むまで分からなかった。承認や返事を待って止まっていることにも気づきにくかった | 担当の開始と終了を hook で記録し、工程ごとの回数・時間・状況、残りの条件と指摘、要件の一覧を1つの画面にまとめるダッシュボードを追加した。同じ記録は `gui.html` の「プロジェクト」のタブでも見られる。AI が自分で書く経過には頼らない。hook は記録するだけで、許可範囲は変えていない。Codex では、最初に承認する hook が1つから5つに増えた（操作は `t` を1回押すだけで変わらない） | scripts/dashboard.sh, .claude/hooks/record-progress.sh, .claude/settings.json, .codex/hooks.json, scripts/run-loop.sh, create-new.sh, make-zip.sh, gui.html, docs/claude-code-harness-guide.pptx, tests/, README.md |
 | 2026-12-31 | GUI は文字と枠が中心で、取っつきにくかった。手順や担当の違い、結果の良し悪しも、文章を読むまで分かりにくかった | タブ・見出し・ボタン・状態にアイコンを付け、手順・担当・結果をロボットと人のイラストで示した。要件の形はカードから選び、フォームは4つの問いに分けた（制約は、やらないことの次へ移した。生成するファイルの並びは同じ）。絵は `gui.html` の中で描き、外部のファイルや通信は使わない。絵の書き間違いと、使う名前の間違いを `tests/` で確かめる | gui.html, tests/, README.md |

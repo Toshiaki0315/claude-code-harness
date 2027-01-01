@@ -33,9 +33,9 @@
 #             （--all と --count では、止まった要件のもの。全て成功なら 0）
 set -eu
 
-# 合否の基準と権限を決めるファイル。ループの中では書き換えさせない。
+# 合否の基準と権限を決めるファイルと、確認なしで動くスクリプト。ループの中では書き換えさせない。
 GUARDED="requirements CLAUDE.md AGENTS.md .claude .codex .agents
-docs/harness-loop.md scripts/run-loop.sh scripts/harness-check.sh"
+docs/harness-loop.md scripts/run-loop.sh scripts/dashboard.sh scripts/harness-check.sh"
 
 usage() { # [what is wrong]
   if [ -n "${1:-}" ]; then echo "エラー: $1" >&2; fi

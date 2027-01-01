@@ -90,8 +90,18 @@ m "only a branch"               'git switch -qc harness/x'                      
 m "requirement rewritten"       "$DONE; echo >> $REQ; git commit -qam y"         "要件ファイルが書き換わっています"
 m "rules rewritten"             "$DONE; echo >> CLAUDE.md; git commit -qam y"    "  CLAUDE.md"
 m "permissions rewritten"       "$DONE; echo >> .codex/config.toml; git commit -qam y" "  .codex/config.toml"
+m "the next start rewritten"    "$DONE; echo >> scripts/dashboard.sh; git commit -qam y" "  scripts/dashboard.sh"
 m "no review took place"        "$DONE" "担当が一度も動いていません: reviewer" no-reviewer.json
 BROKEN="test"; m "tests fail"     "$DONE" "NG: cargo test --locked（終了コード 1）"; BROKEN=""
+# Every command of a cell is run again, also behind a label. In parentheses it is a note, and other columns and tables say other things.
+sed -i.bak 's/^| テスト .*/| テスト | 単体: `cargo test`、画面: `cargo e2e`（直すときは `cargo fix`） | 手で試すなら `cargo dev` |/' CLAUDE.md
+printf '\n| 種類 | 場所 |\n|---|---|\n| テスト | 単体は `tests/unit/` に置く |\n' >> CLAUDE.md
+k() { # the command that fails, expected exit, expected lines
+  out=$(PATH="$T/bin:$PATH" BROKEN=$1 scripts/harness-check.sh 2>&1); rc=$?
+  if [ $rc -eq "$2" ] && [ "$(grep -v -e '^==' -e locked <<<"$out")" = "$3" ]; then pass=$((pass+1)); else bad "commands in one cell, failing: $1 (exit $rc)"; echo "$out"; fi; }
+k nothing 0 $'OK: cargo test\nOK: cargo e2e\n省略（かっこの中）: cargo fix'
+k e2e     1 $'OK: cargo test\nNG: cargo e2e（終了コード 1）\n省略（かっこの中）: cargo fix'
+k "test"  1 $'NG: cargo test（終了コード 1）\nOK: cargo e2e\n省略（かっこの中）: cargo fix'; reset
 # A branch from an earlier run: its old commits are not what this run has done.
 git switch -qc harness/x; echo 1 > src/old.rs; git add -A; git commit -qm old; git switch -q main
 m "nothing new on an old branch" 'git switch -q harness/x' "コミットされた変更がありません"

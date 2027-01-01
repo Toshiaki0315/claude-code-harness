@@ -6,6 +6,7 @@
 #
 # - run-loop.sh が、開発ループの「成功」という報告を確かめるために使う。手で実行してもよい。
 # - 実行するのは、用途の欄が「ビルド」の行と、「テスト」「lint」「型検査」を含む行。
+#   1つの欄に2つ以上あれば、書いた順に全て実行する。かっこの中にあるものは、補足とみなして実行しない。
 #   「なし」の行と、{{...}} が残っている行は飛ばす。
 set -u
 
@@ -34,15 +35,30 @@ run_command() {
   fi
 }
 
-# One command per line, from rows such as: | テスト | `npm test` |
-COMMANDS=$(LC_ALL=C sed -nE \
-  's/^\| *(ビルド|[^|]*(テスト|lint|型検査)[^|]*) *\| *`([^`]+)`.*$/\3/p' CLAUDE.md)
+# One command per line, from rows such as: | テスト | 単体: `npm test`、画面: `npm run e2e` |
+# Under any other heading than コマンド, the column has to begin with a command: a row about where the
+# tests are may name a folder in the same way. A command in parentheses gets a "#" in front.
+COMMANDS=$(LC_ALL=C awk '
+  !/^\|/ { listed = 0 }
+  /^\|[^|]*\| *コマンド *\|/ { listed = 1 }
+  /^\| *(ビルド *|[^|]*(テスト|lint|型検査)[^|]*)\|/ {
+    sub(/^\|[^|]*\| */, "")
+    if (!listed && !/^`/) next
+    count = split($0, part, "`")
+    depth = 0
+    for (i = 1; i + 1 < count && part[i] !~ /\|/; i += 2) {
+      depth += gsub(/\(|（/, "", part[i]) - gsub(/\)|）/, "", part[i])
+      if (depth < 0) depth = 0
+      print (depth ? "#" : "") part[i + 1]
+    }
+  }' CLAUDE.md)
 
 RAN=0
 FAILED=0
 while IFS= read -r cmd; do
   case "$cmd" in
     ""|なし) continue ;;
+    "#"*) echo "省略（かっこの中）: ${cmd#?}"; continue ;;
     *"{{"*) echo "省略（未記入）: $cmd"; continue ;;
   esac
   RAN=$((RAN + 1))

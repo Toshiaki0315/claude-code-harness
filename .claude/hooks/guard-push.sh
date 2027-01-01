@@ -24,12 +24,12 @@ HOOK_INPUT="$input" python3 -I - "$@" 2>/dev/null <<'PY'
 import json, os, re, shlex, subprocess, sys
 
 if sys.version_info < (3, 8):
-    sys.exit(3)  # shlex cannot split on operators properly before 3.8
+    sys.exit(3)  # not tested with older versions
 
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 WRAPPERS = {"command", "builtin", "exec", "env", "sudo", "nohup", "nice", "time",
             "timeout", "uv", "xargs", "find"}
-KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "time"}
+KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{"}
 GIT_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace",
                        "--exec-path", "--config-env"}
 READ_ONLY_AGENTS = {"reviewer", "requirements-verifier"}
@@ -41,57 +41,167 @@ GIT_QUERIES = {"status", "diff", "log", "show", "blame", "grep", "ls-files", "ls
 PROTECTED = {"main", "master"}
 CODEX = "--codex" in sys.argv[1:]
 SECRET = re.compile(r"(^|[/<>=@:])\.env(\.(?!(example|sample|template)$)[^/]*|[*?][^/]*)?$|(^|/)\.ssh(/|$)")
-SEPARATORS = set(";&|()`\n")
-HEREDOC = re.compile(
-    r"([^\n]*)(?<!<)<<(?!<)-?[ \t]*(['\"]?)(\w+)\2([^\n]*)\n(.*?)(?:\n[ \t]*\3(?=\W|$)|\Z)", re.S)
+# How the shell reads a command line.
+PLAIN = re.compile(r"""#|[^ \t\r\n;&|()<>$`'"\\#]+""")
+COMMENT = re.compile(r"#[^\n]*")
+REDIRECTION = re.compile(r"(?:<<<|<<-?|&>>?[|!]?|<[>&]?|>>?[|!&]?)(?!\()")
+DELIMITER = re.compile(r"""[ \t]*((?:\\.|'[^']*'|"[^"]*"|[^\s;&|()<>`'"\\])+)""", re.S)
+SINGLE = re.compile(r"'([^']*)'")
+ANSI_C = re.compile(r"\$'((?:\\.|[^'\\])*)'", re.S)
+ESCAPES = {"n": "\n", "t": "\t"}
+BACKTICKS = re.compile(r"`((?:\\.|[^`\\])*)`", re.S)
+FEEDS_SHELL = re.compile(r"(^|[\s;&|(/])(%s)\b" % "|".join(SHELLS))
 
 
-def substitutions(text):
-    """Yield the bodies of $(...) and `...`, which run even inside double quotes."""
-    i, in_double = 0, False
-    while i < len(text):
-        c = text[i]
+def expansion(text, at, quoted=False):
+    """Read the $ or ` at this place. Yield what runs in there; return what stands for it, and its end."""
+    if text.startswith("$(", at):
+        yield "("
+        at = yield from commands(text, at + 2, ")", sums=text.startswith("$((", at))
+        yield ")"
+    elif text.startswith("${", at):
+        at = (yield from string(text, at + 2, "}", quoted))[1]
+    elif text[at] == "`":
+        m = BACKTICKS.match(text, at)
+        yield "("
+        yield from commands(re.sub(r'\\([`$\\"])' if quoted else r"\\([`$\\])", r"\1", m.group(1)))
+        yield ")"
+        at = m.end()
+    else:
+        return "$", at + 1
+    return "$...", at
+
+
+def string(text, at, end, quoted=True):
+    """Read up to end: in double quotes, in ${...}, or all of a heredoc. Yield and return as above."""
+    out = ""
+    while text[at:at + 1] != end:
+        c, piece = text[at], text[at]
         if c == "\\":
-            i += 1
-        elif c == '"':
-            in_double = not in_double
-        elif c == "'" and not in_double:
-            i = text.find("'", i + 1)
-            if i < 0:
-                return
-        elif c == "`":
-            end = text.find("`", i + 1)
-            if end < 0:
-                return
-            yield text[i + 1:end]
-            i = end
-        elif text.startswith("$(", i):
-            depth, end = 1, i + 2
-            while end < len(text) and depth:
-                depth += {"(": 1, ")": -1}.get(text[end], 0)
-                end += 1
-            yield text[i + 2:end - 1]
-            i = end - 1
-        i += 1
+            piece, at = text[at:at + 2], at + 2
+            if piece[1:] in ("$", "`", "\\", "\n", end):
+                piece = piece[1:].strip("\n")
+        elif c in "$`":
+            piece, at = yield from expansion(text, at, quoted)
+        elif c == '"' and end == "}":
+            piece, at = yield from string(text, at + 1, '"')
+        elif c == "'" and not quoted:
+            at = SINGLE.match(text, at).end()
+        else:
+            at += 1
+        out += piece
+    return out, at + len(end)
+
+
+def bodies(text, at, heredocs, end):
+    """Read the heredocs that begin with this line. One that feeds a shell is a script, the rest is text."""
+    line = re.split(r"(?<!\\)\n", text[:at - 1])[-1] if heredocs else ""
+    while heredocs:
+        sign, mark = heredocs.pop(0)
+        plain = "".join(shlex.split(mark))
+        m = re.compile(r"^%s%s(?:\r?\n|\Z%s)" % (r"\t*" if sign == "<<-" else "", re.escape(plain),
+                                                 r"|(?=[ \t]*\))" if end else ""), re.M).search(text, at)
+        body, at = text[at:m.start() if m else len(text)], m.end() if m else len(text)
+        if plain == mark:  # without quotes, $(...) and `...` run in there
+            body = (yield from string(body, 0, ""))[0]
+        if FEEDS_SHELL.search(line):
+            yield "("
+            yield from commands(body)
+            yield ")"
+    return at
+
+
+def commands(text, at=0, end="", heredocs=None, sums=False):
+    """Read commands the way the shell does, up to end, and return where that is. Yield what runs, in
+    that order: (words, files, joint) for a command, the files of its redirections and what follows it.
+    "(" and ")" stand around what runs in a shell of its own. sums: in ((...)), `<<` is no heredoc."""
+    heredocs = [] if heredocs is None else heredocs
+    words, files, strings, group, word = [], [], [], False, None
+    into, cases = words, 0  # where the next word belongs, and how many `case` are open
+    while True:
+        c, redirection = text[at:at + 1], REDIRECTION.match(text, at)
+        if word is not None and (not c or c in " \t\r\n;&|()<>"):
+            if not (redirection and re.match(r"(\d+|\{\w+\})$", word)):  # such as 2>
+                into.append(word)
+            word, into = None, words
+        if text.startswith("\\\n", at):  # the line goes on
+            at += 2
+        elif redirection:
+            sign, at = redirection.group(), redirection.end()
+            if sign in ("<<", "<<-"):
+                if not sums:
+                    m = DELIMITER.match(text, at)
+                    heredocs.append((sign, m.group(1)))
+                    at = m.end()
+            else:
+                if sign == "<<<":
+                    strings.append(sign)
+                into = strings if sign == "<<<" else files
+        elif not c or c in ";&|()\n":
+            joint = text[at:at + 2] if text[at:at + 2] in ("&&", "||") else c
+            if words or files or strings or group:
+                yield words + strings, files, joint
+            first = next((w for w in words if w not in KEYWORDS), "")
+            cases += (first == "case") - (first == "esac")
+            words, files, strings, group = [], [], [], c == "("
+            into = words
+            if c == end and not (c and cases > 0):  # in `case`, a ) stands behind each pattern
+                return at + len(end)
+            if not c:
+                raise ValueError("not closed")
+            at += len(joint)
+            if c == "(":
+                yield "("
+                at = yield from commands(text, at, ")", heredocs, sums or text[at:at + 1] == "(")
+                yield ")"
+            elif c == "\n":
+                at = yield from bodies(text, at, heredocs, end)
+        elif c in " \t\r":
+            at += 1
+        elif c == "#" and word is None:
+            at = COMMENT.match(text, at).end()
+        else:
+            if c == "\\":
+                piece, at = text[at + 1:at + 2], at + 2
+            elif c == "'":
+                m = SINGLE.match(text, at)
+                piece, at = m.group(1), m.end()
+            elif c == '"':
+                piece, at = yield from string(text, at + 1, '"')
+            elif text.startswith("$'", at):
+                m = ANSI_C.match(text, at)
+                piece = re.sub(r"(?s)\\(.)", lambda e: ESCAPES.get(e.group(1), e.group(1)), m.group(1))
+                at = m.end()
+            elif c in "$`":
+                piece, at = yield from expansion(text, at)
+            elif c in "<>":  # <(...) and >(...)
+                yield "("
+                at = yield from commands(text, at + 2, ")")
+                yield ")"
+                piece = "$..."
+            else:
+                m = PLAIN.match(text, at)
+                piece, at = m.group(), m.end()
+            word = (word or "") + piece
 
 
 def changes_git_state(sub, args):
     if sub in ("stash", "worktree"):
         return args[:1] not in (["list"], ["show"])
     if sub in ("branch", "tag"):
-        if any(re.match(r"-[dDmMcCfu]|--(delete|move|copy|force|set-upstream|unset|edit)", a)
-               for a in args):
+        # --delete, --move and so on. Git also takes the beginning of a long option.
+        if any(re.match(r"-[dDmMcCfu]|--(d|mo|cop|forc|se|u|e)", a) for a in args):
             return True
         return bool(args) and not any(a.startswith("-") for a in args)
     return sub in GIT_CHANGES
 
 
-def check_alias(value, depth):
+def check_alias(value, depth, options=(), args=()):
     if value.startswith("!"):
         return check(value[1:], depth + 1)
     if depth > 5:
         raise ValueError("nested too deeply")
-    return check_words(["git"] + shlex.split(value), depth + 1)
+    return check_words(["git", *options, *shlex.split(value), *args], depth + 1)
 
 
 def stored_alias(name):
@@ -101,22 +211,54 @@ def stored_alias(name):
                           stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
 
 
-# Where the commands of this call run: the folder, and the branch once one of them switches.
-here = {"dir": "", "branch": ""}
+# Where the commands of this call run: the folder, and the branch of a repository once one of them
+# switches. A switch that may fail is only hoped for: it counts as long as `&&` keeps the rest from
+# running without it. One that never runs, since something before it failed, goes unnoticed.
+# fresh: repositories that this call makes.
+here = {"dir": "", "branches": {}, "hoped": {}, "fresh": set()}
+
+
+def git(options, *args):
+    """What git answers here, or None if it fails or the folder is not there yet."""
+    if not os.path.isdir(here["dir"]):
+        return None
+    r = subprocess.run(["git", *options, *args], cwd=here["dir"], timeout=5, stdout=subprocess.PIPE,
+                       stderr=subprocess.DEVNULL, universal_newlines=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def destination(sub, args, options):
+    """Where `git switch` or `git checkout` leads: the branch ("" if it stays), and if that is sure."""
+    def ref(name):  # the full name, "" for a commit without one, None if there is no such commit
+        return git(options, "rev-parse", "-q", "--verify", "--symbolic-full-name", name)
+
+    for a, after in zip(args, args[1:] + [""]):
+        new = re.match(r"(-[a-zA-Z]*?[cCbB]|--(?:create|force-create|orphan)(?:=|$))(.*)", a, re.S)
+        if new:
+            name = new.group(2) or after
+            return name, bool(re.search("[CB]$|force", new.group(1))) or ref("refs/heads/" + name) is None
+    names = ["@{-1}" if a == "-" else a for a in args if a == "-" or not a.startswith("-")]
+    if len(names) < 2 and any(re.match(r"-[a-zA-Z]*d|--det", a) for a in args):
+        return "another", not names or ref(names[0]) is not None
+    if len(names) != 1 or "--" in args[:-1]:
+        return "", True  # only files change
+    if names[0] in PROTECTED:
+        return names[0], True
+    found = ref(names[0])
+    if found is None and sub == "checkout" and git(options, "ls-files", "--", names[0]):
+        return "", True  # a file, not a branch
+    if found and found.startswith("refs/heads/"):
+        return found[len("refs/heads/"):], True
+    return "another", found is not None and sub == "checkout"
 
 
 def commits_to_main(options):
     """Would `git commit` add to main or master? The very first commit has to, so it may."""
-    if here["branch"]:
-        return here["branch"] in PROTECTED
-    if not os.path.isdir(here["dir"]):
-        return False  # made by this very call, so there is no history yet
-
-    def git(*args):
-        return subprocess.run(["git", *options, *args], cwd=here["dir"], timeout=5, stdout=subprocess.PIPE,
-                              stderr=subprocess.DEVNULL, universal_newlines=True)
-    return (git("symbolic-ref", "--short", "-q", "HEAD").stdout.strip() in PROTECTED
-            and git("rev-parse", "-q", "--verify", "HEAD").returncode == 0)
+    where = (here["dir"], *options)
+    branch = (here["hoped"].get(where) or here["branches"].get(where)
+              or git(options, "symbolic-ref", "--short", "-q", "HEAD"))
+    return (branch in PROTECTED and where not in here["fresh"]
+            and git(options, "rev-parse", "-q", "--verify", "HEAD") is not None)
 
 
 def check_words(words, depth):
@@ -128,7 +270,7 @@ def check_words(words, depth):
         return "secret"
     name, rest = os.path.basename(words[0]), words[1:]
     if name in ("cd", "pushd") and rest:
-        here.update(dir=os.path.join(here["dir"], os.path.expanduser(rest[-1])), branch="")
+        here["dir"] = os.path.normpath(os.path.join(here["dir"], os.path.expanduser(rest[-1])))
     elif name == "git":
         options = []  # those that decide which repository is meant
         while rest and rest[0].startswith("-"):
@@ -144,17 +286,23 @@ def check_words(words, depth):
         sub, args = (rest[0], rest[1:]) if rest else ("", [])
         if sub == "push":
             return "push"
-        if sub == "reset" and "--hard" in args:
+        if sub == "reset" and any(re.match(r"--h(a|ar|ard)?$", a) for a in args):
             return "destructive"
-        if sub == "clean" and any(re.match(r"-[a-zA-Z]*f|--force$", a) for a in args):
+        if sub == "clean" and any(re.match(r"-[a-zA-Z]*f|--f(o|or|orc|orce)?$", a) for a in args):
             return "destructive"
         if READ_ONLY and changes_git_state(sub, args):
             return "readonly"
         if sub == "commit" and commits_to_main(options):
             return "main"
-        if sub in ("switch", "checkout", "init") and "--" not in args:
-            new = any(re.match(r"-[cCbB]|--(create|force-create|orphan)", a) for a in args)
-            here["branch"] = "another" if new else next((a for a in args if a in PROTECTED), "another")
+        where = (here["dir"], *options)
+        if sub in ("switch", "checkout"):
+            branch, sure = destination(sub, args, options)
+            if branch:
+                here["hoped"][where] = branch
+                if sure:
+                    here["branches"][where] = branch
+        elif sub == "init" and git(options, "rev-parse", "--show-prefix") != "":
+            here["fresh"].add(where)  # a new repository, not the top of an old one
         if sub == "config":
             for key, value in zip(args, args[1:]):
                 if key.lower().startswith("alias."):
@@ -162,7 +310,7 @@ def check_words(words, depth):
         elif sub not in GIT_CHANGES | GIT_QUERIES:
             alias = stored_alias(sub)
             if alias:
-                return check_alias(alias, depth)
+                return check_alias(alias, depth, options, args)
     elif name == "gh":
         verbs = [a for before, a in zip([""] + rest, rest) if not a.startswith("-") and before not in ("-R", "--repo")]
         if verbs[:1] == ["release"] or verbs[:1] == ["pr"] and verbs[1:2] in (["create"], ["new"], ["merge"]):
@@ -173,8 +321,8 @@ def check_words(words, depth):
                 return check(rest[i + 1], depth + 1)
     elif name == "eval":
         return check(" ".join(rest), depth + 1)
-    elif name in WRAPPERS:
-        # Wrapper options vary too much to parse: look at every later position.
+    elif name in WRAPPERS or name.startswith("$"):
+        # $SUDO and $(...) can be one, or nothing at all. Wrapper options vary too much to parse: look at every later position.
         for i, arg in enumerate(rest):
             if os.path.basename(arg) in SHELLS | {"git", "gh", "eval"}:
                 found = check_words(rest[i:], depth)
@@ -186,34 +334,22 @@ def check_words(words, depth):
 def check(text, depth=0):
     if depth > 5:
         raise ValueError("nested too deeply")
-    text = text.replace("\\\n", " ")
-    scripts = []
-
-    def drop_heredoc(m):
-        # A heredoc is plain text unless it is fed to a shell.
-        if re.search(r"(^|[\s;&|(/])(%s)\b" % "|".join(SHELLS), m.group(1) + m.group(4)):
-            scripts.append(m.group(5))
-        return m.group(1) + m.group(4) + "\n"
-
-    text = HEREDOC.sub(drop_heredoc, text).replace("<<<", " <<< ")
-    for body in scripts + list(substitutions(text)):
-        found = check(body, depth + 1)
+    outside = []
+    for step in commands(text):
+        if step == "(":
+            outside.append((here["dir"], dict(here["hoped"])))
+            continue
+        if step == ")":  # cd does not last, and a switch that was only hoped for does not count
+            here["dir"], here["hoped"] = outside.pop()
+            continue
+        words, files, joint = step
+        if CODEX and any(SECRET.search(f) for f in files):
+            return "secret"
+        found = check_words(words, depth)
         if found:
             return found
-
-    lexer = shlex.shlex(text, posix=True, punctuation_chars=";&|()`\n")
-    lexer.whitespace = " \t\r"
-    lexer.whitespace_split = True
-    lexer.commenters = ""
-    words = []
-    for token in list(lexer) + [";"]:
-        if token and set(token) <= SEPARATORS:
-            found = check_words(words, depth)
-            if found:
-                return found
-            words = []
-        else:
-            words.append(token)
+        if joint != "&&":
+            here["hoped"] = {}
     return None
 
 
@@ -239,6 +375,9 @@ case "$status" in
   *)
     status=0
     raw=$(printf '%s' "$input" | sed 's/\\\\*[nrt]/ /g')
+    # And once more without redirections, which can stand between the words: git 2>log push
+    raw="$raw
+$(printf '%s' "$raw" | sed -E 's/&?[0-9]*[<>]+[&|!]?[[:space:]]*[^[:space:];&|()<>"]+/ /g')"
     has() { printf '%s' "$raw" | grep -Eq -- "$1"; }
     read_only_agent() { has '"agent_type"[[:space:]]*:[[:space:]]*"(reviewer|requirements-verifier)"'; }
     on_main() {
@@ -251,7 +390,7 @@ case "$status" in
       status=10
     elif has '(^|[^[:alnum:]_.-])gh[[:space:]]+(pr[[:space:]]+(create|new|merge)|release)([^[:alnum:]_-]|$)'; then
       status=11
-    elif has 'git[[:space:]]+reset[[:space:]].*--hard|git[[:space:]]+clean[[:space:]].*-([a-zA-Z]*f|-force)'; then
+    elif has 'git[[:space:]]+reset[[:space:]].*--h(a|ar|ard)?([^[:alnum:]_-]|$)|git[[:space:]]+clean[[:space:]].*-([a-zA-Z]*f|-force)'; then
       status=12
     elif [ "${1:-}" = --codex ] && printf '%s' "$raw" | sed -E 's/\.env\.(example|sample|template)//g' |
          grep -Eq '(^|[[:space:]"/<>=@:])\.env([^[:alnum:]_-]|$)|/\.ssh(/|[^[:alnum:]_-]|$)'; then

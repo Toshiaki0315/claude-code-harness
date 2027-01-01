@@ -78,10 +78,17 @@ fresh "$W/d1"; cd "$W/d1"; git init -q -b trunk; ./create-new.sh >"$W/d1.out" 2>
 ok "empty repo reused" "[ \$(git branch --show-current) = trunk ] && [ \$(git rev-list --count HEAD) = 1 ] && grep -q trunk '$W/d1.out'"
 mkdir "$W/d2"; cd "$W/d2"; git init -q -b main; echo a > a; git add a; git commit -qm a; unzip -q "$ZIP"; ./create-new.sh >"$W/d2.out" 2>&1; rc=$?
 ok "repo with history not committed" "[ $rc -eq 0 ] && [ \$(git rev-list --count HEAD) = 1 ] && grep -q 既存の履歴 '$W/d2.out'"
+mkdir "$W/d6"; cd "$W/d6"; git init -q -b main; echo memo > メモ.txt; git add .; unzip -q "$ZIP"; ./create-new.sh >"$W/d6.out" 2>&1; rc=$?
+ok "a file that is staged already is not committed" "[ $rc -eq 0 ] && ! git rev-parse -q --verify HEAD >/dev/null 2>&1 && grep -qx '  メモ.txt' '$W/d6.out' && [ \"\$(git -c core.quotePath=false ls-files)\" = メモ.txt ] && [ -f docs/harness-readme.md ]"
 fresh "$W/d3"; cd "$W/d3"; GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null ./create-new.sh >"$W/d3.out" 2>&1; rc=$?
 ok "no identity" "[ $rc -eq 0 ] && grep -q user.name '$W/d3.out'"
-fresh "$W/d4"; cd "$W/d4"; ./create-new.sh --no-git >/dev/null 2>&1; ok "--no-git" "[ ! -e .git ] && [ -f docs/harness-readme.md ]"
-fresh "$W/d5"; cd "$W/d5"; ./create-new.sh --no-commit >/dev/null 2>&1; ok "--no-commit" "[ -e .git ] && ! git rev-parse -q --verify HEAD >/dev/null 2>&1"
+fresh "$W/d4"; cd "$W/d4"; ./create-new.sh --no-git >"$W/d4.out" 2>&1; ok "--no-git" "[ ! -e .git ] && [ -f docs/harness-readme.md ]"
+fresh "$W/d5"; cd "$W/d5"; ./create-new.sh --no-commit >"$W/d5.out" 2>&1; ok "--no-commit" "[ -e .git ] && ! git rev-parse -q --verify HEAD >/dev/null 2>&1"
+# The git commands shown as step 1 take the harness along, whatever kept the script from committing.
+for d in d2 d3 d4 d5 d6; do cd "$W/$d"; grep '^       git ' "$W/$d.out" | sh -e >/dev/null 2>&1; rc=$?
+  ok "the commands shown without a first commit: $d" "[ $rc -eq 0 ] && git ls-files --error-unmatch CLAUDE.md docs/harness-readme.md >/dev/null 2>&1 && [ -z \"\$(git status --porcelain)\" ]"; done
+cd "$W/d1"; echo >> CLAUDE.md; grep '^       git ' "$W/d1.out" | sh -e >/dev/null 2>&1; rc=$?
+ok "the command shown after the first commit" "[ $rc -eq 0 ] && [ \$(git rev-list --count HEAD) = 2 ] && [ -z \"\$(git status --porcelain)\" ]"
 
 
 ;;

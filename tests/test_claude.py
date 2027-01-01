@@ -92,7 +92,7 @@ def files():
         (d / f).parent.mkdir(parents=True, exist_ok=True); (d / f).write_text("A=1\n"); step(f == ".env.example", "Read", f)
     step(True, "Write", ".env.example", content="A=\nB=\n"); step(True, "Write", "apps/web/.env.sample", content="A=\n"); step(False, "Write", "apps/web/.env.stg", content="A=1\n")
     step(True, "Write", "src/b.ts", content="1\n"); step(True, "Write", "scripts/own.sh", content="1\n"); step(True, "Write", ".harness-logs/x.md", content="1\n")
-    guarded = ["requirements/example.md", "CLAUDE.md", "AGENTS.md", "docs/harness-loop.md", "scripts/run-loop.sh", "scripts/harness-check.sh", ".claude/settings.json", ".claude/hooks/guard-push.sh", ".codex/config.toml", ".agents/skills/dev-loop/SKILL.md"]
+    guarded = ["requirements/example.md", "CLAUDE.md", "AGENTS.md", "docs/harness-loop.md", "scripts/run-loop.sh", "scripts/dashboard.sh", "scripts/harness-check.sh", ".claude/settings.json", ".claude/hooks/guard-push.sh", ".codex/config.toml", ".agents/skills/dev-loop/SKILL.md"]
     for f in guarded:
         first = (d / f).read_text(encoding="utf-8").split("\n")[1 if f.endswith(".json") else 0]
         step(True, "Read", f); step(False, "Edit", f, old_string=first, new_string=first + "x")
