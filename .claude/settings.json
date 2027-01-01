@@ -45,6 +45,7 @@
       "Edit(/.agents/**)",
       "Edit(/docs/harness-loop.md)",
       "Edit(/scripts/run-loop.sh)",
+      "Edit(/scripts/dashboard.sh)",
       "Edit(/scripts/harness-check.sh)"
     ],
     "deny": [

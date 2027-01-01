@@ -54,6 +54,12 @@ def in_place_rust_all_defaults(b):
     d = harness(b / "tool"); rc, o, left = run(d, ["", "2", "", "", "", ""])
     return [rc == 0, not left, "技術スタック: Rust\n" in (d / "CLAUDE.md").read_text(), "要記入" in o, "（後で記入）" in o, clean(d), "標準ライブラリのみ" in setup(d)], o
 @case
+def repository_with_history(b):  # no commit by the script, so that step 1 has to show how
+    d = harness(b / "old"); git(d, "init", "-q", "-b", "main"); git(d, "commit", "-q", "--allow-empty", "-m", "x")
+    rc, o, left = run(d, ["", "1", "2", "", "タスクを管理するWebアプリ", "y"]); steps = [l for l in o.splitlines() if l.startswith("       git ")]
+    r = subprocess.run(["sh", "-e"], input="\n".join(steps), cwd=d, capture_output=True, text=True)
+    return [rc == 0, not left, "要記入" not in o, "コミットは不要" not in o, r.returncode == 0, git(d, "status", "--porcelain") == "", "CLAUDE.md" in git(d, "ls-files").split("\n")], o
+@case
 def same_as_flag(b):
     d = harness(b / "x/same"); run(d, ["", "2", "", "", "", ""]); e = harness(b / "y/same")
     subprocess.run(["./create-new.sh", "--type", "rust"], cwd=e, capture_output=True, stdin=subprocess.DEVNULL)

@@ -19,10 +19,11 @@ extends = ":workspace"
 ".git/config" = "read"
 # ハーネスの設定と hook。.codex と .agents は、:workspace が最初から保護している。
 ".claude" = "read"
-# 合否の基準を決めるファイル。
+# 合否の基準を決めるファイルと、確認なしで動くスクリプト。
 "requirements" = "read"
 "CLAUDE.md" = "read"
 "AGENTS.md" = "read"
 "docs/harness-loop.md" = "read"
 "scripts/run-loop.sh" = "read"
+"scripts/dashboard.sh" = "read"
 "scripts/harness-check.sh" = "read"

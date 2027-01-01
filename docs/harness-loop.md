@@ -134,7 +134,8 @@
 
 - 要件ファイル（`requirements/`）
 - `CLAUDE.md`、`AGENTS.md`、この手順書
-- `scripts/run-loop.sh`、`scripts/harness-check.sh`
+- `scripts/run-loop.sh`、`scripts/harness-check.sh`、
+  `scripts/dashboard.sh`（次の要件を選ぶときに、確認なしで実行される）
 - `.claude/`、`.codex/`、`.agents/`
 
 編集しようとすると、対話モードでは人間に確認が出て、無人モードでは拒否される。

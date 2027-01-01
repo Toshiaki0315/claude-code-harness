@@ -54,7 +54,7 @@
 - テストを削除・skip・期待値を緩めて「通す」ことをしない。
   テスト自体が誤っていると判断した場合は、変更せず理由を報告する。
 - 合否の基準を、開発ループの中で書き換えない（要件ファイル、`CLAUDE.md`、`AGENTS.md`、
-  `docs/harness-loop.md`、`scripts/run-loop.sh`、`scripts/harness-check.sh`）。
+  `docs/harness-loop.md`、`scripts/run-loop.sh`、`scripts/dashboard.sh`、`scripts/harness-check.sh`）。
   基準の側に問題があると判断した場合は、変更せず理由を報告する。
 - 要件に書かれていない機能追加・仕様変更を勝手にしない。
   必要だと判断したら、実装せず報告に「提案」として書く。

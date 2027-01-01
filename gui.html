@@ -2014,7 +2014,7 @@ function judge(perm, tool, target){
 
 /* 無人モード（run-loop.sh）で編集を禁止しているもの。run-loop.sh の GUARDED と同じ */
 var LOOP_GUARDED = ["requirements", "CLAUDE.md", "AGENTS.md", ".claude", ".codex", ".agents",
-                    "docs/harness-loop.md", "scripts/run-loop.sh", "scripts/harness-check.sh"];
+                    "docs/harness-loop.md", "scripts/run-loop.sh", "scripts/dashboard.sh", "scripts/harness-check.sh"];
 function loopPerm(perm){
   return {allow: perm.allow, ask: perm.ask, mode: "acceptEdits",
           deny: perm.deny.concat(LOOP_GUARDED.map(function(f){ return "Edit(./" + f + ")"; }))};
@@ -2085,7 +2085,7 @@ function findLeft(path, text){
   return out;
 }
 
-/* CLAUDE.md のコマンド表から、テストのコマンドを読む（scripts/harness-check.sh と同じ形） */
+/* CLAUDE.md のコマンド表から、テストのコマンドを1つ読む。ひな型の検証方法に入れる */
 function testCommand(text){
   var m = (text || "").match(/^\| *[^|\n]*テスト[^|\n]*\| *`([^`\n]+)`/m);
   return m && !/\{\{|^なし$/.test(m[1]) ? m[1] : "";
@@ -2325,7 +2325,8 @@ function describeProject(p, analyze){
   var notes = {}, here = p.head.indexOf("harness/") === 0 ? p.head.slice(8) : "", told = Object.create(null), runOf = {}, last = null;
   (p.events || []).forEach(function(e){
     var id = e.branch.indexOf("harness/") === 0 ? e.branch.slice(8) : ""; if (!validId(id)) return;
-    (told[id] = told[id] || []).push(e); last = {id: id, at: e.at}; if (e.run) runOf[e.run] = id;
+    (told[id] = told[id] || []).push(e); last = {id: id, at: e.at};
+    if (e.run && !runOf[e.run]) runOf[e.run] = id; /* 最初の1つは、run-loop.sh が書いた LoopStart */
   });
   p.logs.forEach(function(l){ if (l.kind === "note") notes[l.name.replace(/\.md$/, "")] = l; });
   view.reqs = p.reqs.map(function(q){
@@ -2339,8 +2340,8 @@ function describeProject(p, analyze){
 
   view.runs = groupRuns(p.logs).filter(function(r){ return r.claude !== undefined || r.codex !== undefined || r.report !== undefined; }).map(function(run, i){
     var r = (analyze || analyzeRun)(run), start = runTime(run.run);
-    /* 報告が無いまま止まった記録には、要件の名前が残らない。その間に書かれた経過か、今のブランチから推し量る */
-    var id = findId([r.report, run.codex || ""].join("\n"), ids) || runOf[run.run] || Object.keys(notes).filter(function(k){
+    /* 進み具合の記録が無ければ、報告の中の名前から推し量る。報告も無いまま止まっていれば、その間に書かれた経過か、今のブランチから */
+    var id = runOf[run.run] || findId([r.report, run.codex || ""].join("\n"), ids) || Object.keys(notes).filter(function(k){
       return notes[k].modified >= start && (r.running || notes[k].modified <= run.modified);
     })[0] || (i === 0 && r.running ? here : "");
     return {run: run.run, log: run, result: r, id: id, ai: run.codex !== undefined ? "Codex" : "Claude Code", start: start, end: run.modified,
@@ -3540,12 +3541,19 @@ function showProject(p){
     }), function(){ return ""; }));
   });
 
-  /* ほかのタブにも反映する。自分で選んだファイルを表示しているときは、置き換えない */
+  /* ほかのタブにも反映する。自分で選んだファイルを表示しているときは、置き換えない。
+     無ければ空にする。残しておくと、前に開いていたプロジェクトのものが、このプロジェクトのものに見える */
   var texts = [".claude/settings.json", ".claude/settings.local.json"].map(function(f){ return p.data.files[f]; }).filter(Boolean);
-  if (texts.length && !settings.own && JSON.stringify(texts) !== JSON.stringify(settings.texts)) takeSettings(texts, "「" + p.name + "」の設定", false);
+  if (!settings.own && JSON.stringify(texts) !== JSON.stringify(settings.texts)){
+    if (texts.length) takeSettings(texts, "「" + p.name + "」の設定", false);
+    else {
+      settings = {texts: [], perm: null, own: false}; showJudge(); generatePerm();
+      say("setMsg", "「" + p.name + "」には、.claude/settings.json がありません。", true);
+    }
+  }
   if (!ownLogs){
     say("logMsg", v.runs.length ? "" : "「" + p.name + "」には、無人モードの記録がまだありません。", true);
-    if (v.runs.length) takeLogs(p.data.logs, false);
+    takeLogs(v.runs.length ? p.data.logs : [], false);
   }
   showPlaced(); showPbl(); tick(true);
 }

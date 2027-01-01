@@ -237,6 +237,9 @@ same("the real file, as one word for a shell", ["a.md", "検索 it's; rm -rf x.m
 v = board(lines(...turn(500, { branch: "harness/away" }, [I, 9]), ...turn(300, { branch: "harness/x;rm" }, [I, 9]), ...turn(200, { branch: "harness/dropped" }, [I, 9]), ...turn(100, { branch: "main" }, [I, 9]), ...turn(400, {}, [I, 9])), { branches: { main: 1, "harness/a": 1, "harness/away": 1, "harness/x;rm": 1 }, limit: 7 });
 same("which requirements are shown", [v.board, v.away.map(x => x.id), v.reqs.filter(x => x.loop).map(x => x.id)], [{ last: "a", limit: 7 }, ["away"], ["a"]]);
 v = board(lines(...turn(300, { run: "20261231-100000" }, [I, 9])), { logs: [log("run-20261231-100000.json", claude({ is_error: true, result: "x" }), T0)] }); same("the record knows the requirement of a run", [v.runs[0].id, v.live], ["a", null]);
+const RUN = { run: "20261231-100000", branch: "harness/b" }, listing = codex({ type: "item.completed", item: { type: "command_execution", command: "ls requirements", exit_code: 0, aggregated_output: "requirements/a.md\nrequirements/b.md\n" } }, { type: "turn.failed", error: { message: "You've hit your usage limit." } });
+v = board(lines(at(300, "LoopStart", RUN), at(290, "PermissionRequest", { ...RUN, branch: "harness/a", what: "Bash: npm x" }), at(100, "LoopEnd", { ...RUN, code: 1 })), { logs: [log("run-20261231-100000.jsonl", listing, T0)] }); same("and counts more than a name that the run has come across", v.runs.map(r => r.id), ["b"]);
+same("without the record, the name has to do", see({ logs: [log("run-20261231-100000.jsonl", listing, T0)] }).runs.map(r => r.id), ["a"]);
 same("one that runs is shown once, and an old one not at all", [lines(...turn(300, { run: "20261231-100000" }, [I, 0])), lines(...turn(300, {}, [I, 9])), []].map(e => { const x = board(e, { logs: [log("run-20261231-100000.json", "", T0)] }); return [!!x.live, !!x.board]; }), [[false, true], [false, true], [true, false]]);
 v = board(lines(...turn(300, {}, [I, 0])), { logs: [log("b.md", NOTE, Date.now())], head: "harness/b", branches: { main: 1, "harness/a": 1, "harness/b": 1 } }); same("a newer one without a record", [v.live.id, v.board.last], ["b", "a"]);
 same("without a record", [see({}).board, see({}).records, see({ files: { ".claude/settings.json": file(".claude/settings.json") } }).records], [null, false, true]);
@@ -277,6 +280,16 @@ ok("broken settings are not replaced", g.mergeRules("{", rules("allow Read(a)"))
 const c = g.codexRules(rules("allow Bash(npx eslint:*)", "ask Bash(npm ci)", "deny Bash(terraform apply:*)", "allow Read(x)", "allow Bash(a | b)"));
 same("rules for Codex", c.text.trim().split("\n"), ['prefix_rule(pattern = ["npx", "eslint"], decision = "allow")', 'prefix_rule(pattern = ["npm", "ci"], decision = "prompt")', 'prefix_rule(pattern = ["terraform", "apply"], decision = "forbidden")']);
 same("not for Codex", c.skipped, ["Read(x)", "Bash(a | b)"]); ok("what allow means there", c.notes[0].includes("サンドボックスの外"));
+
+// Opening a project: what the other tabs show comes from it, or nothing does. What somebody has chosen there stays.
+function opened(view, files, before) {
+  const got = [], page = vm.createContext({ settings: { texts: ["old"], own: false }, ownLogs: false, ...before, takeLogs: (l, own) => got.push(["logs", l, own]), takeSettings: (t, from, own) => got.push(["settings", t, own]), byId: () => ({ lastChild: {} }), timeText: () => "" });
+  for (const f of ["say", "redraw", "showBoard", "showJudge", "generatePerm", "showPlaced", "showPbl", "tick"]) page[f] = () => {};
+  vm.runInContext(body("showProject"), page); page.showProject({ name: "b", view: { reqs: [], away: [], ...view }, data: { head: "main", files, logs: ["log"] } }); return [got, page.settings.texts];
+}
+same("a project with a run and settings", opened({ runs: [1] }, { ".claude/settings.json": "{}" }), [[["settings", ["{}"], false], ["logs", ["log"], false]], ["old"]]);
+same("one without them", opened({ runs: [] }, {}), [[["logs", [], false]], []]);
+same("files that somebody has chosen", opened({ runs: [1] }, { ".claude/settings.json": "{}" }, { settings: { texts: ["mine"], own: true }, ownLogs: true }), [[], ["mine"]]);
 
 // After a change the keys stay where they were. At the end of the list they go to the arrow back, never to the estimate: the next key would change it.
 const keys = vm.createContext({ pbl: {} }); vm.runInContext(body("keepFocus"), keys);

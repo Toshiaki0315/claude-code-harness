@@ -67,6 +67,8 @@ if tomllib:
     ok("config: protected paths", p["filesystem"][":workspace_roots"] == {".git": "write", ".git/hooks": "read", ".git/config": "read", **{g: "read" for g in guarded - {".codex", ".agents"}}}, guarded)
     loop = re.search(r'^GUARDED="(.*?)"', read(d / "scripts/run-loop.sh"), re.S | re.M).group(1).split()
     ok("run-loop.sh: the same protected paths", set(loop) == guarded, set(loop) ^ guarded)
+    scripts = {f"scripts/{p.name}" for p in (d / "scripts").glob("*.sh")}  # each of them runs without being asked about
+    ok("every script of the harness is protected", len(scripts) > 2 and scripts <= guarded, scripts - guarded)
 
 ok("requirements-verifier: runs the checks itself", "必ず自分で実行する" in read(d / ".codex/agents/requirements-verifier.toml"))
 for name in ("dev-loop", "verify-only"):

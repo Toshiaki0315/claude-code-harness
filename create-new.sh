@@ -977,6 +977,7 @@ ${ASK_EXTRA}      "Bash(git merge:*)",
       "Edit(/.agents/**)",
       "Edit(/docs/harness-loop.md)",
       "Edit(/scripts/run-loop.sh)",
+      "Edit(/scripts/dashboard.sh)",
       "Edit(/scripts/harness-check.sh)"
     ],
     "deny": [
@@ -1183,6 +1184,7 @@ stage_for_commit() {
 }
 
 GIT_NOTE="git init はしていません（--no-git）"
+COMMITTED=0
 if [ "$DO_GIT" -eq 1 ]; then
   if ! command -v git >/dev/null 2>&1; then
     echo "警告: git が見つからないため git init をスキップしました" >&2
@@ -1205,12 +1207,19 @@ if [ "$DO_GIT" -eq 1 ]; then
       echo "警告: 既にコミットのあるリポジトリのため、自動ではコミットしませんでした" >&2
       echo "  内容を確認してからコミットしてください（git status で確認できます）" >&2
       GIT_NOTE="${GIT_DONE}（既存の履歴があるためコミットはしていません）"
+    elif STAGED=$(git -c core.quotePath=false ls-files) && [ -n "$STAGED" ]; then
+      # git commit would take them along, and the user has not said that they belong in there.
+      echo "警告: 先に git add したファイルがあるため、自動ではコミットしませんでした:" >&2
+      printf '%s\n' "$STAGED" | sed -e 's/^/  /' -e 10q >&2
+      echo "  含めるかどうかを決めてから、「次にやること」の 1 の手順でコミットしてください" >&2
+      GIT_NOTE="${GIT_DONE}（先に git add したファイルがあるためコミットはしていません）"
     elif [ -z "$(git config user.name || true)" ] || [ -z "$(git config user.email || true)" ]; then
       echo "警告: git の user.name / user.email が未設定のため初回コミットをスキップしました" >&2
-      echo "  git config --global user.name \"名前\" / user.email \"メール\" を設定後、" >&2
-      echo "  cd \"$DEST\" && git add -A && git commit -m \"初期構成\" でコミットできます" >&2
+      echo "  git config --global user.name \"名前\" / user.email \"メール\" を設定してから、" >&2
+      echo "  「次にやること」の 1 の手順でコミットしてください" >&2
       GIT_NOTE="${GIT_DONE}（user.name/email 未設定のため初回コミットはスキップ）"
     elif stage_for_commit && git commit -q -m "ハーネス一式入りの初期構成を作成"; then
+      COMMITTED=1
       GIT_NOTE="${GIT_DONE}＋初回コミット済み（ブランチ: ${BRANCH}、プッシュはしていません）"
       LEFTOVER=$(git status --porcelain)
       if [ -n "$LEFTOVER" ]; then
@@ -1285,13 +1294,30 @@ echo "次にやること:"
 if [ "$IN_PLACE" -eq 0 ]; then
   echo "  0. cd \"$DEST\""
 fi
+# Without the first commit, `git commit -am` would leave the harness out: git does not know its files yet.
+commit_harness_steps() {
+  echo "     ハーネスのファイルはまだコミットしていないので、git status で見てから、一緒に加える。"
+  git -C "$DEST" rev-parse --git-dir >/dev/null 2>&1 || echo "       git init -b main"
+  echo "       git status"
+  echo "       git add ."
+  echo "       git commit -m \"ハーネス一式を追加\""
+  echo "     加えないファイルは、先に .gitignore に書く（git add 済みなら git rm --cached <ファイル> で外す）。"
+}
 if [ -n "$TODO_LIST" ]; then
+  echo "  1. 上の要記入項目を埋めてコミットする（未コミットの変更が残っていると開発ループは止まる）。"
+  if [ "$COMMITTED" -eq 1 ]; then
+    echo "       git commit -am \"プロジェクトの概要を記入\""
+  else
+    commit_harness_steps
+  fi
   cat <<'EOF'
-  1. 上の要記入項目を埋めてコミットする（未コミットの変更が残っていると開発ループは止まる）。
-       git commit -am "プロジェクトの概要を記入"
      コマンドを変えたら .claude/settings.json の permissions.allow にも追加する
      （Codex のサンドボックスで動かないものは .codex/rules/harness.rules にも）。
 EOF
+elif [ "$COMMITTED" -eq 0 ]; then
+  echo "  1. $SETUP_REQ を確認し、必要なら直す（追加してよい依存など）。"
+  echo "     そのあとコミットする（未コミットの変更が残っていると開発ループは止まる）。"
+  commit_harness_steps
 else
   cat <<EOF
   1. $SETUP_REQ を確認し、必要なら直す（追加してよい依存など）。
