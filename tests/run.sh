@@ -5,8 +5,9 @@
 cd "$(dirname "$0")/.." || exit 1
 WORK=$(cd "$(mktemp -d)" && pwd -P); export WORK
 trap 'chmod -R u+rwX "$WORK"; rm -rf "$WORK"' EXIT
-# Personal git settings (signing, hooks, templates) must not influence the result.
-printf '[user]\n\tname = Test\n\temail = test@example.com\n' > "$WORK/gitconfig"
+# Personal git settings (signing, hooks, templates) must not influence the result. Nor may git tidy up
+# in the background after a commit: its lock file comes and goes while a test copies the folder.
+printf '[user]\n\tname = Test\n\temail = test@example.com\n[maintenance]\n\tauto = false\n' > "$WORK/gitconfig"
 export GIT_CONFIG_GLOBAL=$WORK/gitconfig GIT_CONFIG_SYSTEM=/dev/null
 # Inside Claude Code, "env" in .claude/settings.json keeps git from sending anything. The tests need
 # a starting point without that, as in a terminal: they send only to repositories in $WORK, and
