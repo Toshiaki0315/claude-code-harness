@@ -16,6 +16,7 @@
   /* タブごとの色。アイコンと見出しに使う */
   [data-tab=guide],[data-panel=guide],.green{--hue:110 231 168}
   [data-tab=project],[data-panel=project],.gold{--hue:255 209 102}
+  [data-tab=pbl],[data-panel=pbl]{--hue:190 226 110}
   [data-tab=how],[data-panel=how],.sky{--hue:140 194 255}
   [data-tab=req],[data-panel=req],.pink{--hue:255 157 176}
   [data-tab=result],[data-panel=result],.teal{--hue:95 217 204}
@@ -98,7 +99,7 @@
   input[type=text]:focus,input[type=date]:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none}
   select{appearance:none;padding-right:38px;background-repeat:no-repeat;background-size:6px 6px;background-position:right 20px center,right 14px center;
     background-image:linear-gradient(45deg,transparent 50%,var(--accent) 50%),linear-gradient(135deg,var(--accent) 50%,transparent 50%)}
-  input[type=checkbox]{width:20px;height:20px;flex:0 0 auto;margin:0;accent-color:var(--ok)}
+  input:is([type=checkbox],[type=radio]){width:20px;height:20px;flex:0 0 auto;margin:0;accent-color:var(--ok)}
   input[type=file]{width:100%;color:var(--muted);font:inherit;font-size:14px;padding:6px 0}
   input[type=file]::file-selector-button{margin-right:12px;padding:7px 16px;border:2px solid var(--line);border-radius:999px;
     background:var(--panel2);color:var(--accent);font-family:var(--round);font-weight:700;cursor:pointer}
@@ -252,6 +253,28 @@
   .counts{display:inline-grid;grid-template-columns:repeat(4,auto);gap:10px;font-variant-numeric:tabular-nums} .counts span{display:inline-flex;gap:4px;align-items:center;white-space:nowrap} .counts .ic{color:rgb(var(--hue))} .counts .none{opacity:.45}
   #viewReqs .wide table{min-width:940px} #viewReqs .wide :is(th,td){padding-left:12px;padding-right:12px} #viewReqs .wide th{white-space:nowrap} #viewReqs .wide .meter{width:76px;height:8px;margin-top:4px} #viewReqs .wide td:last-child{min-width:296px} #viewReqs [data-open]{white-space:nowrap} #viewReqs tr:has(.shown){background:rgb(140 194 255 / .1)}
 
+  /* PBL。左から、つまむ所、番号、内容、並べ替えのボタン */
+  .pbl{list-style:none;display:grid;gap:10px;margin:12px 0 0;padding:0}
+  .pbl .row{position:relative;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:4px 14px;align-items:start;background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:10px 16px}
+  .pbl.still .row{grid-template-columns:auto minmax(0,1fr) auto}
+  .pbl .first{border-color:rgb(var(--hue));background:rgb(var(--hue) / .09)} .pbl .fresh{border-color:var(--accent)} .pbl .dragging{opacity:.4}
+  .pbl h3{line-height:1.5;margin:0;overflow-wrap:anywhere} .pbl .aim{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:2px 0 0;color:var(--muted);font-size:14px}
+  .pbl .num{min-width:32px;width:auto;height:32px;padding:0 8px;border-radius:999px;font-variant-numeric:tabular-nums} .pbl .num.none{background:none;color:var(--muted);box-shadow:inset 0 0 0 2px var(--line)}
+  .pbl .tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px} .pbl .tags .small-text{margin-left:4px} .pbl .tags + .small-text{margin:6px 0 0}
+  .pbl .grip{color:var(--muted);cursor:grab;margin:0 -6px;padding:5px 2px;border-radius:8px;touch-action:none} .pbl .grip:hover{color:var(--text);background:var(--panel2)}
+  .pbl .moves{display:flex;gap:8px} .pbl .moves button{padding:6px 10px}
+  .pbl details summary{width:fit-content;margin-top:4px;font-size:13px;color:var(--accent)} .pbl .more h4{display:flex;align-items:center;gap:6px;margin:14px 0 2px;font-family:var(--round);font-size:14px} .pbl .more h4 .ic{color:rgb(var(--hue))}
+  .pbl .more{font-size:14px} .pbl .more ul{margin:0;padding-left:22px} .pbl .more p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere} .pbl .more li{overflow-wrap:anywhere}
+  /* 見積を選べる札。見えない選択欄を、札の上に重ねる */
+  .pill.menu{position:relative;padding-right:25px;color:var(--accent);background:var(--panel2);box-shadow:0 2px 0 var(--line)} .pill.menu:hover{border-color:var(--accent)} .pill.menu:has(:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+  .pill.menu::after{content:"";position:absolute;right:11px;top:calc(50% - 5px);width:6px;height:6px;border:solid currentcolor;border-width:0 2px 2px 0;transform:rotate(45deg)} .pill.menu select{position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0;cursor:pointer}
+  /* 移す先を示す線 */
+  .pbl .into::before,.pbl .past::after{content:"";position:absolute;left:0;right:0;height:4px;border-radius:2px;background:rgb(var(--hue))} .pbl .into::before{top:-9px} .pbl .past::after{bottom:-9px}
+  #pblRun .cmd{margin-top:4px} #pblRun label{margin-top:14px} #pblRun fieldset{display:grid;gap:8px;border:none;margin:16px 0 0;padding:0} #pblRun fieldset label{display:flex;gap:12px;margin:0;padding:10px 14px;border:2px solid var(--line);border-radius:14px;cursor:pointer;font-weight:400}
+  #pblRun legend{font-weight:700;font-size:14px;margin-bottom:6px;padding:0} #pblRun label:has(:checked){border-color:rgb(var(--hue));background:rgb(var(--hue) / .09)} .sizes{display:flex;flex-wrap:wrap;gap:6px} .sizes .pill{font-size:13px;padding:1px 11px} .sizes .zero{opacity:.45}
+  #pblSaid{position:sticky;bottom:14px;z-index:4} .said{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:14px;padding:11px 20px;border:2px solid var(--ok);border-radius:18px;background:var(--panel2);font-size:14px;box-shadow:0 6px 18px rgb(0 0 0 / .35)}
+  .said.warn{border-color:var(--warn)} .said span{flex:1 1 260px;overflow-wrap:anywhere}
+
   /* 次にすること・自分で確かめる条件 */
   .next{list-style:none;counter-reset:n;margin:8px 0;padding:0;display:grid;gap:10px}
   .next li{counter-increment:n;position:relative;background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:12px 18px 12px 56px;font-size:14px}
@@ -296,6 +319,7 @@
     .bubble::before{left:calc(50% - 8px);top:-10px;border-width:2px 0 0 2px}
     .verdict,.note,#stepDetail{gap:14px;padding:14px 16px} .verdict .pic,.note .pic,#stepDetail .pic{width:76px}
     .stages{gap:8px} .stages li{padding:10px;gap:2px 8px} .stages .pic{width:44px} .stages .big{font-size:26px} .halves > div{padding:14px 16px} .facts{gap:8px 22px} .facts dd{font-size:17px}
+    .pbl .row{grid-template-columns:auto auto minmax(0,1fr);gap:4px 10px;padding:10px 12px} .pbl .moves{grid-column:3;margin:6px 0} .pbl.still .row{grid-template-columns:auto minmax(0,1fr)} .pbl.still .moves{grid-column:2}
     .turn{grid-template-columns:44px 1fr 74px;font-size:13px} .whole{grid-template-columns:1fr auto} .whole .legend{grid-column:1 / 3}
     .intro .pic{display:none} .next li{padding:12px 14px 12px 50px} .next li::before{left:12px}
   }
@@ -315,6 +339,7 @@
 <nav class="tabs"><div role="tablist" aria-label="ページの内容">
   <button type="button" role="tab" data-tab="guide"><i data-ic="sprout"></i>はじめに</button>
   <button type="button" role="tab" data-tab="project"><i data-ic="folder"></i>プロジェクト</button>
+  <button type="button" role="tab" data-tab="pbl"><i data-ic="rank"></i>PBL</button>
   <button type="button" role="tab" data-tab="how"><i data-ic="loop"></i>仕組み</button>
   <button type="button" role="tab" data-tab="req"><i data-ic="pencil"></i>要件を作る</button>
   <button type="button" role="tab" data-tab="result"><i data-ic="board"></i>実行結果</button>
@@ -328,7 +353,7 @@
   <ol class="todo">
     <li><i data-pic="fill"></i><h3><b class="num">1</b> プロジェクトの説明を埋める</h3>
       <p><code>CLAUDE.md</code> と <code>README.md</code> に <code>{{...}}</code> が残っていれば、書き換えてコミットします。
-      未コミットの変更が残っていると、開発ループは始まりません。残っている場所は、プロジェクトを開くと一覧で出ます。</p>
+      <code>requirements/</code> の外に未コミットの変更が残っていると、開発ループは始まりません。埋める場所は、プロジェクトを開くと一覧で出ます。</p>
       <button type="button" class="secondary small" data-go="project"><i data-ic="folder"></i>プロジェクトを開く</button></li>
     <li><i data-pic="trust"></i><h3><b class="num">2</b> フォルダを信頼する</h3>
       <p>プロジェクトのフォルダで <code>claude</code>（または <code>codex</code>）を起動し、フォルダを信頼します。
@@ -345,19 +370,24 @@
       <p>作りたいものを1つに絞って書きます。機能の追加や不具合の修正などの形を選んで、書き始められます。
       書き忘れやあいまいな条件は、フォームが知らせます。</p>
       <button type="button" class="secondary small" data-go="req"><i data-ic="pencil"></i>要件を作る</button></li>
-    <li><i data-pic="loop"></i><h3><b class="num">2</b> 実行する</h3>
-      <p>要件ファイルを <code>requirements/</code> に置き、フォームの下に出るコマンドを実行します。
+    <li><i data-pic="order"></i><h3><b class="num">2</b> 順番を決める</h3>
+      <p>要件ファイルを <code>requirements/</code> に置くと、一覧（PBL）に並びます。要件がいくつもあるときは、上下に動かして順番を決めます。
+      エージェントは、一番上のものから実装します。</p>
+      <button type="button" class="secondary small" data-go="pbl"><i data-ic="rank"></i>PBL を見る</button></li>
+    <li><i data-pic="loop"></i><h3><b class="num">3</b> 実行する</h3>
+      <p><code>/dev-loop</code>（Codex では <code>$dev-loop</code>）で、一番上の要件を始めます。フォームの下に出るコマンドなら、要件を指定できます。
       プロジェクトを開いておくと、工程ごとの回数や残りが、自動で更新されます。
       ターミナルで見るなら、<code>scripts/dashboard.sh</code> です。</p></li>
-    <li><i data-pic="look"></i><h3><b class="num">3</b> 結果を確かめる</h3>
+    <li><i data-pic="look"></i><h3><b class="num">4</b> 結果を確かめる</h3>
       <p>無人モードの記録を読み、次にすることを、成功でも失敗でもコマンド付きで表示します。
       差分を自分の目で確かめてから、プッシュします。</p>
       <button type="button" class="secondary small" data-go="result"><i data-ic="board"></i>実行結果を見る</button></li>
   </ol>
 
   <h2><i data-ic="shield"></i>このページがしないこと</h2>
-  <div class="note"><i data-pic="safe"></i><div><strong>ファイルへの書き込みも、AI の起動も、外部への送信もしません。</strong>
-  プロジェクトを開いても、読み取るだけです。作った内容は、コピーかダウンロードをして、自分で対象のファイルへ置いてください。
+  <div class="note"><i data-pic="safe"></i><div><strong>AI の起動も、外部への送信もしません。プロジェクトを開いても、読み取るだけです。</strong>
+  ファイルに書くのは、「PBL」で順番か見積を変えたときの、要件ファイルの「優先順位」と「見積」の行だけです。書く前に、ブラウザが許可を求めます。
+  作った内容は、コピーかダウンロードをして、自分で対象のファイルへ置いてください。
   要件の下書きと、確かめた条件の印、前に開いたフォルダは、このブラウザの中にだけ残ります。
   くわしい説明は、ハーネスの README（<code>docs/harness-readme.md</code>）にあります。</div></div>
 </section>
@@ -398,6 +428,18 @@
     <div id="viewReqs"></div>
     <div id="viewRuns"></div>
   </div>
+</section>
+
+<section data-panel="pbl">
+  <h2><i data-ic="rank"></i>PBL（作るものの一覧）</h2>
+  <p class="lead">入力した要件を、作る順に並べて見渡せます。エージェントは、一番上から実装します。</p>
+  <div id="pblSums"></div>
+  <div id="pblMoving"></div>
+  <div id="pblTodo"></div>
+  <div id="pblSaid" role="status"></div>
+  <div id="pblDrafts"></div>
+  <div id="pblRun"></div>
+  <div id="pblEnded"></div>
 </section>
 
 <section data-panel="how">
@@ -450,16 +492,16 @@
     <tr><td><code>requirements/&lt;日付&gt;-setup.md</code></td><td>最初に実行する要件。ビルドとテストが動く最小構成を作る（<code>create-new.sh</code> が自動生成）</td></tr>
     <tr><td><code>docs/harness-loop.md</code></td><td>開発ループの手順書。終了条件・最大反復・失敗時の扱い</td></tr>
     <tr><td><code>.claude/agents/*.md</code></td><td>サブエージェント4種の定義（役割・使えるツール・モデル）</td></tr>
-    <tr><td><code>.claude/commands/dev-loop.md</code></td><td><code>/dev-loop &lt;要件ファイル&gt;</code> でループを開始するコマンド</td></tr>
+    <tr><td><code>.claude/commands/dev-loop.md</code></td><td><code>/dev-loop</code> でループを開始するコマンド。要件ファイルを付けなければ、一番上の要件を選ぶ</td></tr>
     <tr><td><code>.claude/commands/verify-only.md</code></td><td><code>/verify-only &lt;要件ファイル&gt;</code> で照合だけ実行するコマンド</td></tr>
     <tr><td><code>.claude/settings.json</code></td><td>権限設定。許可するコマンド／確認する操作／禁止する操作</td></tr>
     <tr><td><code>.claude/hooks/guard-push.sh</code></td><td><code>git push</code> 等を機械的にブロックする安全装置</td></tr>
     <tr><td><code>.claude/hooks/record-progress.sh</code></td><td>担当の開始と終了を記録する。操作は止めない。記録は、下のダッシュボードと、このページの「プロジェクト」が読む</td></tr>
     <tr><td><code>AGENTS.md</code>、<code>.codex/</code>、<code>.agents/skills/</code></td><td>Codex で使うための入口・権限・担当・<code>$dev-loop</code>。指示の本文は <code>CLAUDE.md</code> と <code>.claude/</code> を読む</td></tr>
-    <tr><td><code>scripts/run-loop.sh</code></td><td>無人実行（ヘッドレス）用スクリプト。ターン数・予算上限付き（<code>--codex</code> では上限なし）</td></tr>
-    <tr><td><code>scripts/dashboard.sh</code></td><td>工程ごとの回数・時間・状況と、残りの条件や指摘を、ターミナルの1つの画面に出す。ループを動かしている間に、別のターミナルで実行する</td></tr>
+    <tr><td><code>scripts/run-loop.sh</code></td><td>無人実行（ヘッドレス）用スクリプト。ターン数・予算上限付き（<code>--codex</code> では上限なし）。<code>--all</code> か <code>--count 3</code> を付けると、上から順に続けて実行する（<code>--no-stack</code> も付けると、積み上げずに、要件ごとに main から作る）</td></tr>
+    <tr><td><code>scripts/dashboard.sh</code></td><td>工程ごとの回数・時間・状況と、残りの条件や指摘を、ターミナルの1つの画面に出す。ループを動かしている間に、別のターミナルで実行する。<code>--next</code> を付けると、次に実装する要件のパスだけを出す（ループが、一番上の要件を選ぶのに使う）</td></tr>
     <tr><td><code>scripts/harness-check.sh</code></td><td><code>CLAUDE.md</code> のビルド・テスト・lint・型検査をまとめて実行する。無人実行の「成功」という報告を確かめるのに使う</td></tr>
-    <tr><td><code>gui.html</code></td><td>このページ。図解、プロジェクトの状態の表示、要件の作成・読み込み編集、無人モードの結果と次にすることの表示、権限の判定、ルール追記・改善履歴・権限ルールの生成</td></tr>
+    <tr><td><code>gui.html</code></td><td>このページ。図解、プロジェクトの状態の表示、要件の一覧（PBL）と並べ替え、要件の作成・読み込み編集、無人モードの結果と次にすることの表示、権限の判定、ルール追記・改善履歴・権限ルールの生成</td></tr>
   </table></div>
 
 </section>
@@ -469,6 +511,7 @@
   <p class="lead">フォームを埋めると要件ファイル（Markdown）が生成されます。
   コピーまたはダウンロードして <code>requirements/</code> に置き、
   <code>/dev-loop requirements/ファイル名.md</code> で実行してください（要件ファイルのコミットは不要です）。
+  置いた要件は、「PBL」に作る順で並びます。
   書きかけの内容は、このブラウザの中にだけ自動で保存します。下書きは、いくつでも残せます。</p>
 
   <div class="form" id="reqForm">
@@ -518,6 +561,22 @@
           <option value="実行中">実行中</option>
           <option value="完了">完了</option>
           <option value="保留">保留</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div>
+        <label><i data-ic="rank"></i>優先順位 <span class="hint">数字。小さいものから先に作る。空欄なら一番後ろ</span></label>
+        <input type="text" id="fRank" inputmode="numeric" placeholder="1">
+      </div>
+      <div>
+        <label><i data-ic="size"></i>見積 <span class="hint">作る大きさの目安</span></label>
+        <select id="fSize">
+          <option value="S">S（小さい）</option>
+          <option value="M">M（ふつう）</option>
+          <option value="L">L（大きい）</option>
+          <option value="?" selected>?（まだ分からない）</option>
         </select>
       </div>
     </div>
@@ -820,8 +879,8 @@
 
 <footer>
   Claude Code 開発ハーネス テンプレート付属GUI（単一HTML・外部依存なし）。
-  このページは説明・生成・状態と記録の表示のみで、AI の実行や実ファイルへの直接反映は行いません。
-  生成結果はコピー／ダウンロードして、対象ファイルへ自分で貼り付けてください。
+  このページは説明・生成・状態と記録の表示のためのもので、AI は実行しません。
+  ファイルに書くのは、「PBL」で順番か見積を変えたときの、要件ファイルの「優先順位」と「見積」の行だけです。生成結果はコピー／ダウンロードして、対象ファイルへ自分で貼り付けてください。
 </footer>
 
 <script>
@@ -882,7 +941,13 @@ var ICONS = {
   stop: '<path class="f" d="M8.300 3.500h7.400l4.800 4.800v7.400l-4.800 4.800H8.300l-4.800-4.800V8.300z"/><path d="M8 12h8"/>',
   chip: '<rect class="f" x="6" y="6" width="12" height="12" rx="2.500"/><path d="M9.500 3v3M14.500 3v3M9.500 18v3M14.500 18v3M3 9.500h3M3 14.500h3M18 9.500h3M18 14.500h3"/>',
   plug: '<path class="f" d="M7 8.500h10V12a5 5 0 0 1-10 0z"/><path d="M9.500 8.500v-5M14.500 8.500v-5M12 17v4"/>',
-  next: '<path d="M5 12h13M13 6.500l5.500 5.500-5.500 5.500"/>'
+  next: '<path d="M5 12h13M13 6.500l5.500 5.500-5.500 5.500"/>',
+  rank: '<path d="M4.500 6h15M4.500 12h10M4.500 18h5"/>',
+  size: '<path class="f" d="M3 8h18v8.500H3z"/><path d="M7.500 8v3M12 8v4.500M16.500 8v3"/>',
+  rise: '<path d="M12 19.500V5M5.800 11.200L12 5l6.200 6.200"/>',
+  fall: '<path d="M12 4.500V19M5.800 12.800L12 19l6.200-6.200"/>',
+  top: '<path d="M5 4.500h14M12 20V9M6.300 14.700L12 9l5.700 5.700"/>',
+  grip: dot(9, 6) + dot(15, 6) + dot(9, 12) + dot(15, 12) + dot(9, 18) + dot(15, 18)
 };
 function iconSvg(name){ return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + "</svg>"; }
 
@@ -1010,6 +1075,11 @@ var PICTURES = {
       block(2, 88, SKY, "term") + block(36, 88, GREEN, "flask") + block(14, 54, PINK, "check");
   }},
   write: {box: "0 0 130 130", draw: function(){ return move(6, 0, person({left: "hold", right: "hold", item: "pencil", extra: move(22, 88, ITEMS.paper, 1.150)})); }},
+  order: {box: "0 0 130 130", draw: function(){
+    function card(x, y, color, turn){ return move(x, y, box(-40, -14, 80, 28, 8, PAPER) + disc(-25, 0, 8.500, color) + line("M-9-5h36M-9 5h24", "#c7cfe2", 4), 0, turn); }
+    return shape("ellipse", {cx: 54, cy: 122, rx: 42, ry: 4, fill: "#000000", "fill-opacity": 0.25}) + card(54, 102, LILAC) + card(54, 69, SKY) + card(58, 30, GOLD, -7) +
+      line("M113 92V44M102 55l11-12 11 12", GREEN, 6) + twinkle(112, 18, 7);
+  }},
   loop: {box: "0 0 130 130", draw: function(){
     return line("M22 98A56 56 0 0 1 24 30M108 30a56 56 0 0 1 2 66", SKY, 6) + line("M10 34l15-5 4 15M122 92l-14 5-5-14", SKY, 6) + move(17, 14, robot({mood: "work", left: "out", right: "out"}), 0.800);
   }},
@@ -1102,7 +1172,7 @@ var steps = [
   {icon:"pencil", pic:"write", name:"要件を書く", who:"人間", cls:"pink",
    detail:"人間が要件ファイル（requirements/xxx.md）を書きます。目的・スコープ・非スコープ・受け入れ条件・制約を明記します。特に受け入れ条件は「達成した」と判定できる検証可能な形で書くのが重要です。「要件を作る」タブで生成できます。"},
   {icon:"compass", pic:"leader", name:"準備", who:"メイン（進行役）", cls:"gold",
-   detail:"要件を読み受け入れ条件をチェックリスト化。要件ファイル以外に未コミットの変更が無いか確認し、作業ブランチ harness/<要件ID> を作成して要件ファイルをコミット。変更前にテストを実行してベースライン（合格／失敗／未整備）を記録します。"},
+   detail:"要件を読み受け入れ条件をチェックリスト化。要件を指定されていなければ、優先順位が一番上のものを選びます。requirements/ の外に未コミットの変更が無いか確認し、作業ブランチ harness/<要件ID> を作成して要件ファイルをコミット。変更前にテストを実行してベースライン（合格／失敗／未整備）を記録します。"},
   {icon:"hammer", pic:"implementer", name:"実装", who:"implementer", cls:"orange",
    detail:"実装担当サブエージェントがスコープ内だけを実装します。テストを弱めること、要件に無い機能追加は禁止。仕様判断が必要な点は報告に挙げます。"},
   {icon:"flask", pic:"tester", name:"テスト", who:"tester", cls:"green",
@@ -1154,9 +1224,22 @@ var REQ_SECTIONS = {
 var BULLET_SECTIONS = {fScope:1, fNonScope:1, fConstraints:1, fDone:1, fQuestions:1, fRefs:1};
 var REQ_STATUS = ["未着手", "実行中", "完了", "保留"];
 
+/* 優先順位の数字（全角でもよい）。数字で始まらなければ null で、順位の付いたものより後になる */
+function rankOf(text){
+  var m = (text || "").normalize("NFKC").match(/^\s*(\d+(?:\.\d+)?)/);
+  return m ? Number(m[1]) : null;
+}
+/* 見積。ひな型の「S / M / L / ?」のまま選んでいないものと、知らない書き方は「?」にする */
+function sizeOf(text){
+  var m = (text || "").normalize("NFKC").toUpperCase().match(/^\s*([SML])(?![A-Z0-9]|\s*\/)/);
+  return m ? m[1] : "?";
+}
+
 function stripComments(text){
   return text.replace(/<!--[\s\S]*?-->/g, "").replace(/\n{3,}/g, "\n\n").trim();
 }
+/* コメントを空白にする。行の位置は変わらない */
+function blankComments(text){ return text.replace(/<!--[\s\S]*?-->/g, function(c){ return c.replace(/[^\r\n]/g, " "); }); }
 /* 折り返された行をつなぐ。英数字どうしの間だけ空白を入れる */
 function joinWrapped(a, b){
   return a + (/[\x21-\x7e]$/.test(a) && /^[\x21-\x7e]/.test(b) ? " " : "") + b;
@@ -1185,16 +1268,16 @@ function lostLines(before, after){
 }
 
 function readRequirement(md){
-  var data = {fields: {fTitle: "", fId: "", fDate: "", fStatus: "未着手"}, crits: [], preserved: ""};
+  var data = {fields: {fTitle: "", fId: "", fDate: "", fStatus: "未着手", fRank: "", fSize: "?"}, crits: [], preserved: ""};
   Object.keys(REQ_SECTIONS).forEach(function(k){ data.fields[REQ_SECTIONS[k]] = ""; });
-  var meta = {}, sections = [], current = null, unknown = [];
-  md.replace(/\r\n?/g, "\n").split("\n").forEach(function(line){
+  var meta = {}, sections = [], current = null, unknown = [], text = md.replace(/\r\n?/g, "\n"), bare = blankComments(text).split("\n");
+  text.split("\n").forEach(function(line, i){
     var h1 = line.match(/^#\s+(.*)$/), h2 = line.match(/^##\s+(.*)$/);
     if (h2){ current = {name: h2[1].trim(), body: []}; sections.push(current); }
     else if (h1 && !current) data.fields.fTitle = h1[1].trim().replace(/^要件[:：]\s*/, "");
     else if (current) current.body.push(line);
     else {
-      var m = line.match(/^[-*]\s*(ID|作成日|状態)[:：]\s*(.*)$/);
+      var m = bare[i].match(/^[-*]\s*(ID|作成日|状態|優先順位|見積)[:：]\s*(.*)$/);
       if (m) meta[m[1]] = m[2].trim();
     }
   });
@@ -1202,6 +1285,8 @@ function readRequirement(md){
   data.fields.fDate = ((meta["作成日"] || "").match(/\d{4}-\d{2}-\d{2}/) || [""])[0];
   var status = (meta["状態"] || "").split("/")[0].trim();
   if (REQ_STATUS.indexOf(status) >= 0) data.fields.fStatus = status;
+  if (meta["優先順位"] && meta["優先順位"] !== "未定") data.fields.fRank = meta["優先順位"];
+  data.fields.fSize = sizeOf(meta["見積"]);
 
   sections.forEach(function(sec){
     var body = sec.body.join("\n"), field = REQ_SECTIONS.hasOwnProperty(sec.name) ? REQ_SECTIONS[sec.name] : "", last = null;
@@ -1239,7 +1324,9 @@ function writeRequirement(data, today){
     "# 要件: " + (f("fTitle") || "（タイトル未記入）"), "",
     "- ID: " + (f("fId") || "（ID未記入）"),
     "- 作成日: " + (f("fDate") || today),
-    "- 状態: " + (f("fStatus") || "未着手"), "",
+    "- 状態: " + (f("fStatus") || "未着手"),
+    "- 優先順位: " + (f("fRank") || "未定"),
+    "- 見積: " + sizeOf(f("fSize")), "",
     "## 目的", "", f("fPurpose") || "（未記入）", "",
     "## 背景・現状", "", f("fBackground") || "（未記入）", "",
     "## やること（スコープ）", "", bullets(f("fScope"), "（未記入）"), "",
@@ -1274,7 +1361,7 @@ function checkRequirement(data){
   function ng(t, at){ out.push({level: "ng", text: t, at: at}); }
   function warn(t, at){ out.push({level: "warn", text: t, at: at}); }
   function f(name){ return (data.fields[name] || "").trim(); }
-  ["fTitle","fId","fPurpose","fBackground","fScope","fNonScope"].forEach(look);
+  ["fTitle","fId","fRank","fPurpose","fBackground","fScope","fNonScope"].forEach(look);
   data.crits.forEach(function(c, i){ look(i + ":0", c[0]); look(i + ":1", c[1]); });
   ["fConstraints","fDone","fQuestions","fRefs"].forEach(look);
   function look(at, text){
@@ -1288,6 +1375,7 @@ function checkRequirement(data){
   if (!f("fId")) ng("ID がありません。作業ブランチとファイルの名前に使います。", "fId");
   else if (!validId(f("fId"))) ng("ID がブランチ名に使えません。英数字で始め、英数字・ハイフン・アンダースコア・ドットだけにしてください。", "fId");
   else if (/[-_]$/.test(f("fId"))) ng("ID の最後に、短い英数字の名前を足してください（例: " + f("fId") + "pause）。", "fId");
+  if (f("fRank") && f("fRank") !== "未定" && rankOf(f("fRank")) === null && f("fRank").indexOf("{{") < 0) warn("優先順位は、1 のような数字で書いてください。今のままだと、一番後ろになります。", "fRank");
   if (!f("fPurpose")) warn("目的がありません。書いてあると、AI が迷ったときの判断が安定します。", "fPurpose");
   if (!f("fScope")) ng("「やること」がありません。", "fScope");
   if (!f("fNonScope")) warn("「やらないこと」がありません。書いておくと、AI が範囲を広げにくくなります。", "fNonScope");
@@ -2180,6 +2268,8 @@ function historyOf(w, events){
    ブラウザからは、承認に答えたか、実行が生きているか、マージしたかが見えない。分かるふりをせず、文で伝える。
    facts は {base, exists: 作業ブランチがあるか（ブランチを読めない場所では、あるものとする）, here: そこにいるか, fresh: まだコミットが無いか, pushed, moved: 最後に動いた時刻（秒）} */
 function judgeLoop(q, w, facts, now){
+  /* ログインが切れていた、などで、何もしないうちに終わった実行は、始めなかったのと同じ */
+  if (w.phase === "exit" && !/^[0234]$/.test(w.code) && !facts.exists && !w.steps.length) w = Object.assign({}, w, {phase: "none", asking: [], why: ""});
   var going = /^(running|checking)$/.test(w.phase) || (w.phase === "none" && w.asking.length > 0), still = going && now - facts.moved > STILL, exit = w.phase === "exit", codex = w.ai === "codex",
       found = metOf(q, w).found, file = /^[\w@%+=:,.\/-]+$/.test(q.path) ? q.path : "'" + q.path.replace(/'/g, "'\\''") + "'", dev = (codex ? "$" : "/") + "dev-loop " + file, again = w.run ? "scripts/run-loop.sh " + (codex ? "--codex " : "") + file : "";
   function state(kind, cls, word, detail, todo, cmd){
@@ -2241,6 +2331,7 @@ function describeProject(p, analyze){
   view.reqs = p.reqs.map(function(q){
     var data = readRequirement(q.text).data, name = q.path.replace(/^.*\//, "").replace(/\.md$/, "");
     return {id: validId(data.fields.fId) ? data.fields.fId : name, path: q.path, text: q.text, title: data.fields.fTitle, written: data.fields.fStatus,
+            rank: rankOf(data.fields.fRank), size: data.fields.fSize, data: data,
             issues: checkRequirement(data).filter(function(c){ return c.level === "ng"; }).length,
             conditions: data.crits.length, manual: data.crits.filter(function(c){ return /^手動[:：]/.test(c[1]); }).length};
   });
@@ -2286,7 +2377,7 @@ function describeProject(p, analyze){
   function exists(id){ return p.head === "harness/" + id || !!p.branches["harness/" + id] || !Object.keys(p.branches).length; }
   view.records = /record-progress\.sh/.test(p.files[".claude/settings.json"] || "");
   view.away = Object.keys(told).filter(function(id){ return ids.indexOf(id) < 0 && exists(id); }).sort().reverse().map(function(id){
-    return {id: id, path: "requirements/" + id + ".md", text: "", title: "", written: "", issues: 0, conditions: 0, manual: 0, run: (view.runs.filter(function(r){ return r.id === id; })[0] || {run: ""}).run};
+    return {id: id, path: "requirements/" + id + ".md", text: "", title: "", written: "", rank: null, size: "", data: null, issues: 0, conditions: 0, manual: 0, run: (view.runs.filter(function(r){ return r.id === id; })[0] || {run: ""}).run};
   });
   view.reqs.concat(view.away).forEach(function(q){
     if (!told[q.id]) return;
@@ -2298,6 +2389,72 @@ function describeProject(p, analyze){
     q.state = [q.now.cls, q.now.word];
   });
   return view;
+}
+
+/* ---- PBL（作るものを、作る順に並べた一覧） ---- */
+/* 優先順位の番号が小さいものを先にする。同じ番号と、番号の無いものどうしは、ファイル名の順（日付で始まるので、古いものが先）。
+   scripts/dashboard.sh --next も同じ順で一番上を選ぶ（tests/test_dashboard.py が比べる） */
+function byRank(a, b){
+  var x = a.rank === null ? Infinity : a.rank, y = b.rank === null ? Infinity : b.rank;
+  return x < y ? -1 : x > y ? 1 : a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+}
+/* これから作るもの、作業中、人が確かめるか答えるもの、完了、保留に分ける */
+function backlogOf(view){
+  var b = {todo: [], doing: [], check: [], done: [], hold: []};
+  view.reqs.concat(view.away).forEach(function(q){
+    var word = q.state[1], group = groupOf(word);
+    b[word === "完了" ? "done" : group === 3 ? "todo" : group === 4 ? "hold" : group === 1 ? "doing" : "check"].push(q);
+  });
+  Object.keys(b).forEach(function(k){ b[k].sort(byRank); });
+  return b;
+}
+/* path のものを動かした後の並び。to は {by: -1（1つ上）か 1（1つ下）} か、{before: 移す先にあるもの（空なら一番下）}。動かせなければ null */
+function shifted(list, path, to){
+  var at = list.findIndex(function(q){ return q.path === path; }), rest = list.filter(function(q){ return q.path !== path; }),
+      goal = to.by ? at + to.by : to.before ? rest.findIndex(function(q){ return q.path === to.before; }) : rest.length;
+  if (at < 0 || goal < 0 || goal > rest.length || goal === at) return null;
+  rest.splice(goal, 0, list[at]); return rest;
+}
+/* list の順になるように、書き換えるファイルと新しい番号を決める。今ある番号を上から順に使い回し、足りなければ1ずつ増やす。
+   番号の無いまま下に並ぶものには付けない。書き換えるファイルを、なるべく増やさないため */
+function rankChanges(list){
+  var n = list.length, now = list.slice().sort(byRank), last = 0, out = [];
+  while (n && list[n - 1].rank === null && (n === list.length || list[n - 1].path < list[n].path)) n--;
+  for (var i = 0; i < n; i++){
+    var rank = now[i].rank; if (rank === null || (i && rank <= last)) rank = Math.floor(last) + 1;
+    if (list[i].rank !== rank) out.push({path: list[i].path, rank: rank});
+    last = rank;
+  }
+  return out;
+}
+/* このページが書き換えてよいのは、要件のこの2行だけ。what は、画面での呼び名、now は、行の値のうち置き換える所（読めない書き方なら全部）、read は、読み直した値。
+   見積の「S（小さい）」は、説明も一緒に置き換える（変えた後の見積と食い違うため） */
+var OWN_LINES = {
+  "優先順位": {what: "順番", now: /^[0-9０-９]+(?:[.．][0-9０-９]+)?/, read: function(f){ return rankOf(f.fRank); }},
+  "見積": {what: "見積", now: /^(?:[SMLＳＭＬ](?![0-9A-Z０-９Ａ-Ｚ]|\s*[\/／])|[?？](?!\s*[\/／]))(?:\s*[（(](?:小さい|ふつう|大きい|まだ分からない)[）)])?/i, read: function(f){ return f.fSize; }}
+};
+/* 違いが、name の行だけか（行を足すときの空行は数えない） */
+function onlyLine(name, before, after){
+  var own = new RegExp("^[-*]\\s*" + name + "[:：]");
+  function rest(t){ return t.split("\n").filter(function(l){ return l.trim() && !own.test(l); }).join("\n"); }
+  return name in OWN_LINES && rest(before) === rest(after);
+}
+/* 要件の「優先順位」か「見積」の値だけを変えた文。行が無ければ、ひな型と同じ順になる所に足す。値の後ろの説明、改行の形、ほかの行は変えない。
+   書き換えられない形なら null */
+function withLine(text, name, value){
+  var order = ["ID", "作成日", "状態", "優先順位", "見積"], own = OWN_LINES[name], lines = text.split("\n"), bare = blankComments(text).split("\n"), at = -1, after = -1, stop = 0, out;
+  for (; stop < lines.length && !/^##\s/.test(lines[stop]); stop++){
+    var m = bare[stop].match(/^[-*]\s*(ID|作成日|状態|優先順位|見積)[:：]/);
+    if (m && m[1] === name) at = stop; else if (m && order.indexOf(m[1]) < order.indexOf(name)) after = stop;
+  }
+  if (at >= 0) lines[at] = lines[at].replace(/^([^:：]*[:：])([ \t\u3000]*)([^\r]*)/, function(all, head, space, old){ return head + (space || " ") + value + (own.now.test(old) ? old.replace(own.now, "") : ""); });
+  else {
+    var end = /\r$/.test(lines[0]) ? "\r" : "";
+    if (after >= 0) lines.splice(after + 1, 0, lines[after][0] + " " + name + ": " + value + (/\r$/.test(lines[after]) ? "\r" : ""));
+    else lines.splice(stop, 0, "- " + name + ": " + value + end, end);
+  }
+  out = lines.join("\n");
+  return onlyLine(name, text, out) && onlyLine(name, blankComments(text), blankComments(out)) && own.read(readRequirement(out).data.fields) === value ? out : null;
 }
 /* ---------- 画面に触れない処理（ここまで） ---------- */
 
@@ -2379,6 +2536,9 @@ function recall(key){ try { return localStorage.getItem(key); } catch (e) { retu
 
 /* 開いているプロジェクト（「プロジェクト」のタブが入れる）。{name, view: describeProject の結果, …} */
 var project = null;
+/* 「PBL」のタブの様子。open は、開いている折りたたみ、fresh は、最後に動かした要件、drag は、つまんでいる要件、button は、最後に使った、順番か見積を変える所、how は、続けて進めるときの作り方 */
+var pbl = {shown: {}, open: {}, fresh: "", drag: "", button: "", how: 0};
+var SIZE_NAMES = {S: "小さい", M: "ふつう", L: "大きい", "?": "まだ分からない"};
 
 /* ---------- 要件フォーム ---------- */
 var critList = document.getElementById("critList");
@@ -2407,7 +2567,7 @@ function todayStr(){ return timeText(Date.now()).slice(0, 10); }
 
 /* 読み込んだ要件のうちフォームに無いセクション（再生成時に末尾へ残す） */
 var preservedSections = "";
-var REQ_FIELDS = ["fTitle","fId","fDate","fStatus","fPurpose","fBackground","fScope","fNonScope",
+var REQ_FIELDS = ["fTitle","fId","fDate","fStatus","fRank","fSize","fPurpose","fBackground","fScope","fNonScope",
                   "fConstraints","fDone","fQuestions","fRefs"];
 function snapshotReq(){
   var s = {fields: {}, crits: [], preserved: preservedSections};
@@ -2418,7 +2578,9 @@ function snapshotReq(){
   return s;
 }
 function restoreReq(s){
-  REQ_FIELDS.forEach(function(id){ if (typeof s.fields[id] === "string") document.getElementById(id).value = s.fields[id]; });
+  /* 前の版で保存した下書きに無い項目は、最初の値にする（直前に開いていた下書きの値を残さない） */
+  var first = JSON.parse(EMPTY_REQ).fields;
+  REQ_FIELDS.forEach(function(id){ document.getElementById(id).value = typeof s.fields[id] === "string" ? s.fields[id] : first[id]; });
   critList.innerHTML = "";
   s.crits.forEach(function(c){ addCrit(c[0], c[1], c[2]); });
   if (!s.crits.length) addCrit("", "");
@@ -2477,7 +2639,7 @@ function showDrafts(){
     var f = d.data ? d.data.fields : {}, o = el("option", "", d.data ? (f.fTitle || "（無題）") + (f.fId ? " — " + f.fId : "") : "（まだ何も書いていない下書き）");
     o.value = d.id; pick.appendChild(o);
   });
-  pick.value = draftId;
+  pick.value = draftId; showPbl();
 }
 /* 今の下書きを保存してから、別の下書きを開く */
 function openDraft(id, data){
@@ -2492,7 +2654,7 @@ document.getElementById("draftPick").addEventListener("change", function(){
 document.getElementById("copyDraftBtn").addEventListener("click", function(){
   var d = snapshotReq();
   if (JSON.stringify(d) === EMPTY_REQ){ say("loadMsg", "まだ何も書いていないので、複製するものがありません。", true); return; }
-  d.fields.fId = todayStr() + "-"; d.fields.fDate = ""; d.fields.fStatus = "未着手";
+  d.fields.fId = todayStr() + "-"; d.fields.fDate = ""; d.fields.fStatus = "未着手"; d.fields.fRank = "";
   d.crits.forEach(function(c){ c[2] = false; });
   openDraft(newDraftId(), d); say("loadMsg", "複製しました。ID の続きを書いてください。"); goToField("fId");
 });
@@ -2531,10 +2693,12 @@ TEMPLATES.slice(1).concat(TEMPLATES[0]).forEach(function(t){
   var b = button(t.name.replace(/[をにの・]/g, "$&\u200b"), function(){ startDraft(t); }, SHAPES[t.key][1]); b.dataset.tmpl = t.key; b.insertBefore(icon(SHAPES[t.key][0], "round"), b.firstChild);
   byId("tmplCards").appendChild(b);
 });
+/* 下書きとファイルの中身は、優先順位と見積を除いて比べる（「PBL」で変えると、ファイルだけが変わるため） */
+function withoutOwn(data){ var d = JSON.parse(JSON.stringify(data)); d.fields.fRank = ""; d.fields.fSize = "?"; return writeRequirement(d, ""); }
 function applyLoadedRequirement(md, sourceLabel){
   if (!md.trim()){ say("loadMsg", "読み込む内容がありません。ファイルを選ぶか貼り付けてください。", true); return; }
   var r = readRequirement(md), text = writeRequirement(r.data, ""), lost = lostLines(md, text);
-  var same = draftList().filter(function(d){ return writeRequirement(d.data, "") === text; })[0];
+  var body = withoutOwn(r.data), same = draftList().filter(function(d){ return withoutOwn(d.data) === body; })[0];
   openDraft(same ? same.id : newDraftId(), r.data);
   var other = !same && r.data.fields.fId && draftList().some(function(d){ return d.id !== draftId && d.data.fields.fId === r.data.fields.fId; });
   say("loadMsg", sourceLabel + (same ? "と同じ内容の下書きを開きました" : "を、新しい下書きとして開きました") + "（セクション" + r.sections +
@@ -2595,10 +2759,20 @@ function showPlaced(){
   var list = byId("placed"), id = readyId(); list.innerHTML = "";
   if (!project || !id) return;
   var path = "requirements/" + id + ".md", file = project.view.reqs.filter(function(q){ return q.path === path; })[0];
-  var state = !file ? ["warn", "未配置", path + " は、まだありません。ダウンロードして、" + project.name + " の requirements に置いてください。"] :
-    sameRequirement(file.text, snapshotReq()) ? ["ok", "OK", path + " に、同じ内容のファイルがあります。"] :
-    ["warn", "違い", path + " の内容が、フォームと違います。どちらが新しいかを確かめてください。"];
-  var li = el("li", state[0]); li.appendChild(mark("b", "", state[0] === "ok" ? "ok" : "alert", state[1])); li.appendChild(el("span", "", state[2])); list.appendChild(li);
+  var form = snapshotReq(), here = Object.assign({}, form.fields), there = file ? readRequirement(file.text).data.fields : here;
+  function add(cls, name, text, more){
+    var li = el("li", cls), t = el("span", "", text); if (more) t.appendChild(more);
+    li.appendChild(mark("b", "", cls === "ok" ? "ok" : "alert", name)); li.appendChild(t); list.appendChild(li);
+  }
+  form.fields.fRank = there.fRank; form.fields.fSize = there.fSize;
+  if (!file) add("warn", "未配置", path + " は、まだありません。ダウンロードして、" + project.name + " の requirements に置いてください。");
+  else if (sameRequirement(file.text, form)) add("ok", "OK", path + " に、同じ内容のファイルがあります。");
+  else add("warn", "違い", path + " の内容が、フォームと違います。どちらが新しいかを確かめてください。");
+  [["順位", "優先順位", "fRank", rankOf], ["見積", "見積", "fSize", sizeOf]].forEach(function(x){
+    var name = x[0], f = x[2], read = x[3]; if (read(here[f]) === read(there[f])) return;
+    add("warn", name, x[1] + "は、ファイルでは " + (there[f].trim() || "未定") + "、フォームでは " + (here[f].trim() || "未定") + " です。「PBL」で変えると、ファイルだけが変わります。",
+      button("ファイルの" + name + "に合わせる", function(){ setVal(f, there[f]); reqChanged(); }, "link"));
+  });
 }
 function reqChanged(){
   /* 生成済みの出力が、フォームより古いまま残らないようにする */
@@ -3075,7 +3249,7 @@ function dropZone(id, take){
 dropZone("logDrop", function(data){ if (data.files.length) readFiles(data.files); });
 dropZone("setDrop", function(data){ if (data.files.length) readSettingFiles(data.files); });
 
-/* ---------- プロジェクトを開く（読み取りだけ。書き込みの許可は求めない） ---------- */
+/* ---------- プロジェクトを開く（読み取りだけ。書き込みの許可は、「PBL」で順番か見積を変えるときにだけ求める） ---------- */
 var CHECK_EVERY = 5000, RUNS_SHOWN = 20;
 
 /* path のファイルを読む。前に読んだときから変わっていなければ、その結果を使い回す。無ければ null */
@@ -3353,7 +3527,9 @@ function showProject(p){
       if (v.board) table.classList.add("wide");
       box.appendChild(table);
     }
-    var row = el("div", "btnrow"); row.appendChild(button("新しい要件を作る", function(){ showTab("req"); }, "", "plus")); box.appendChild(row);
+    var row = el("div", "btnrow"); row.appendChild(button("新しい要件を作る", function(){ showTab("req"); }, "", "plus"));
+    if (v.reqs.length) row.appendChild(button("作る順に並べる（PBL）", function(){ showTab("pbl"); }, "", "rank"));
+    box.appendChild(row);
   });
 
   redraw(p, "viewRuns", v.runs.map(function(r){ return [r.run, r.end, r.id]; }), function(box){
@@ -3371,12 +3547,12 @@ function showProject(p){
     say("logMsg", v.runs.length ? "" : "「" + p.name + "」には、無人モードの記録がまだありません。", true);
     if (v.runs.length) takeLogs(p.data.logs, false);
   }
-  showPlaced(); tick(true);
+  showPlaced(); showPbl(); tick(true);
 }
 
 async function refresh(p){
   clearTimeout(p.timer);
-  if (project !== p || p.busy) return;
+  if (project !== p || p.busy || pbl.drag) return; /* 並べ替えが終わったら、そちらがもう一度呼ぶ */
   if (!document.hidden){
     p.busy = true;
     try {
@@ -3409,9 +3585,305 @@ async function openProject(dir){
     p.data = await readProject(p); p.view = describeProject(p.data, p.analyze);
   } catch (e) { say("openMsg", "フォルダを読めませんでした（" + e.message + "）。", true); return; }
   if (project) clearTimeout(project.timer);
-  project = p; settings.own = false; ownLogs = false;
+  project = p; settings.own = false; ownLogs = false; pbl.open = {}; tellPbl("");
   showProject(p); showCommands(); p.timer = setTimeout(function(){ refresh(p); }, CHECK_EVERY);
   lastFolder("readwrite", function(store){ return store.put(dir, location.pathname); }).catch(function(){ /* 覚えられなくても、選び直せば使える */ });
+}
+
+/* ---------- PBL（作るものを、作る順に並べる） ---------- */
+function sizePill(size){ var e = mark("span", "pill", "size", "見積 " + size); e.title = SIZE_NAMES[size]; return e; }
+function nameOf(q){ return q.title || q.id; }
+/* 見積を選べる札。選ぶと、すぐにファイルへ書く。書き終えて一覧を描き直すまでは、今の見積のままにしておく */
+function sizeMenu(p, q){
+  var box = sizePill(q.size), pick = el("select"); box.classList.add("menu"); pick.dataset.move = "size"; pick.setAttribute("aria-label", "「" + nameOf(q) + "」の見積");
+  Object.keys(SIZE_NAMES).forEach(function(s){ var o = el("option", "", s + "（" + SIZE_NAMES[s] + "）"); o.value = s; pick.appendChild(o); });
+  pick.value = q.size; pick.addEventListener("change", function(){ var size = pick.value; pick.value = q.size; pbl.button = "size"; setSize(p, q.path, size); });
+  box.appendChild(pick); return box;
+}
+
+/* 要件の1行。tags は札、tail は右端に置くボタン */
+function pblRow(q, tags, tail){
+  var rank = q.rank;
+  var li = el("li", "row"), num = el("span", "num" + (rank === null ? " none" : ""), rank === null ? "–" : String(rank)), main = el("div"), list = el("div", "tags");
+  num.title = rank === null ? "優先順位は、まだ決まっていない" : "優先順位 " + rank;
+  main.appendChild(el("h3", "", nameOf(q))); if (!q.loop && q.data && q.data.fields.fPurpose) main.appendChild(el("p", "aim", q.data.fields.fPurpose));
+  tags.forEach(function(t){ if (t) list.appendChild(t); }); if (q.title) list.appendChild(el("span", "small-text", q.id)); main.appendChild(list);
+  if (q.data) main.appendChild(pblMore(q));
+  li.dataset.path = q.path; li.appendChild(num); li.appendChild(main); if (tail) li.appendChild(tail);
+  return li;
+}
+/* 折りたたみの中の、要件の内容 */
+function pblMore(q){
+  var box = el("details"), more = el("div", "more"), f = q.data.fields, key = q.path + q.id;
+  function part(ic, name, items){
+    if (!items.length) return;
+    var ul = el("ul"); items.forEach(function(x){ ul.appendChild(el("li", "", x)); });
+    more.appendChild(mark("h4", "", ic, name)); more.appendChild(ul);
+  }
+  function lines(text){ return text.split("\n").filter(function(l){ return l.trim(); }); }
+  if (f.fPurpose){ more.appendChild(mark("h4", "", "target", "目的")); more.appendChild(el("p", "", f.fPurpose)); }
+  part("list", "やること", lines(f.fScope)); part("ban", "やらないこと", lines(f.fNonScope));
+  part("star", "受け入れ条件", q.data.crits.filter(function(c){ return c[0]; }).map(function(c){ return c[0] + (/^手動[:：]/.test(c[1]) ? "（人が確かめる）" : ""); }));
+  part("ask", "人間に判断してほしい点", lines(f.fQuestions));
+  part("alert", "始める前に直す所", checkRequirement(q.data).filter(function(c){ return c.level === "ng"; }).map(function(c){ return c.text; }));
+  box.appendChild(el("summary", "", "くわしい内容")); box.appendChild(more); box.open = !!pbl.open[key];
+  box.addEventListener("toggle", function(){ pbl.open[key] = box.open; });
+  return box;
+}
+function conditionsPill(q){ return q.conditions ? mark("span", "pill", "star", "条件 " + q.conditions + "件" + (q.manual ? "（人が確かめる " + q.manual + "件）" : "")) : null; }
+function asksOf(q){ return q.data.fields.fQuestions.split("\n").filter(function(l){ return l.trim(); }).length; }
+function openInForm(q){ return button("フォームで開く", function(){ applyLoadedRequirement(q.text, q.path); showTab("req"); }, "", "pencil"); }
+
+function showPbl(){
+  var p = project, b = p ? backlogOf(p.view) : {todo: [], doing: [], check: [], done: [], hold: []}, all = p ? p.view.reqs.length + p.view.away.length : 0, where = p ? p.name : "";
+  var key = function(q){ return [q.path, q.rank, q.text, q.state]; };
+
+  redraw(pbl, "pblSums", [where, b.todo.map(key), b.doing.length, b.check.length, b.done.length, b.hold.length], function(box){
+    if (!all) return;
+    var whole = el("div", "whole"), legend = el("div", "legend"), sizes = el("dd", "sizes"), facts = el("dl", "facts"), asks = b.todo.reduce(function(n, q){ return n + asksOf(q); }, 0);
+    whole.appendChild(meter([[b.done.length, "ok"], [b.check.length, "warn"], [b.doing.length, "go"], [b.todo.length + b.hold.length, ""]]));
+    whole.appendChild(el("b", "", b.done.length + " / " + all + "件 完了"));
+    if (b.check.length) legend.appendChild(mark("span", "ask", "person", "人の確認待ち " + b.check.length));
+    if (b.doing.length) legend.appendChild(mark("span", "", "play", "作業中 " + b.doing.length));
+    if (b.todo.length) legend.appendChild(mark("span", "", "paper", "未着手 " + b.todo.length));
+    if (b.hold.length) legend.appendChild(mark("span", "", "stop", "保留 " + b.hold.length));
+    whole.appendChild(legend); box.appendChild(whole);
+    if (!b.todo.length) return;
+    function fact(name, dd){ var d = el("div"); d.appendChild(el("dt", "", name)); d.appendChild(dd); facts.appendChild(d); }
+    Object.keys(SIZE_NAMES).forEach(function(s){
+      var n = b.todo.filter(function(q){ return q.size === s; }).length, e = el("span", "pill" + (n ? "" : " zero"), s + "　" + n + "件"); e.title = SIZE_NAMES[s]; sizes.appendChild(e);
+    });
+    fact("これから作るもの", el("dd", "", b.todo.length + "件")); fact("見積", sizes);
+    if (asks) fact("決めてほしいこと", el("dd", "ask", asks + "件"));
+    box.appendChild(facts);
+  });
+
+  redraw(pbl, "pblTodo", [where, b.todo.map(key), pbl.fresh], function(box){
+    box.appendChild(mark("h2", "", "list", "これから作るもの"));
+    if (!p){
+      box.appendChild(empty("order", "プロジェクトを開くと、requirements/ に置いた要件が、作る順に並びます。"));
+      var row = el("div", "btnrow"); row.style.justifyContent = "center"; row.style.marginTop = "0";
+      row.appendChild(button("プロジェクトを開く", function(){ showTab("project"); }, "", "folder")); box.appendChild(row); return;
+    }
+    if (!b.todo.length){ box.appendChild(empty(all ? "success" : "write", all ? "未着手の要件はありません。" : "requirements/ に、まだ要件がありません。")); return; }
+    var many = b.todo.length > 1, list = el("ol", "pbl" + (many ? "" : " still"));
+    box.appendChild(el("p", "lead", (many ? "矢印のボタンを押すか、左端をつまんで動かすと、順番が変わります。見積は、札を押して選びます。どちらも、要件ファイルの「優先順位」か「見積」の行だけを" :
+      "見積は、札を押して選びます。要件ファイルの「見積」の行だけを") + "、すぐに書き換えます（最初の1回は、ブラウザが許可を求めます）。" + (many && b.todo.some(function(q){ return q.rank === null; }) ? "「–」は、順位をまだ決めていないものです。" : "")));
+    b.todo.forEach(function(q, i){
+      var asks = asksOf(q), moves = el("div", "moves");
+      function add(ic, name, to, off){
+        var x = button("", function(){ pbl.button = ic; reorder(p, q.path, to); }, "", ic); x.title = name; x.dataset.move = ic; x.disabled = off; x.setAttribute("aria-label", "「" + nameOf(q) + "」を" + name); moves.appendChild(x);
+      }
+      if (many){
+        add("top", "一番上へ", {before: b.todo[0].path}, !i); add("rise", "1つ上へ", {by: -1}, !i); add("fall", "1つ下へ", {by: 1}, i === b.todo.length - 1);
+      }
+      var li = pblRow(q, [i ? null : pill(["go", "次に実装する"], "flag"), sizeMenu(p, q), conditionsPill(q), asks ? pill(["warn", "決めること " + asks + "件"], "ask") : null,
+        q.issues ? pill(["ng", "始める前に直す所 " + q.issues + "件"], "alert") : null], moves);
+      if (!i) li.classList.add("first"); if (q.path === pbl.fresh) li.classList.add("fresh");
+      var open = el("div", "btnrow"); open.style.marginTop = "12px"; open.appendChild(openInForm(q)); li.querySelector("details .more").appendChild(open);
+      if (many) li.insertBefore(grip(p, li), li.firstChild);
+      list.appendChild(li);
+    });
+    if (many) dropRows(p, list);
+    box.appendChild(list);
+  });
+
+  /* フォームで書いた下書きのうち、まだファイルになっていないもの */
+  var files = p ? p.view.reqs.concat(p.view.away).map(function(q){ return q.id; }) : [];
+  var drafts = draftList().filter(function(d){ return !d.data.fields.fId || files.indexOf(d.data.fields.fId.trim()) < 0; }).map(function(d){
+    var f = d.data.fields; return {id: f.fId || "（ID なし）", path: "draft:" + d.id, title: f.fTitle || "（無題）", rank: rankOf(f.fRank), size: sizeOf(f.fSize), draft: d.id,
+      data: readRequirement(writeRequirement(d.data, "")).data, conditions: d.data.crits.filter(function(c){ return c[0].trim(); }).length, manual: 0};
+  }).sort(byRank);
+  redraw(pbl, "pblDrafts", [where, drafts], function(box){
+    if (!drafts.length) return;
+    box.appendChild(mark("h2", "", "pencil", p ? "まだ置いていない下書き" : "このブラウザにある下書き"));
+    box.appendChild(el("p", "lead", "「要件を作る」で書きかけのものです。エージェントからは見えません。ダウンロードして requirements/ に置くと、" + (p ? "上の一覧に入ります。" : "プロジェクトを開いたときの一覧に入ります。")));
+    var list = el("ul", "pbl still");
+    drafts.forEach(function(q){
+      var row = el("div", "moves"); row.appendChild(button("フォームで開く", function(){ openDraft(q.draft, readDraft(q.draft) || q.data); showTab("req"); }, "", "pencil"));
+      list.appendChild(pblRow(q, [sizePill(q.size), conditionsPill(q)], row));
+    });
+    box.appendChild(list);
+  });
+
+  redraw(pbl, "pblRun", [where, !b.todo.length], function(box){
+    if (!b.todo.length) return;
+    box.appendChild(mark("h2", "", "play", "上から順に作らせる"));
+    box.appendChild(el("p", "lead", "要件の名前を書かずに始めると、エージェントが一番上のものを選びます（終わっていない要件の作業ブランチにいるときは、その続き）。" +
+      "進め方は2つあり、始めるときに選びます。どちらでも、要件ごとに別の作業ブランチに分かれます。"));
+    var halves = el("div", "halves");
+    /* how は、作り方の選択肢 [名前, 説明, コマンドに足す語]。選ぶと、コマンドが変わる */
+    function way(ic, name, text, commands, note, how){
+      var d = el("div"), list = el("div"), s = el("span", "small-text", note), set = el("fieldset"); s.style.marginTop = "12px";
+      function show(more){ list.innerHTML = ""; commands.forEach(function(c){ list.appendChild(makeCommand(c[1] + more, c[0])); }); }
+      d.appendChild(mark("h3", "", ic, name)); d.appendChild(el("p", "", text)); show(how ? how[pbl.how][2] : "");
+      if (how){ set.appendChild(el("legend", "", "次の要件を、どこから作るか")); d.appendChild(set); }
+      (how || []).forEach(function(h, i){
+        var l = el("label"), r = el("input"), t = el("span"); r.type = "radio"; r.name = "pblHow"; r.checked = i === pbl.how; r.addEventListener("change", function(){ pbl.how = i; show(h[2]); });
+        t.appendChild(el("b", "", h[0])); t.appendChild(el("span", "small-text", h[1])); l.appendChild(r); l.appendChild(t); set.appendChild(l);
+      });
+      d.appendChild(list); d.appendChild(s); halves.appendChild(d);
+    }
+    way("flag", "1件ずつ進める", "一番上の1件を作り終えると止まります。差分を確かめて main に取り込んでから、もう一度始めると、次の1件へ進みます。",
+      [["対話モード（Claude Code の画面で入力）", "/dev-loop"], ["無人モード（ターミナルで実行）", "scripts/run-loop.sh"]], "Codex では、$dev-loop か、scripts/run-loop.sh --codex を使います。");
+    way("loop", "続けて進める（無人モードだけ）", "1件終わるごとに、次の1件を始めます。失敗したとき、未着手が無くなったとき、決めた件数に達したときに止まります。確かめるのは、最後にまとめてで済みます。",
+      [["未着手が無くなるまで", "scripts/run-loop.sh --all"], ["件数を決めて", "scripts/run-loop.sh --count 3"]], "Codex では、--codex を足します。上限は、1件ごとにかかります（Claude Code だけ）。利用枠は、件数の分だけ使います。",
+      [["前の要件の変更の上に積む", "前の要件で作ったものを使う要件も、続けて作れます。取り込むのは、上から順にします。", ""],
+       ["要件ごとに main から作る", "互いに関係しない要件に向きます。好きな順に、1件だけでも取り込めます。土台作りのように、ほかの要件が使うものは、先に main へ取り込んでおきます。", " --no-stack"]]);
+    box.appendChild(halves);
+  });
+
+  redraw(pbl, "pblMoving", [where, b.check.concat(b.doing).map(function(q){ return [key(q), q.now, q.run, q.loop && metOf(q, q.loop)]; })], function(box){
+    [["person", "人の確認を待っているもの", b.check], ["play", "作業中のもの", b.doing]].forEach(function(g){
+      if (!g[2].length) return;
+      var list = el("ul", "pbl still"), part = el("div"); part.appendChild(mark("h2", "", g[0], g[1])); part.appendChild(list); box.appendChild(part);
+      g[2].forEach(function(q){
+        var row = el("div", "moves"), met = q.loop && metOf(q, q.loop);
+        if (q.loop) row.appendChild(button("進み具合", function(){ p.pick = q.id; showProject(p); showTab("project"); byId("viewBoard").scrollIntoView({block: "start"}); }, "", "bars"));
+        else if (q.run) row.appendChild(button("結果を見る", function(){ openRun(q.run); }, "", "eye"));
+        var li = pblRow(q, [pill(q.state, q.now && LOOKS[q.now.kind].icon), q.size ? sizePill(q.size) : null, met && met.found ? mark("span", "pill", "star", "条件 " + met.good + " / " + met.total + " 達成") : conditionsPill(q)], row);
+        if (q.now && q.now.todo) li.querySelector(".tags").insertAdjacentElement("afterend", mark("p", "small-text", "next", q.now.todo));
+        list.appendChild(li);
+      });
+    });
+  });
+
+  redraw(pbl, "pblEnded", [where, b.done.concat(b.hold).map(key)], function(box){
+    [["ok", "完了したもの", b.done], ["stop", "保留にしているもの", b.hold]].forEach(function(g){
+      if (!g[2].length) return;
+      var d = el("details"); d.appendChild(el("summary", "", g[1] + "（" + g[2].length + "件）")); d.open = !!pbl.open[g[1]];
+      d.addEventListener("toggle", function(){ pbl.open[g[1]] = d.open; });
+      var table = makeTable(["要件", "ID", "見積", "状態"], g[2].map(function(q){ return [nameOf(q), q.id, q.size, pill(q.state, g[0])]; }), function(){ return ""; }); table.style.marginTop = "10px";
+      d.appendChild(table); box.appendChild(d);
+    });
+  });
+}
+
+/* ---- 順番と見積を変える ---- */
+/* 結果を、画面の下に出したままにする。label と act は、続けてできること */
+function tellPbl(text, warn, label, act){
+  var box = byId("pblSaid"), said = el("div", "said" + (warn ? " warn" : "")); box.innerHTML = "";
+  if (!text) return;
+  said.appendChild(el("span", "", text)); if (label) said.appendChild(button(label, act, "", label === "元に戻す" ? "undo" : "check")); box.appendChild(said);
+}
+/* つまむ所。文字を選べるように、行の全体ではなく、ここだけを動かせるようにする。キーボードでは、右のボタンを使う */
+function grip(p, li){
+  var g = mark("span", "grip", "grip", ""); g.draggable = true; g.title = "つまんで動かす"; g.setAttribute("aria-hidden", "true");
+  g.addEventListener("dragstart", function(ev){
+    var r = li.getBoundingClientRect(); pbl.drag = li.dataset.path; li.classList.add("dragging");
+    ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", li.querySelector("h3").textContent); ev.dataTransfer.setDragImage(li, ev.clientX - r.left, ev.clientY - r.top);
+  });
+  g.addEventListener("dragend", function(){ pbl.drag = ""; li.classList.remove("dragging"); showLanding(li.parentNode, null); refresh(p); });
+  return g;
+}
+/* 入る場所に線を出す。to は、その前に入る行。null なら消し、undefined なら一番下に出す */
+function showLanding(list, to){
+  if (!list) return;
+  [].forEach.call(list.children, function(li){ li.classList.toggle("into", li === to); li.classList.toggle("past", to === undefined && li === list.lastChild); });
+}
+function dropRows(p, list){
+  function landing(ev){ return [].filter.call(list.children, function(li){ var r = li.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; })[0]; }
+  list.addEventListener("dragover", function(ev){ if (!pbl.drag) return; ev.preventDefault(); ev.dataTransfer.dropEffect = "move"; showLanding(list, landing(ev)); });
+  list.addEventListener("dragleave", function(ev){ if (!list.contains(ev.relatedTarget)) showLanding(list, null); });
+  list.addEventListener("drop", function(ev){
+    if (!pbl.drag) return;
+    var to = landing(ev), path = pbl.drag; ev.preventDefault(); pbl.drag = pbl.button = "";
+    if (!to || to.dataset.path !== path) reorder(p, path, {before: to ? to.dataset.path : ""});
+  });
+}
+
+function reorder(p, path, to){
+  changeLine(p, "優先順位", function(list){
+    var q = list.filter(function(x){ return x.path === path; })[0], order = shifted(list, path, to);
+    if (!q) return {stop: path + " は、もう「これから作るもの」ではないので、動かしていません。"};
+    if (to.before && !list.some(function(x){ return x.path === to.before; })) return {stop: "一覧が変わったので、動かしていません。もう一度、動かしてください。"};
+    return order && {path: path, said: "「" + nameOf(q) + "」を、" + (order[0] === q ? "一番上" : "上から" + (order.indexOf(q) + 1) + "番目") + "に移しました。",
+      edits: rankChanges(order).map(function(c){ return {path: c.path, make: function(text){ return withLine(text, "優先順位", c.rank); }}; })};
+  }, function(){ reorder(p, path, to); });
+}
+function setSize(p, path, size){
+  changeLine(p, "見積", function(list){
+    var q = list.filter(function(x){ return x.path === path; })[0];
+    if (!q) return {stop: path + " は、もう「これから作るもの」ではないので、見積は変えていません。"};
+    return q.size === size ? null : {path: path, said: "「" + nameOf(q) + "」の見積を、" + q.size + " から " + size + " に変えました。", edits: [{path: path, make: function(text){ return withLine(text, "見積", size); }}]};
+  }, function(){ setSize(p, path, size); });
+}
+function putBack(p, name, done, path){
+  changeLine(p, name, function(){
+    return {path: path, back: true, said: OWN_LINES[name].what + "を元に戻しました。", edits: done.map(function(d){ return {path: d.path, make: function(text){ return text === d.after ? d.before : null; }}; })};
+  }, function(){ putBack(p, name, done, path); });
+}
+
+/* 書き込みの許可。ブラウザは、ボタンを押した直後にしか尋ねられない */
+async function mayWrite(p){
+  return await p.dir.queryPermission({mode: "readwrite"}) === "granted" || await p.dir.requestPermission({mode: "readwrite"}) === "granted";
+}
+/* このページがファイルに書くのは、ここだけ。job は {path, handle, file: 読んだときの様子}。
+   読んでから書くまでの間に、ほかのプログラムが書き換えていたら、上書きせずに止める */
+async function putText(job, text){
+  var out = await job.handle.createWritable();
+  try {
+    await out.write(text);
+    if ((await job.handle.getFile()).lastModified !== job.file.lastModified) throw new Error(job.path + " が、ほかで書き換えられた");
+    await out.close();
+  } catch (e) { await out.abort().catch(function(){ /* もう閉じている */ }); throw e; }
+  job.file = await job.handle.getFile();
+}
+/* 要件ファイルの name の行（OWN_LINES のどちらか）だけを書き換える。ほかの行が変わるなら、1つも書かずに止める。途中で失敗したら、書いた分を元に戻す。
+   edits は {path, make: 今の文から新しい文を作る（作れなければ null）}。書き換えたものを done に入れる */
+async function writeLines(p, name, edits, done){
+  var dir = await p.dir.getDirectoryHandle("requirements"), jobs = [], i, j;
+  for (i = 0; i < edits.length; i++){
+    j = {path: edits[i].path, handle: await dir.getFileHandle(edits[i].path.replace(/^requirements\//, ""))}; j.file = await j.handle.getFile();
+    try { j.before = new TextDecoder("utf-8", {fatal: true, ignoreBOM: true}).decode(await j.file.arrayBuffer()); }
+    catch (e) { throw new Error(j.path + " が UTF-8 で書かれていない"); }
+    j.after = edits[i].make(j.before);
+    if (j.after === null || !onlyLine(name, j.before, j.after)) throw new Error(j.path + " が、思っていた中身と違う");
+    jobs.push(j);
+  }
+  try { for (i = 0; i < jobs.length; i++){ await putText(jobs[i], jobs[i].after); done.push(jobs[i]); } }
+  catch (e) {
+    try { while (done.length){ j = done[done.length - 1]; await putText(j, j.before); done.pop(); } } catch (x) { /* 戻せなかった分は、done に残して知らせる */ }
+    throw e;
+  }
+}
+
+var changing = Promise.resolve(); /* 続けて押されたら、押した順に進める */
+/* 最新の一覧を読み直してから、name の行を変える。plan は、その一覧から {edits, said, path, back: 元に戻すときか} か {stop: やめる理由} を作る（変わらなければ null） */
+function changeLine(p, name, plan, again){
+  var what = OWN_LINES[name].what;
+  changing = changing.then(async function(){
+    var done = [], now = null, failed = "";
+    if (project !== p) return;
+    try {
+      if (!(await mayWrite(p))){ tellPbl("書き込みが許可されなかったので、" + what + "は変えていません。要件ファイルの「" + name + "」の行を、エディタで書き換えても、" + what + "を変えられます。", true); return; }
+    } catch (e) { /* ゆっくりドラッグしたり、選ぶのに時間がかかったりすると、ボタンを押した直後とは見なされない */
+      tellPbl(what + "を変えるには、ブラウザの許可が要ります。", true, "許可を求めて、" + what + "を変える", again); return;
+    }
+    while (p.busy) await new Promise(function(go){ setTimeout(go, 30); });
+    if (project !== p) return;
+    p.busy = true; clearTimeout(p.timer);
+    try {
+      p.data = await readProject(p); p.view = describeProject(p.data, p.analyze); now = plan(backlogOf(p.view).todo);
+      if (now && now.edits) await writeLines(p, name, now.edits, done);
+    } catch (e) { failed = e.message; } finally { p.busy = false; }
+    pbl.fresh = now && !now.back && now.path || "";
+    await refresh(p);
+    var undo = done.length && !now.back ? function(){ putBack(p, name, done, now.path); } : null;
+    if (failed) tellPbl(what + "を変えられませんでした（" + failed + "）。" + (done.length ? done.length + "件は書き換わったままなので、今の" + what + "は一覧のとおりです。" : what + "は元のままです。"), true, undo && "元に戻す", undo);
+    else if (now && now.stop) tellPbl(now.stop, true);
+    else if (now) tellPbl(now.said + "「" + name + "」の行を書き換えたファイル: " + done.length + "件", false, undo && "元に戻す", undo);
+    if (now && now.path) keepFocus(now.path);
+  }).catch(function(e){ tellPbl(what + "を変えられませんでした（" + e.message + "）。", true); });
+}
+/* 一覧を描き直しても、押していたボタンから続けて操作できるようにする。端まで動いて押せなくなったら、逆向きの矢印へ移る
+   （見積へ移すと、続けて押したキーで、見積が変わってしまう） */
+function keepFocus(path){
+  var li = [].filter.call(document.querySelectorAll("#pblTodo li.row"), function(x){ return x.dataset.path === path; })[0], last = pbl.button, b, rest;
+  if (!li || !last || (document.activeElement && document.activeElement !== document.body)) return;
+  b = li.querySelector('[data-move="' + last + '"]');
+  if (!b || b.disabled){ rest = li.querySelectorAll("button[data-move]:not(:disabled)"); b = rest[rest.length - 1]; }
+  if (b) b.focus();
 }
 
 /* 開いたフォルダを、次に開き直せるように、このブラウザの中に覚える */

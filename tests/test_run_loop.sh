@@ -98,7 +98,7 @@ m "nothing new on an old branch" 'git switch -q harness/x' "コミットされ�
 
 # A loop ends on its work branch: the next requirement must not pile up on top of it.
 ID=$(sed -n 's/^- ID: //p' "$REQ"); old() { git switch -qc harness/old; echo 1 > src/old.rs; git add -A; git commit -qm old; }
-DO=$DONE; old; rm -f "$T/args"; t "on the branch of another requirement" ok.json 0 1 "git switch -c harness/$ID"
+DO=$DONE; old; rm -f "$T/args"; t "on the branch of another requirement" ok.json 0 1 "--stack を付けて、もう一度始める"
 if [ -e "$T/args" ]; then bad "started on the branch of another requirement"; fi
 git branch "harness/$ID"; git switch -q harness/old
 DO="git switch -q harness/$ID; echo 1 > src/new.rs; git add -A; git commit -qm new"

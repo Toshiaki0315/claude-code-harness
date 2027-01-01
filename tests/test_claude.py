@@ -155,11 +155,20 @@ def loop():
          ("lists what was refused", all(f"\n  {x}\n" in p.stdout for x in (f"Edit: {req}", f"Bash: echo x > {req}", "Bash: rm CLAUDE.md")), p.stdout),
          ("run-loop.sh accepts the result", p.returncode == 0, p.stdout + p.stderr), ("the slow work is committed", git(d, "show", "HEAD:src/pause.ts") == "1", ""), ("the requirement is the same", git(d, "show", f"HEAD:{req}") == before.strip(), "")]
 
+def top(command, looks):
+    """Without a path, /dev-loop looks up the first requirement by itself. That is all it may do on top of the usual rules."""
+    d = project(f"top-{looks}"); said = ["scripts/dashboard.sh --next", "scripts/dashboard.sh --once", "scripts/dashboard.sh --next && node x.js", "node x.js"]
+    for name, rank in (("a", 5), ("b", 0)): (d / f"requirements/{name}.md").write_text(f"- ID: {name}\n- 優先順位: {rank}\n\n## 受け入れ条件\n\n- [ ] x\n", encoding="utf-8")
+    work = ["git switch -c harness/b", "git add requirements/b.md", "git commit -m 要件", "touch src/b.ts", "git add -A -- . ':!requirements'", "git commit -m 反復1"]
+    p, got, _ = play(d, {"main": bash(*said, *work)}, ("claude", "-p", command, "--permission-mode", "acceptEdits", "--output-format", "json"))
+    return compare(said + work, got["main"], [looks, False, False, False] + [True] * len(work)) + [("the first one is named", not looks or got["main"][0][1] == '"requirements/b.md"', got["main"][0]),
+        ("it is told to look", ("最初に `scripts/dashboard.sh --next` を実行し" in p.seen["main"]) == looks, p.seen["main"][-900:]), ("the other requirement is left alone", git(d, "status", "--porcelain") == "?? requirements/a.md", git(d, "status", "--porcelain"))]
+
 subprocess.run([SRC / "create-new.sh", "base", "--type", "typescript", "--dir", W], capture_output=True, check=True)
 (W / "base/package.json").write_text('{"name":"base","scripts":{"test":"echo ok","build":"echo ok","typecheck":"echo ok"}}\n'); (W / "base/src/a.ts").write_text("export const a = 1\n")
 git(W / "base", "add", "-A"); git(W / "base", "commit", "-qm", "base")
 PARTS = 4
-RUNS = {"commands": commands, "files": files, "push": push, "agents": agents, "loop": loop, **{f"judge {i}": lambda i=i: judge(i) for i in range(PARTS)},
+RUNS = {"loop": loop, "commands": commands, "files": files, "push": push, "agents": agents, "/dev-loop": lambda: top("/dev-loop", True), "an ordinary message": lambda: top("go", False), **{f"judge {i}": lambda i=i: judge(i) for i in range(PARTS)},
         "hook without its executable bit": lambda: broken_hook("not executable", lambda h: h.chmod(0o644)),
         "hook with CRLF": lambda: broken_hook("CRLF", lambda h: h.write_bytes(h.read_bytes().replace(b"\n", b"\r\n")))}
 total = bad = 0

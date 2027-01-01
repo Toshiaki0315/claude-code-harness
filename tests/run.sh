@@ -23,6 +23,7 @@ start dashboard python3 -I tests/test_dashboard.py
 start codex python3 -I tests/test_codex.py
 start claude python3 -I tests/test_claude.py
 start run-loop bash tests/test_run_loop.sh
+start backlog bash tests/test_backlog.sh
 if command -v node >/dev/null; then start gui node tests/test_gui.js; else start gui echo "skipped: no node (gui)"; fi
 rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done
 

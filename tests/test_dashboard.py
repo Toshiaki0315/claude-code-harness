@@ -3,7 +3,7 @@
 Started by tests/run.sh. The records are written here, as the hook would write them; that Claude
 Code really calls the hook is checked in tests/test_claude.py.
 """
-import concurrent.futures as cf, json, os, pathlib, re, select, shutil, signal, subprocess, sys, termios, time
+import concurrent.futures as cf, contextlib, io, json, os, pathlib, re, select, shutil, signal, subprocess, sys, termios, time
 SRC = pathlib.Path(__file__).resolve().parent.parent
 W = pathlib.Path(os.environ["WORK"]) / "dashboard"; W.mkdir()
 ROLES = ("implementer", "tester", "reviewer", "requirements-verifier"); RID = "2026-12-30-search"; WORK = "harness/" + RID
@@ -18,20 +18,27 @@ def git(d, *a, ago=0):
     when = {"GIT_AUTHOR_DATE": f"@{int(time.time() - ago)} +0000", "GIT_COMMITTER_DATE": f"@{int(time.time() - ago)} +0000"}
     return subprocess.run(["git", "-C", d, *a], capture_output=True, text=True, check=True, env={**os.environ, **when}).stdout.strip()
 
+BASES = {}
 def project(name, status="未着手", title="タスクを検索できる", branch=None, commits=0, rid=RID, conditions=4):
-    d = W / name; (d / "requirements").mkdir(parents=True)
-    for f in ("scripts/dashboard.sh", ".claude/hooks/record-progress.sh", "docs/harness-loop.md", "requirements/_template.md", "requirements/example.md"):
-        (d / f).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(SRC / f, d / f)
-    (d / ".gitignore").write_text(".harness-logs/\n"); requirement(d, rid, title, status, conditions)
-    git(d, "init", "-q", "-b", "main"); git(d, "add", "-A"); git(d, "commit", "-qm", "base", ago=90000)
+    made = (status, title, rid, conditions)
+    if made not in BASES: BASES[made] = base(W / f"base{len(BASES)}", *made)
+    d = shutil.copytree(BASES[made], W / name)
     if branch is not None: git(d, "switch", "-qc", branch)
     for i in range(commits): git(d, "commit", "-q", "--allow-empty", "-m", f"x: 反復{i + 1} x")
     if branch is not None: os.utime(d / ".git/refs/heads" / branch, (time.time() - 80000,) * 2)  # a commit counts as a sign of life
     return d
 
-def requirement(d, rid, title, status="未着手", conditions=4):
+def base(d, status, title, rid, conditions):
+    (d / "requirements").mkdir(parents=True)
+    for f in ("scripts/dashboard.sh", ".claude/hooks/record-progress.sh", "docs/harness-loop.md", "requirements/_template.md", "requirements/example.md"):
+        (d / f).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(SRC / f, d / f)
+    (d / ".gitignore").write_text(".harness-logs/\n"); requirement(d, rid, title, status, conditions)
+    git(d, "init", "-q", "-b", "main"); git(d, "add", "-A"); git(d, "commit", "-qm", "base", ago=90000); return d
+
+def requirement(d, rid, title, status="未着手", conditions=4, rank=None, name=None, more=""):
     text = "".join(f"- [ ] 条件{i}\n      - 検証: {'手動: 見る' if i == 1 else 'テスト'}\n" for i in range(1, conditions + 1))
-    (d / f"requirements/{rid}.md").write_text(f"# 要件: {title}\n\n- ID: {rid}\n- 作成日: 2026-12-30\n- 状態: {status}\n\n## 受け入れ条件\n\n<!-- - [ ] 例 -->\n{text}\n## 制約\n\n- [ ] 数えない\n", encoding="utf-8")
+    ranked = "" if rank is None else f"- 優先順位: {rank}\n- 見積: M\n"
+    (d / f"requirements/{name or rid}.md").write_text(f"# 要件: {title}\n\n- ID: {rid}\n- 作成日: 2026-12-30\n- 状態: {status}\n{ranked}{more}\n## 受け入れ条件\n\n<!-- - [ ] 例 -->\n{text}\n## 制約\n\n- [ ] 数えない\n", encoding="utf-8")
 
 def record(d, *events, rid=RID, ai="claude"):
     """Append events: (seconds ago, name, more fields)."""
@@ -54,14 +61,15 @@ def review(high, mid, low): return {"found": {"高": high, "中": mid, "低": lo
 ALL_GOOD = [(I, 60), (T, 30), (R, 20, review(0, 0, 1)), (V, 20, check(3, person=1))]
 ONE_OPEN = [(I, 60), (T, 30), (R, 20, review(0, 1, 0)), (V, 20, check(3, 1))]
 
+CODE = re.search(r"<<'PY'\n(.*)\nPY\n", (SRC / "scripts/dashboard.sh").read_text(encoding="utf-8"), re.S).group(1)
+CODE = compile(CODE[:CODE.rindex("\ntry:\n    main()")], "dashboard.sh", "exec")
 def load(d, *args):
     """The functions of the dashboard, for this project."""
-    code = re.search(r"<<'PY'\n(.*)\nPY\n", (d / "scripts/dashboard.sh").read_text(encoding="utf-8"), re.S).group(1)
     ns, argv, out = {"__name__": "dashboard"}, sys.argv, sys.stdout
     class Out:  # the script sets the encoding of its output
         def reconfigure(self, **k): pass
     sys.argv, sys.stdout = ["-", str(d), *args], Out()
-    try: exec(compile(code[:code.rindex("\ntry:\n    main()")], "dashboard.sh", "exec"), ns)
+    try: exec(CODE, ns)
     finally: sys.argv, sys.stdout = argv, out
     return ns
 
@@ -77,7 +85,7 @@ def remember(name, d, ns, v):
         return {"word": v["states"][r["id"]][2], "attempt": w["attempt"], "round": w["round"], "last": w["last"], "ai": w["ai"], "run": w["run"], "met": list(ns["met"](r, w)), "manual": r["manual"], "review": review.get("found"), "open": check.get("open") or [],
                 "steps": [[s["role"], s["attempt"], s["round"], s["lost"], s["stop"] is None] for s in w["steps"]], "asking": [[e["role"], e["what"]] for e in w["asking"]], "command": command.group(0) if command else "",
                 "count": [sum(s["role"] == x for s in w["steps"]) for x in ROLES], "time": [round(sum((s["stop"] or v["now"]) - s["start"] for s in w["steps"] if s["role"] == x), 1) for x in ROLES]}
-    SEEN[name] = {"dir": str(d), "now": v["now"], "shown": v["req"]["id"], "limit": ns["round_limit"](), "all": {r["id"]: entry(r) for r in v["reqs"] if v["items"][r["id"]]["last"]}}
+    SEEN[name] = {"dir": str(d), "now": v["now"], "shown": v["req"]["id"], "limit": ns["round_limit"](), "todo": [r["path"] for r in ns["backlog"](v["reqs"], v["states"])], "all": {r["id"]: entry(r) for r in v["reqs"] if v["items"][r["id"]]["last"]}}
 
 # ---------- the state of a requirement ----------
 
@@ -137,12 +145,14 @@ state("success", "✔ 成功", ["再確認も通りました", "終了コード 
 state("success, says the AI", "■ 要確認", ["確かめられていない条件が残っています", "✖ 条件0"], [START(141), *work(140, *ONE_OPEN, run="r1"), STOP(9, run="r1"), END(1, 0)])
 state("gave up", "✖ 失敗", ["要件を満たせないまま"], [*LOOP, END(1, 2)]); state("unclear", "■ 要確認", [], [*LOOP, END(1, 3)]); state("mismatch", "✖ 再確認で失敗", ["実際の状態と合いません"], [*LOOP, END(1, 4)])
 state("could not start", "✖ 途中で停止", ["理由は、実行したターミナルに"], [START(9), END(1, 1)])
+state("ended before anything was done", "○ 未着手", ["始める: /dev-loop"], [START(9), END(1, 1)], ["停止"], branch=None, commits=0)
 state("limit, nobody there", "✖ 途中で停止", ["利用枠の上限", "もう一度実行する: scripts/run-loop.sh requirements/" + RID], [START(101), *work(100, (I, 50), run="r1"), (3, "StopFailure", {"what": "rate_limit", "run": "r1"}), END(1, 1)])
 state("just started, nobody there", "▶ 準備中  進行役  経過 2.秒", ["Claude Code・無人モード", "まだ始まっていません"], [START(20)], ["動きなし"])
 state("just started, nobody there, codex", "▶ 準備中  進行役  経過 2.秒", ["Codex・無人モード"], [START(20)], ai="codex")
 state("limit, after a run that failed", "✖ 途中で停止", ["利用枠の上限", "同じ会話で「続けて」と送る", "2回目の実行"], [START(301), *work(300, *ONE_OPEN, run="r1"), END(150, 2), *work(100, (I, 50), session="s2"), (1, "StopFailure", {"what": "rate_limit", "session": "s2"})])
 gone = subprocess.Popen(["true"]); gone.wait()
 state("killed", "✖ 途中で停止", ["ターミナルを閉じた、など"], [START(101, pid=gone.pid), *work(100, (I, None), run="r1")])
+state("killed before anything was done", "○ 未着手", ["始める: /dev-loop"], [START(101, pid=gone.pid)], ["停止"], branch=None, commits=0)
 state("runs on another machine", "▶ 実行中", [], [START(101, pid=gone.pid, host="elsewhere"), *work(100, (I, None), run="r1")])
 state("silent", "■ 動きなし  経過", ["11分4.秒の間、記録が増えていません"], work(900, (I, None)), after=lambda d: touch(d, 700))
 state("long command", "▶ 実行中", [], work(900, (I, None)), after=lambda d: touch(d, 500))
@@ -178,6 +188,11 @@ state("neither file nor branch are left", "✔ 達成", ["0 / 1件|1 / 1件"], D
 def broken(d):
     with open(d / ".harness-logs/progress.jsonl", "a") as f: f.write('{"at": 1, "eve\n[]\n5\n{"at": "x", "event": "Stop"}\n{"event": "Stop"}\n{"at": 5, "event": "SubagentStart", "role": "x", "branch": "' + WORK + '"}\n')
 state("half-written lines", "▶ 実行中", [], work(100, (I, None)), after=broken)
+
+def noted(d): (d / ".harness-logs").mkdir(); (d / f".harness-logs/{RID}.md").write_text("- 反復1\n", encoding="utf-8")
+state("only a note", "■ 記録なし", branch=None, commits=0, after=noted)
+def sorted_since(d): requirement(d, RID, "x", rank=3); requirement(d, "2026-12-31-new", "新しい", rank=1); (d / "new.txt").write_text("x")
+state("requirements do not count as uncommitted", "✔ 達成", ["コミット +0件  未コミット 1ファイル"], DONE, commits=0, after=sorted_since)
 
 # ---------- numbers ----------
 
@@ -245,6 +260,49 @@ with cf.ThreadPoolExecutor(4) as ex:
         out = job.result(); ok(f"{name} ends it, and the terminal is as before", out.count("要件") > 3 and out.rstrip().endswith("\x1b[?7h\x1b[?25h\x1b[?1049lEND 0 True"), repr(out[-300:]))
 ok("nothing is written while it runs", files(d) == before, set(files(d).items()) ^ set(before.items()))
 
+# ---------- --next: what the loop takes when nobody names a requirement ----------
+
+def following(d):
+    """What --next would say: the ID it picks, or else its exit status or message. Without a process of its own."""
+    ns, out, err = load(d), io.StringIO(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err): ns["next_up"]()
+    except SystemExit as e: return e.code
+    return re.fullmatch(r"requirements/(.*)\.md\n", out.getvalue())[1]
+def backlog(name, *reqs, **more):
+    d = project(name, status="完了", **more)
+    for rid, rank, *rest in reqs: requirement(d, rid, rid, rank=rank, **(rest[0] if rest else {}))
+    return d
+def same_page(name, d): ns = load(d); remember("--next: " + name, d, ns, ns["look"]("", False))
+def refused(name, *want, **how):
+    """The first one cannot be started. It says why, and never takes the second one instead."""
+    got = following(backlog(name, ("a", 1, how), ("b", 2))); ok(f"--next: {name}", isinstance(got, str) and "まだ始められません: requirements/a.md" in got and all(w in got for w in want), got)
+
+# The order: taken from the top until nothing is left. Where the line is there twice, the last one counts.
+ranks = {"e-none": None, "d-word": "未定", "c-seven": "0\n- 優先順位: 7", "b-two": "２（急ぎ）", "a-ten": "10", "f-two": "2", "g-half": "1.5", "h-held": "0", "i-made": "0"}
+d = backlog("order", *[(rid, rank, {"status": {"h": "保留", "i": "完了"}.get(rid[0], "未着手")}) for rid, rank in ranks.items()]); got = []; same_page("order", shutil.copytree(d, W / "order-before"))
+while len(got) < 9 and isinstance(following(d), str): got.append(following(d)); requirement(d, got[-1], "x", "完了")
+ok("--next: smallest first, then by name, undecided ones last", got == ["g-half", "b-two", "f-two", "c-seven", "a-ten", "d-word", "e-none"] and following(d) == 2, (got, following(d)))
+
+refused("blanks are left", "{{...}} が、2か所", more="- {{x}}\n- ${{ secrets.X }} {{y}}\n<!-- {{z}} -->\n"); refused("no conditions", "受け入れ条件が無い", conditions=0)
+d = backlog("bad names", ("b", 2))
+for i, (line, want) in enumerate({"- ID: ログイン": "使えない: ログイン", "- ID: a b": "使えない: a b", "- ID: a..b": "使えない", "- ID: a.lock": "使えない", "- ID: -a": "使えない", "- ID:": "（なし）", "": "（なし）", "- ID: b": "ほかにもある: requirements/b.md"}.items()):
+    requirement(d, "b2" if want.startswith("ほか") else "a", "x", rank=1, name="a"); p = d / "requirements/a.md"; p.write_text(re.sub(r"^- ID: .*$", line, p.read_text(encoding="utf-8"), flags=re.M), encoding="utf-8")
+    got = following(d); same_page(repr(line), shutil.copytree(d, W / f"name-{i}")); ok(f"--next: the name {line!r}", isinstance(got, str) and "requirements/a.md" in got and want in got, got)
+
+# An unfinished one comes first while its work branch is checked out. Somebody who has left it wants something else.
+for name, want, events in (("goes on", RID, [*work(140, *ONE_OPEN), STOP(9)]), ("failed", RID, [*LOOP, END(1, 2)]), ("is done", "b", DONE), ("succeeded", "b", [*LOOP, END(1, 0)]), ("no record", RID, [])):
+    d = project(f"next-{name}", branch=WORK, commits=1); requirement(d, "b", "b", rank=1); record(d, *events); ok(f"--next: on the work branch, {name}", following(d) == want, following(d))
+    git(d, "switch", "-q", "main"); ok(f"--next: left it, {name}", following(d) == "b", following(d))
+for name, want, events in (("at work", "実行中の要件があります: requirements/" + RID, [START(9)]), ("killed", RID, [START(9, pid=gone.pid)]), ("stopped before it began", RID, [START(9), END(1, 1)]), ("gave up", "b", [START(9), END(1, 2)]), ("at work in a terminal", "b", work(9, (I, None)))):
+    d = project(f"first-{name}"); requirement(d, RID, "x", rank=0); requirement(d, "b", "b", rank=1); record(d, *events); ok(f"--next: the first one is {name}", want in str(following(d)), following(d))
+
+d = backlog("script", ("a", 1)); before = files(d); p = script(d, "--next"); ok("--next prints the path and nothing else", (p.returncode, p.stdout, p.stderr) == (0, "requirements/a.md\n", ""), p)
+requirement(d, "a", "a", "保留"); p = script(d, "--next"); ok("--next: nothing is left", (p.returncode, p.stdout) == (2, "") and "未着手の要件はありません" in p.stderr, p)
+requirement(d, "a", "a", conditions=0); p = script(d, "--next"); ok("--next: not ready", (p.returncode, p.stdout) == (1, "") and "受け入れ条件が無い" in p.stderr and "Traceback" not in p.stderr, p)
+p = script(d, "--next", "--once"); ok("--next stands alone", p.returncode == 1 and "一緒には使えません" in p.stderr, p.stderr); ok("--next writes nothing", files(d).keys() == before.keys(), files(d).keys() ^ before.keys())
+for name, reqs in (("the first one", [("b", 2), ("a", 1)]), ("by name", [("b", None), ("a", None)])): out = page(backlog(name, *reqs)); ok(f"the picture begins with {name}", re.search(r"^ 要件 +a  a", out, re.M), out)
+
 # ---------- gui.html shows the same record ----------
 
 # Its own functions, with the folder of a project in place of the one that a browser hands over. Whoever asks for more than reading gets an error.
@@ -268,12 +326,12 @@ const folder = p => ({ kind: "directory", name: path.basename(p), getDirectoryHa
       all[q.id] = { word: q.now.word, attempt: w.attempt, round: w.round, last: w.last, ai: w.ai, run: w.run, met: [m.good, m.total], manual: q.manual, review: review && review.found, open: m.step ? m.step.open : [],
         steps: w.steps.map(s => [s.role, s.attempt, s.round, s.lost, s.stop === null]), command: q.now.cmd, count: g.ROLES.map(r => g.stageOf(w, r).count), time: g.ROLES.map(r => g.stageOf(w, r).time), unsure: w.steps.some(s => s.unsure), asking: w.asking.map(a => [a.role, a.what]) };
     }
-    out[name] = { shown: v.board && v.board.last, limit: v.board && v.board.limit, live: v.live, all };
+    out[name] = { shown: v.board && v.board.last, limit: v.board && v.board.limit, live: v.live, todo: g.backlogOf(v).todo.map(q => q.path), all };
   }
   console.log(JSON.stringify(out));
 })();"""
 # A browser sees neither the logs of the AI, nor the programs that run, nor which branch has been merged. It says so instead of guessing.
-OTHER = {"asks": "実行中", "layout: asks": "実行中", "layout: wide": "実行中", "layout: limit-6": "実行中", "layout: limit-12": "実行中", "asks before the first agent": "準備中", "silent": "実行中", "killed": "実行中", "merged": "達成", "merged without a merge commit": "達成", "merged, branch deleted": "動きなし"}
+OTHER = {"asks": "実行中", "layout: asks": "実行中", "layout: wide": "実行中", "layout: limit-6": "実行中", "layout: limit-12": "実行中", "asks before the first agent": "準備中", "silent": "実行中", "killed": "実行中", "killed before anything was done": "準備中", "merged": "達成", "merged without a merge commit": "達成", "merged, branch deleted": "動きなし"}
 UNSURE = {"interrupted, then the next agent", "interrupted, then started again", "nobody has finished looking", "closed in the middle", "an agent that never came back"}  # it does not know when they stopped
 if not shutil.which("node"): print("skipped: no node (gui.html next to the dashboard)")
 else:
@@ -282,7 +340,8 @@ else:
     if gui: ok("gui: how a time is written", gui["spans"] == [load(d)["span"](s) for s in spans], gui["spans"])
     ok("gui: enough to compare", sum(len(s["all"]) for s in SEEN.values()) > 60, len(SEEN)); ok("gui: the exceptions are in use", set(OTHER) | UNSURE <= set(SEEN), (set(OTHER) | UNSURE) - set(SEEN))
     for name, s in SEEN.items() if gui else ():
-        b = gui[name]; ok(f"gui: {name}: the same requirements", b["all"].keys() == s["all"].keys() and (not s["all"] or (b["shown"], b["limit"], b["live"]) == (s["shown"], s["limit"], None)), b)
+        b = gui[name]; ok(f"gui: {name}: the same backlog", b["todo"] == s["todo"] or name in OTHER, (b["todo"], s["todo"]))
+        ok(f"gui: {name}: the same requirements", b["all"].keys() == s["all"].keys() and (not s["all"] or (b["shown"], b["limit"], b["live"]) == (s["shown"], s["limit"], None)), b)
         for rid, want in s["all"].items():
             got = {**b["all"][rid]}; got["time"] = [round(t["base"] + t["open"] * s["now"], 1) for t in got["time"]]; unsure = got.pop("unsure"); want = {**want, "word": OTHER.get(name, want["word"])}
             if name in OTHER: want["command"] = got["command"]

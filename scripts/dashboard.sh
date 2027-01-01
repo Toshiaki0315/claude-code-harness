@@ -3,6 +3,10 @@
 # 使い方: scripts/dashboard.sh [--once] [requirements/<要件ファイル>.md]
 #   --once を付けると、今の状態を1回だけ表示して終わる。
 #   要件ファイルを付けると、その要件を大きく表示する（省くと、最後に動いた要件）。
+#         scripts/dashboard.sh --next
+#   次に実装する要件ファイルのパスだけを表示する。未着手のうち、「優先順位」の番号が一番小さいもの。
+#   終わっていない要件の作業ブランチにいるときは、その要件（続きから進めるため）。
+#   開発ループが、要件を指定されなかったときに使う（未着手が無ければ終了コード2、始められなければ1）。
 #
 # - 読むだけで、何も書き換えない。AI は呼ばず、外部とも通信しない。
 # - 数字の元は、hook（.claude/hooks/record-progress.sh）と run-loop.sh が書く記録、Git、要件ファイル。
@@ -66,6 +70,12 @@ def parse_events(text):
     return sorted(events, key=lambda e: e["at"])
 
 
+def rank_of(text):
+    """The number at the start, full-width digits included. None: undecided, so behind all the others."""
+    number = re.match(r"\s*([0-9]+(?:\.[0-9]+)?)", unicodedata.normalize("NFKC", text))
+    return float(number[1]) if number else None
+
+
 def parse_requirement(text):
     text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
     head = re.split(r"^## ", text, flags=re.M)[0]
@@ -77,8 +87,11 @@ def parse_requirement(text):
     for line in (body.group(1) if body else "").split("\n"):
         conditions += bool(re.match(r"\s*[-*]\s*\[[ xX]\]", line))
         manual += bool(re.match(r"\s*[-*]\s*検証[:：]\s*手動[:：]", line))
+    ranks = re.findall(r"^[-*][ \t]*優先順位[:：](.*)$", head, re.M)
     return {"id": field(r"^[-*][ \t]*ID[:：][ \t]*([\w.-]*)"), "title": field(r"^#[ \t]+(?:要件[:：][ \t]*)?(.*)$"),
-            "status": field(r"^[-*][ \t]*状態[:：][ \t]*([^\s/]*)"), "conditions": conditions, "manual": manual}
+            "status": field(r"^[-*][ \t]*状態[:：][ \t]*([^\s/]*)"), "conditions": conditions, "manual": manual,
+            "rank": rank_of(ranks[-1]) if ranks else None, "left": len(re.findall(r"(?<!\$)\{\{[^{}]*\}\}", text)),
+            "named": field(r"^[-*][ \t]*ID[:：](.*)$")}
 
 
 def requirements():
@@ -280,8 +293,11 @@ def tally(steps, checked, now):
 
 def judge(req, item, repo, now):
     """The state of a requirement: (icon, style, word, what it means, what to do next)."""
-    work, phase, unattended = "harness/" + req["id"], item["phase"], bool(item["run"])
+    work = "harness/" + req["id"]
     exists, codex = work in repo["tips"], item["ai"] == "codex"
+    if not exists and not item["steps"] and (is_gone(item["loop"]) or item["phase"] == "exit" and item["code"] not in (0, 2, 3, 4)):
+        item = {**item, "phase": "none", "loop": None, "asking": [], "why": ""}  # it ended before anything was done: as good as never begun
+    phase, unattended = item["phase"], bool(item["run"])
     tip, committed = repo["tips"].get(work, ("", 0))
     # A new branch without commits is a part of the base branch as well: its tip is a commit from there.
     fresh = tip in repo["own"] and req["id"] not in repo["landed"] and not committed > item["begin"] > 0
@@ -341,9 +357,44 @@ def judge(req, item, repo, now):
 
     if exists and work == repo["branch"] and fresh:
         return "▶", "ok", "準備中", "作業ブランチができました。担当は、まだ動いていません", ""
-    if exists or req["status"] == "実行中":
+    if exists or req["status"] == "実行中" or os.path.exists(os.path.join(ROOT, ".harness-logs", req["id"] + ".md")):
         return "■", "dim", "記録なし", "担当が動いた記録がありません（この画面を入れる前の作業か、hook が動いていません）", ""
     return "○", "dim", "未着手", "", "始める: /dev-loop " + path + "（Codex では $dev-loop）"
+
+
+def backlog(reqs, states):
+    """What is still to be made, the first one first. gui.html shows it in the same order (byRank)."""
+    return sorted((r for r in reqs if states[r["id"]][2] == "未着手"), key=lambda r: (r["rank"] is None, r["rank"] or 0, r["path"]))
+
+
+def next_up():
+    """Print the path of the requirement to take next: the unfinished one of the current work branch, or else
+    the first of the backlog. Neither is ever skipped: the order is for people to decide."""
+    v, here = look("", False), git("branch", "--show-current")
+    def word(r):
+        return v["states"][r["id"]][2]
+    busy = [r["path"] for r in v["reqs"] if v["items"][r["id"]]["loop"] and word(r) in ("準備中", "実行中", "再確認中")]
+    if busy:
+        sys.exit("エラー: 無人モードで実行中の要件があります: " + busy[0] + "\n終わってから始めてください（様子は scripts/dashboard.sh で見られます）。")
+    begun = [r for r in v["reqs"] if here == "harness/" + r["id"] and word(r) not in ("未着手", "成功", "達成", "完了", "保留")]
+    todo = begun + backlog(v["reqs"], v["states"])
+    if not todo:
+        print("未着手の要件はありません。", file=sys.stderr)
+        sys.exit(2)
+    top, wrong = todo[0], []
+    if not re.fullmatch(r"[A-Za-z0-9][\w.-]*", top["named"], re.A) or re.search(r"\.\.|\.$|\.lock$", top["named"]):
+        wrong.append("ID が無いか、ブランチ名に使えない: " + (top["named"] or "（なし）"))
+    same = [r["path"] for r in v["reqs"] if r["id"] == top["id"] and r is not top]
+    if same:
+        wrong.append("同じ ID の要件が、ほかにもある: " + same[0])
+    if top["left"]:
+        wrong.append(f"まだ書いていない {{{{...}}}} が、{top['left']}か所ある")
+    if not top["conditions"]:
+        wrong.append("受け入れ条件が無い")
+    if wrong:
+        sys.exit("エラー: 次の要件を、まだ始められません: " + top["path"] + "".join("\n  - " + w for w in wrong) +
+                 "\n要件ファイルを直すか、gui.html の「PBL」で順番を変えてください。")
+    print(top["path"])
 
 
 # ---------- how it looks ----------
@@ -719,7 +770,7 @@ def look(wanted, live):
     # The one asked for, else the one that moved last, else that of the branch, else the next to do.
     order = [r for r in reqs if wanted and r["path"] == wanted] or \
         sorted((r for r in reqs if mine[r["id"]]), key=lambda r: mine[r["id"]][-1]["at"], reverse=True)[:1] or \
-        [r for r in reqs if repo["branch"] == "harness/" + r["id"]] or [r for r in reversed(reqs) if states[r["id"]][0] == "○"] or reqs
+        [r for r in reqs if repo["branch"] == "harness/" + r["id"]] or backlog(reqs, states) or reqs
     req = order[0] if order else None
     v = {"now": now, "live": live, "blink": int(now) % 2, "reqs": reqs, "items": items, "states": states, "req": req,
          "rows": rows, "sums": tally([s for i in items.values() for s in i["steps"]], "", now),
@@ -732,7 +783,8 @@ def look(wanted, live):
         v["ahead"] = int(git("rev-list", "--count", repo["base"] + ".." + work) or 0)
         v["pushed"] = v["ahead"] - int(git("rev-list", "--count", work, "--not", repo["base"], "--remotes") or 0)
     if repo["branch"] == work:
-        v["dirty"] = sum(1 for line in git("status", "--porcelain", "--untracked-files=all").split("\n") if line and ".harness-logs/" not in line)
+        # Without the requirements: people write and sort them at any time, and that does not stop the loop.
+        v["dirty"] = sum(1 for line in git("status", "--porcelain", "--untracked-files=all", "--", ":/", ":(exclude)requirements").split("\n") if line and ".harness-logs/" not in line)
 
     v["moved"], size = activity(v["item"])
     if live:
@@ -749,13 +801,16 @@ def look(wanted, live):
 
 
 def main():
+    if ARGS == ["--next"]:
+        return next_up()
     wanted = next((a for a in ARGS if not a.startswith("-")), "")
     unknown = [a for a in ARGS if a.startswith("-") and a != "--once"]
     if wanted:
         wanted = os.path.relpath(os.path.realpath(wanted), ROOT)
     if unknown or wanted and wanted not in [r["path"] for r in requirements()]:
-        sys.exit("エラー: " + ("知らないオプションです: " + unknown[0] if unknown else "このプロジェクトの要件ファイルではありません: " + wanted) +
-                 "\n使い方: scripts/dashboard.sh [--once] [requirements/<要件ファイル>.md]")
+        sys.exit("エラー: " + ("--next は、ほかの指定と一緒には使えません。" if "--next" in ARGS else "知らないオプションです: " + unknown[0]
+                               if unknown else "このプロジェクトの要件ファイルではありません: " + wanted) +
+                 "\n使い方: scripts/dashboard.sh [--once] [requirements/<要件ファイル>.md] / scripts/dashboard.sh --next")
     screen = sys.stdout.isatty()
     try:
         keys = os.open("/dev/tty", os.O_RDONLY) if screen and "--once" not in ARGS else None
