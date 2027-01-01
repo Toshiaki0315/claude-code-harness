@@ -7,7 +7,7 @@ const file = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 const html = file("gui.html");
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const pure = script.match(/\/\* -+ 画面に触れない処理（ここから[\s\S]*?画面に触れない処理（ここまで） -+ \*\//)[0];
-const g = vm.createContext({}); vm.runInContext(pure, g);
+const g = vm.createContext({ TextDecoder }); vm.runInContext(pure, g);
 let pass = 0, fail = 0;
 function ok(name, good, detail) { if (good) pass++; else { fail++; console.log("NG: " + name, detail === undefined ? "" : JSON.stringify(detail)); } }
 const same = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), got);
@@ -22,8 +22,13 @@ const names = a => [...html.matchAll(new RegExp(`data-${a}="([^"]+)"`, "g"))].ma
 same("tabs and panels match", names("tab"), names("panel"));
 ok("links to tabs", names("go").every(n => names("tab").includes(n)));
 ok("nothing is loaded or sent", !/(src|href)="|https?:\/\/(?!docs)|fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|@import/.test(html.replace(/\/\^https\?:.*?\//g, "")));
-ok("no file is ever written", !/createWritable|showSaveFilePicker|removeEntry|create:\s*true|mode:\s*"readwrite"|\.move\(/.test(script));
-ok("folders are opened for reading", (script.match(/(showDirectoryPicker|(query|request)Permission)\(\{/g) || []).length === (script.match(/mode: "read"\}\)/g) || []).length);
+// The page writes two things only: the lines 優先順位 and 見積 of a requirement, when somebody changes them in the PBL. Every way to write is in these two functions, and only this change uses them.
+const body = name => script.match(new RegExp(`\\n((?:async )?function ${name}\\([\\s\\S]*?\\n\\}\\n)`))[1], count = (text, what) => text.split(what).length - 1;
+const writers = ["mayWrite", "putText"].map(body), others = writers.reduce((s, f) => s.replace(f, ""), script), WRITES = /createWritable|showSaveFilePicker|removeEntry|create:\s*true|mode:\s*"readwrite"|\.move\(/g;
+same("nothing else writes a file, or asks to", others.match(WRITES), null);
+same("what the two functions use", writers.map(f => f.match(WRITES)), [['mode: "readwrite"', 'mode: "readwrite"'], ["createWritable"]]);
+for (const [name, user] of [["putText", "writeLines"], ["writeLines", "changeLine"], ["mayWrite", "changeLine"]]) ok(`only ${user} uses ${name}`, count(body(user), name + "(") > 0 && count(script, name + "(") === count(body(user), name + "(") + 1);
+ok("everything else is opened for reading", count(others, 'mode: "read"})') > 1 && (others.match(/(showDirectoryPicker|(query|request)Permission)\(\{/g) || []).length === count(others, 'mode: "read"})'));
 
 // Icons and pictures. The page draws them itself, so no file is needed.
 const art = script.match(/\/\* -+ 絵（ここから[\s\S]*?絵（ここまで） -+ \*\//)[0], d = vm.createContext({}); vm.runInContext(art, d);
@@ -42,7 +47,7 @@ for (const n of Object.keys(d.PICTURES)) same("picture: " + n, drawn(d.pictureSv
 const literals = (text, ...patterns) => patterns.flatMap(p => [...text.matchAll(p)].flatMap(m => [...m[1].matchAll(/"(\w+)"/g)].map(x => x[1])));
 const page = script.replace(art, ""), shapes = table("SHAPES"), looks = table("LOOKS");
 const icons = [...names("ic"), ...Object.values(shapes).map(x => x[0]), ...Object.values(looks).map(x => x.icon), ...Object.values(table("JUDGED")).map(x => x[2]),
-  ...literals(page.replace(/, "round"\)/g, ")"), /\bicon\(([^)]*)\)/g, /\bmark\("\w+", (?:"[^"]*"|[^",]+), ([^,]+),/g, /\btitle\(([^,]+),/g, /"", ("\w+")\)/g, /\{icon:("\w+")/g)];
+  ...literals(page.replace(/, "round"\)/g, ")"), /\bicon\(([^)]*)\)/g, /\bmark\("\w+", (?:"[^"]*"|[^",]+), ([^,]+),/g, /\btitle\(([^,]+),/g, /"", ("\w+")\)/g, /\{icon:("\w+")/g, /\b(?:part|way)\(("\w+"), "/g, /\badd\(("\w+"), "[^"]*", \{/g)];
 const pictures = [...names("pic"), ...Object.values(looks).map(x => x.pic), ...literals(page, /\bpic\(([^)]*)\)/g, /\b(?:empty|face)\(([^,)]*)/g, /\bpic:("\w+")/g)];
 same("every icon in use exists", icons.filter(n => !d.ICONS[n]), []);
 same("every picture in use exists", pictures.filter(n => !d.PICTURES[n]), []);
@@ -68,7 +73,7 @@ same("commands", g.runCommands("a").map(c => c.text), ["/dev-loop requirements/a
 same("where to correct it", g.checkRequirement({ fields: { ...data(good).fields, fScope: "a\n{{b}}" }, crits: [["{{c}}", "d"], ["e", ""]], preserved: "" }).map(x => x.at), ["fScope", "1:1"]);
 
 // Requirement files: what is read is written again
-const full = { fields: { fTitle: "一時停止", fId: "2026-12-31-pause", fDate: "2026-12-31", fStatus: "保留", fPurpose: "a\nb", fBackground: "c", fScope: "d\ne", fNonScope: "f", fConstraints: "g", fDone: "h", fQuestions: "", fRefs: "i" }, crits: [["x", "手動: y", true], ["z", "`w`", false]], preserved: "## メモ\n\n- m" };
+const full = { fields: { fTitle: "一時停止", fId: "2026-12-31-pause", fDate: "2026-12-31", fStatus: "保留", fRank: "3", fSize: "M", fPurpose: "a\nb", fBackground: "c", fScope: "d\ne", fNonScope: "f", fConstraints: "g", fDone: "h", fQuestions: "", fRefs: "i" }, crits: [["x", "手動: y", true], ["z", "`w`", false]], preserved: "## メモ\n\n- m" };
 const text = g.writeRequirement(full, "2027-01-01"), again = g.readRequirement(text);
 const inOrder = d => [Object.keys(full.fields).map(k => d.fields[k]), d.crits, d.preserved];
 same("written and read", inOrder(again.data), inOrder(full)); ok("and written again", g.writeRequirement(again.data, "x") === text);
@@ -79,8 +84,40 @@ same("a lost line is reported", g.lostLines("# 要件: a\n\n前書き\n\n## 目�
 const short = "# 要件: a\r\n\r\n- ID: b\r\n- 作成日: 2026-12-31\r\n\r\n## 目的\r\n\r\nc\r\n", shortData = g.readRequirement(short).data;
 same("the same as the file", [g.sameRequirement(short, shortData), g.sameRequirement(short, { ...shortData, fields: { ...shortData.fields, fDate: "" } }), g.sameRequirement(short, { ...shortData, fields: { ...shortData.fields, fPurpose: "d" } }), g.sameRequirement(short + "\n### x\n\n前書き", shortData), g.sameRequirement("前書き\n" + short, shortData)], [true, true, false, false, false]);
 
+// The PBL: what is still to be made, in the order of the ranks. scripts/dashboard.sh --next takes the first one (tests/test_dashboard.py).
+same("rank", ["1", " 2 まで", "３", "1.5", "0", "未定", "", "{{1}}", "-1", undefined].map(x => g.rankOf(x)), [1, 2, 3, 1.5, 0, null, null, null, null, null]);
+same("size", ["S", "m（ふつう）", "Ｌ", "S / M / L / ?", "?", "", "SS", "小", undefined].map(x => g.sizeOf(x)), ["S", "M", "L", "?", "?", "?", "?", "?", "?"]);
+same("the template is undecided", [g.rankOf(g.readRequirement(file("requirements/_template.md")).data.fields.fRank), g.readRequirement(file("requirements/_template.md")).data.fields.fSize], [null, "?"]);
+ok("a rank that is no number", review({}).length === 0 && g.checkRequirement({ ...data(good), fields: { ...data(good).fields, fRank: "高" } }).map(x => x.level + x.at).join() === "warnfRank");
+const rows = ranks => ranks.map((rank, i) => ({ path: `requirements/${"abcdefgh"[i]}.md`, rank })), order = list => list && list.map(q => q.path[13]).join(""), P = x => x && `requirements/${x}.md`;
+same("the smallest first, then by name, undecided ones last", order(rows([null, 3, 1, 1, null, 2]).sort(g.byRank)), "cdfbae");
+same("where a move leads", [["b", { by: -1 }], ["b", { by: 1 }], ["c", { before: P("a") }], ["a", { before: "" }], ["a", { by: -1 }], ["c", { by: 1 }], ["a", { before: P("b") }], ["x", { by: 1 }], ["a", { before: P("x") }]].map(([q, to]) => order(g.shifted(rows([1, 2, 3]), P(q), to))), ["bac", "acb", "cab", "bca", null, null, null, null, null]);
+let seed = 1, moves = 0; const dice = n => (seed = seed * 48271 % 2147483647) % n, wrong = [];
+for (let i = 0; i < 4000; i++) {
+  const list = rows(Array.from({ length: 1 + dice(8) }, () => [null, dice(5), dice(40) / 2][dice(3)])).sort(g.byRank), want = g.shifted(list, list[dice(list.length)].path, [{ by: -1 }, { by: 1 }, { before: list[dice(list.length)].path }, { before: "" }][dice(4)]);
+  if (!want) continue;
+  const edits = g.rankChanges(want), written = list.map(q => ({ ...q, ...edits.find(e => e.path === q.path) })); moves++;
+  if (order(written.sort(g.byRank)) !== order(want) || edits.some(e => list.find(q => q.path === e.path).rank === e.rank)) wrong.push([list, order(want), edits]);
+}
+ok("the files always say the same as the page after a move", moves > 2000 && !wrong.length, wrong[0]);
+same("no more files than necessary", [[1, 2, 3], [1, 2, null, null], [10, 20, 30], [null, null, null]].map(r => g.rankChanges(g.shifted(rows(r), P("b"), { by: -1 })).map(e => e.path[13] + e.rank).join()), ["b1,a2", "b1,a2", "b10,a20", "b1"]);
+
+const HEAD = "# 要件: x\n\n- ID: a\n- 状態: 未着手\n", REST = "\n## 背景\n\n- 優先順位: 5\n- 見積: S\n", line = (l, name = "優先順位", value = 7) => { const t = g.withLine(HEAD + l + REST, name, value); return t && t.startsWith(HEAD) && t.endsWith(REST) && t.slice(HEAD.length, t.length - REST.length); };
+same("only the number changes", ["- 優先順位: 2\n", "- 優先順位: 2（急ぎ）\n", "* 優先順位：３\n", "- 優先順位:   1.5 まで\n- 見積: S\n", "- 優先順位: 未定\n", "- 優先順位:\n", "- 優先順位: {{数字}}\n", "- 見積: S\n"].map(l => line(l)),
+  ["- 優先順位: 7\n", "- 優先順位: 7（急ぎ）\n", "* 優先順位： 7\n", "- 優先順位:   7 まで\n- 見積: S\n", "- 優先順位: 7\n", "- 優先順位: 7\n", "- 優先順位: 7\n", "- 優先順位: 7\n- 見積: S\n"]);
+same("only the estimate changes", ["- 見積: S\n", "- 見積: S / M / L / ?\n", "* 見積： ｍ（2日）\n", "- 見積: S（小さい）\n", "- 見積: ?（調べてから）\n", "- 見積:\n", "- 見積: 大きい\n", "- 見積: Small\n", "- 優先順位: 2（急ぎ）\n", ""].map(l => line(l, "見積", "L")),
+  ["- 見積: L\n", "- 見積: L\n", "* 見積： L（2日）\n", "- 見積: L\n", "- 見積: L（調べてから）\n", "- 見積: L\n", "- 見積: L\n", "- 見積: L\n", "- 優先順位: 2（急ぎ）\n- 見積: L\n", "- 見積: L\n"]);
+same("and back to unknown", line("- 見積: M（2日）\n", "見積", "?"), "- 見積: ?（2日）\n");
+same("the line is added where there is none", [g.withLine("# x\r\n- ID: a\r\n\r\n## 目的\r\n", "優先順位", 2), g.withLine("# x\n\n## 目的\n", "見積", "M"), g.withLine("- ID: a", "優先順位", 2), g.withLine("- 見積: S\n- ID: a\n", "優先順位", 2)], ["# x\r\n- ID: a\r\n- 優先順位: 2\r\n\r\n## 目的\r\n", "# x\n\n- 見積: M\n\n## 目的\n", "- ID: a\n- 優先順位: 2", "- 見積: S\n- ID: a\n- 優先順位: 2\n"]);
+same("the last one counts", g.withLine("- 優先順位: 1\n- 優先順位: 2\n", "優先順位", 3), "- 優先順位: 1\n- 優先順位: 3\n");
+same("a comment is no line", [g.withLine("- ID: a\n<!--\n- 見積: S\n-->\n", "見積", "M"), line("- 見積: S <!-- a\nb -->\n", "見積", "M"), line("- 見積: <!-- a\nb --> S\n", "見積", "M")], ["- ID: a\n- 見積: M\n<!--\n- 見積: S\n-->\n", "- 見積: M <!-- a\nb -->\n", null]);
+same("nor is a line put into one", [["優先順位", 2], ["見積", "M"]].map(x => g.withLine("- ID: a <!-- x\n-->\n", ...x)), [null, null]);
+same("nor is it read", [g.readRequirement("- ID: a <!-- x -->\n- 優先順位: 2\n<!--\n- 優先順位: 1\n- 見積: S\n-->\n").data.fields].map(f => [f.fId, f.fRank, f.fSize]), [["a", "2", "?"]]);
+same("the lines that the page may write", Object.keys(g.OWN_LINES), ["優先順位", "見積"]);
+same("what counts as the same", [["優先順位", "a\n- 優先順位: 1\nb", "a\nb\n* 優先順位： 9"], ["見積", "a\n- 見積: S", "a\n- 見積: L"], ["優先順位", "a\nb", "a\nb "], ["優先順位", "a", "a\n優先順位: 1"], ["優先順位", "- 見積: S", "- 見積: L"], ["見積", "- 優先順位: 1", "- 優先順位: 2"], ["状態", "- 状態: a", "- 状態: b"]].map(x => g.onlyLine(...x)), [true, true, false, false, false, false, false]);
+
 // Templates: only the blanks are left to write
-const empty = { fields: { ...full.fields, fTitle: "", fId: "", fDate: "", fStatus: "未着手", fPurpose: "", fBackground: "", fScope: "", fNonScope: "", fConstraints: "", fDone: "x", fRefs: "" }, crits: [["", "", false], ["既存のテストが全て通る", "テストコマンドが終了コード0", false]], preserved: "" };
+const empty = { fields: { ...full.fields, fTitle: "", fId: "", fDate: "", fStatus: "未着手", fRank: "", fSize: "?", fPurpose: "", fBackground: "", fScope: "", fNonScope: "", fConstraints: "", fDone: "x", fRefs: "" }, crits: [["", "", false], ["既存のテストが全て通る", "テストコマンドが終了コード0", false]], preserved: "" };
 for (const t of g.TEMPLATES) {
   const d = g.fillTemplate(t.key, empty, "2026-12-31", "npm test");
   if (t.key === "blank") { same("blank is blank", d, empty); continue; }
@@ -204,6 +241,11 @@ same("one that runs is shown once, and an old one not at all", [lines(...turn(30
 v = board(lines(...turn(300, {}, [I, 0])), { logs: [log("b.md", NOTE, Date.now())], head: "harness/b", branches: { main: 1, "harness/a": 1, "harness/b": 1 } }); same("a newer one without a record", [v.live.id, v.board.last], ["b", "a"]);
 same("without a record", [see({}).board, see({}).records, see({ files: { ".claude/settings.json": file(".claude/settings.json") } }).records], [null, false, true]);
 same("groups", ["完了", "達成", "成功", "実行中", "準備中", "再確認中", "返事待ち", "失敗", "動きなし", "記録なし", "未着手", "保留"].map(g.groupOf).join(""), "000111222234");
+const ranked = (id, fStatus, fRank) => ({ path: `requirements/${id}.md`, text: g.writeRequirement({ ...full, fields: { ...full.fields, fId: id, fStatus, fRank } }, "") }), parts = v => Object.entries(g.backlogOf(v)).map(([k, l]) => k + ":" + l.map(q => q.id).join(""));
+same("the parts of the PBL", parts(board(lines(...turn(300, {}, [I, 0]), ...turn(300, { branch: "harness/b" }, ...good4), at(100, "Stop", { branch: "harness/b" }), ...turn(300, { branch: "harness/f" }, [I, 9]), at(100, "Stop", { branch: "harness/f" })), {
+  branches: { main: 1, "harness/a": 1, "harness/b": 1, "harness/f": 1 }, reqs: [ranked("a", "未着手", "1"), ranked("b", "未着手", "2"), ranked("c", "未着手", "未定"), ranked("d", "未着手", "4"), ranked("e", "未着手", "3"), ranked("g", "完了", "0"), ranked("h", "保留", "0")] })), ["todo:edc", "doing:a", "check:bf", "done:g", "hold:h"]);
+const ended = (code, more) => one(lines(at(60, "LoopStart", { run: "r", role: "" }), at(50, "LoopEnd", { run: "r", code })), { branches: { main: 1 }, head: "main", ...more }).now;
+same("a run that ended before anything was done has not begun", [ended(1), ended(1, { branches: { main: 1, "harness/a": 1 } }), ended(2), ended(4)].map(n => n.word), ["未着手", "途中で停止", "失敗", "再確認で失敗"]);
 same("every state of a requirement has a group", [...new Set([...pure.matchAll(/\bstate\("\w+", "\w*", (?:exit \? )?"([^"]+)"/g)].map(m => m[1]))].filter(x => g.GROUPS[g.groupOf(x)][1] === "warn" && /^(実行中|完了|成功|達成|準備中|再確認中|保留|未着手)$/.test(x)), []);
 
 // Permissions. tests/test_claude.py asks the real Claude Code the same questions.
@@ -236,5 +278,38 @@ const c = g.codexRules(rules("allow Bash(npx eslint:*)", "ask Bash(npm ci)", "de
 same("rules for Codex", c.text.trim().split("\n"), ['prefix_rule(pattern = ["npx", "eslint"], decision = "allow")', 'prefix_rule(pattern = ["npm", "ci"], decision = "prompt")', 'prefix_rule(pattern = ["terraform", "apply"], decision = "forbidden")']);
 same("not for Codex", c.skipped, ["Read(x)", "Bash(a | b)"]); ok("what allow means there", c.notes[0].includes("サンドボックスの外"));
 
-console.log(`[gui] passed=${pass} failed=${fail}`);
-process.exit(fail ? 1 : 0);
+// After a change the keys stay where they were. At the end of the list they go to the arrow back, never to the estimate: the next key would change it.
+const keys = vm.createContext({ pbl: {} }); vm.runInContext(body("keepFocus"), keys);
+function focused(button, row) { // row: which parts of it can be used
+  const parts = Object.keys(row).map(n => ({ n, tag: n === "size" ? "select" : "button", disabled: !row[n], focus() { keys.got = n; } }));
+  const all = s => parts.filter(e => (!/^\w/.test(s) || s.startsWith(e.tag + "[")) && (!s.includes('="') || s.includes(`="${e.n}"`)) && !(s.includes(":not(:disabled)") && e.disabled));
+  Object.assign(keys, { got: "", document: { querySelectorAll: () => [{ dataset: { path: "a" }, querySelectorAll: all, querySelector: s => all(s)[0] || null }] } }); keys.pbl.button = button; keys.keepFocus("a"); return keys.got;
+}
+same("where the keys go after a change", [["rise", 1, 1, 1], ["rise", 0, 0, 1], ["fall", 1, 1, 0], ["size", 0, 0, 1]].map(([b, top, rise, fall]) => focused(b, { size: 1, top, rise, fall })), ["rise", "fall", "rise", "size"]);
+same("the last one left has no arrows", focused("rise", { size: 1 }), "");
+
+// Writing one of the two lines, with files that exist only here. breaks: writing this text into this file fails. meanwhile: what somebody else does in between.
+const disk = vm.createContext({ TextDecoder, onlyLine: g.onlyLine }); vm.runInContext(body("putText") + body("writeLines"), disk);
+async function write(files, edits, { breaks = () => false, meanwhile = () => {}, name = "優先順位" } = {}) {
+  const dates = {}, done = [], handle = n => ({
+    getFile: async () => ({ lastModified: dates[n] || 0, arrayBuffer: async () => Buffer.from(files[n]) }),
+    createWritable: async () => { let next = ""; return { write: async t => { next += t; if (meanwhile(n, files)) dates[n] = (dates[n] || 0) + 1; }, abort: async () => { next = null; },
+      close: async () => { if (breaks(n, next)) throw new Error("disk full"); files[n] = next; dates[n] = (dates[n] || 0) + 1; } }; } });
+  const dir = { getDirectoryHandle: async () => ({ getFileHandle: async n => { if (!(n in files)) throw new Error("gone: " + n); return handle(n); } }) };
+  const error = await disk.writeLines({ dir }, name, edits.map(([n, make]) => ({ path: "requirements/" + n, make })), done).then(() => "", e => e.message);
+  return [Object.values(files).map(String).join("|"), done.map(j => j.path).join(), error];
+}
+const A = "- ID: a\n- 優先順位: 1\n", B = "- ID: b\n- 優先順位: 2\n", to = rank => text => g.withLine(text, "優先順位", rank), both = [["a", to(2)], ["b", to(1)]], A2 = A.replace("1", "2"), B1 = B.replace("2", "1");
+(async () => {
+  same("written", await write({ a: A, b: B }, both), [A2 + "|" + B1, "requirements/a,requirements/b", ""]);
+  same("the estimate", await write({ a: A }, [["a", t => g.withLine(t, "見積", "M")]], { name: "見積" }), [A + "- 見積: M\n", "requirements/a", ""]);
+  for (const name of ["見積", "状態"]) same("nothing but the line that is to change: " + name, (await write({ a: A, b: B }, both, { name })).slice(0, 2), [A + "|" + B, ""]);
+  for (const [name, second] of Object.entries({ "another line": t => t.replace("ID: b", "ID: c"), "nothing to write": () => null, "a file that is gone": null })) {
+    const [files, done, error] = await write({ a: A, b: B }, [both[0], second ? ["b", second] : ["c", to(1)]]); same(name + " stops it before the first file", [files, done, error !== ""], [A + "|" + B, "", true]); }
+  same("a file in another encoding is left alone", (await write({ a: A, b: Buffer.from([0x2d, 0x83, 0x65, 0x0a]) }, both)).slice(1), ["", "requirements/b が UTF-8 で書かれていない"]);
+  same("the second one fails: the first one is put back", await write({ a: A, b: B }, both, { breaks: n => n === "b" }), [A + "|" + B, "", "disk full"]);
+  same("and where that fails as well, the page knows", await write({ a: A, b: B }, both, { breaks: (n, t) => n === "b" || t === A }), [A2 + "|" + B, "requirements/a", "disk full"]);
+  same("what somebody else has just written stays", await write({ a: A, b: B }, both, { meanwhile: (n, files) => n === "b" && (files.b = "new") }), [A + "|new", "", "requirements/b が、ほかで書き換えられた"]);
+  console.log(`[gui] passed=${pass} failed=${fail}`);
+  process.exit(fail ? 1 : 0);
+})();

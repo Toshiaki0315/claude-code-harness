@@ -36,7 +36,8 @@ for t in ${1#A-}; do
   ( cd "$W" && mkdir -p "n-$t" && ./harness/create-new.sh my-app --type $t --dir "$W/n-$t" >/dev/null 2>"$W/n-$t.err" )
   ok "$t named = in place" "[ \"\$(diff -r -x .git '$W/n-$t/my-app' . | grep -E '^([<>]|Only|Binary)')\" = '> /claude-code-harness*.zip' ]"
   if [ $t = generic ]; then ok "settings.json = the one of the master" "cmp .claude/settings.json '$SRC/.claude/settings.json'"; fi
-  if [ $t != generic ]; then ok "$t setup has no placeholder" "! grep -q '{{' requirements/$D-setup.md"; fi
+  if [ $t != generic ]; then ok "$t setup has no placeholder" "! grep -q '{{' requirements/$D-setup.md"
+    ok "$t setup comes first" "[ \"\$(scripts/dashboard.sh --next)\" = requirements/$D-setup.md ]"; fi
 done
 
 

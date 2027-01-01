@@ -1,7 +1,16 @@
 #!/bin/sh
 # 開発ループをヘッドレス（無人）で実行する。
-# 使い方: scripts/run-loop.sh [--codex] requirements/<要件ファイル>.md
-#   --codex を付けると、Claude Code の代わりに Codex で実行する。
+# 使い方: scripts/run-loop.sh [--codex] [--stack] [requirements/<要件ファイル>.md]
+#         scripts/run-loop.sh [--codex] [--stack | --no-stack] --all | --count <件数>
+#   要件ファイル : それを実行する。省くと、一番上の要件（未着手のうち、「優先順位」の番号が一番小さいもの）。
+#                  終わっていない要件の作業ブランチにいるときは、その続き。
+#   --all        : 省いたときと同じように選びながら、未着手が無くなるまで続ける。
+#   --count <n>  : 同じように続けて、n 件で止まる。
+#     どちらも、要件ごとに作業ブランチを分け、前の要件の変更の上に次の要件を作る。失敗したら、そこで止まる。
+#   --no-stack   : --all と --count で、積み上げずに、どの要件も始めたときのブランチから作る。終わると、そこへ戻る。
+#                  通常は main。どれかの作業ブランチで始めたときも main。
+#   --stack      : 終わった要件の作業ブランチにいるときに、その変更の上に次の要件を作る（付けなければ、始めずに止まる）。
+#   --codex      : Claude Code の代わりに Codex で実行する。
 #
 # 前提（Claude Code）:
 # - Claude Code CLI (claude) がインストール・ログイン済みであること
@@ -14,28 +23,54 @@
 # - Codex CLI (codex) がインストール・ログイン済みであること
 # - このフォルダで一度 codex を対話モードで起動し、フォルダを信頼し、/hooks で hook を承認済みであること
 #
-# 環境変数（Claude Code だけ。Codex には同じ上限が無い）:
+# 環境変数（Claude Code だけ。Codex には同じ上限が無い。--all と --count では、要件1件ごとの上限）:
 # - MAX_TURNS   : ターン数上限（既定 200）
 # - MAX_BUDGET  : 予算上限 USD（既定 10。空にしても 10 のまま。増やすときは金額を指定する）
 # - BASH_DEFAULT_TIMEOUT_MS : 1つのコマンドを打ち切るまでのミリ秒（既定 600000 = 10分）
 #
 # 終了コード: 0 成功 / 2 要件を満たせず終了 / 3 結果の行が無い /
 #             4 成功という報告が実際の状態と食い違う / それ以外 途中で止まった
+#             （--all と --count では、止まった要件のもの。全て成功なら 0）
 set -eu
 
 # 合否の基準と権限を決めるファイル。ループの中では書き換えさせない。
 GUARDED="requirements CLAUDE.md AGENTS.md .claude .codex .agents
 docs/harness-loop.md scripts/run-loop.sh scripts/harness-check.sh"
 
+usage() { # [what is wrong]
+  if [ -n "${1:-}" ]; then echo "エラー: $1" >&2; fi
+  echo "使い方: $0 [--codex] [--stack] [requirements/<要件ファイル>.md]" >&2
+  echo "        $0 [--codex] [--stack | --no-stack] --all | --count <件数>" >&2
+  exit 1
+}
+
 AI=claude
 AI_NAME="Claude Code"
-if [ "${1:-}" = "--codex" ]; then AI=codex; AI_NAME="Codex CLI"; shift; fi
-
-REQ="${1:-}"
-if [ -z "$REQ" ] || [ ! -f "$REQ" ]; then
-  echo "使い方: $0 [--codex] requirements/<要件ファイル>.md" >&2
-  exit 1
-fi
+REQ=""
+MANY=""   # "all" or a number
+STACK=""
+APART=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) sed -n '2,/^set -eu$/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+    --codex) AI=codex; AI_NAME="Codex CLI" ;;
+    --stack) STACK=1 ;;
+    --no-stack) APART=1 ;;
+    --all) MANY=all ;;
+    --count)
+      case "${2:-}" in ""|0*|*[!0-9]*) usage "--count の後に、件数を 1 以上の数字で書いてください。" ;; esac
+      MANY="$2"; shift ;;
+    -*) usage "知らないオプションです: $1" ;;
+    *)
+      if [ -n "$REQ" ]; then usage "要件ファイルは、1つだけ書けます。"; fi
+      if [ ! -f "$1" ]; then usage "要件ファイルがありません: $1"; fi
+      REQ="$1" ;;
+  esac
+  shift
+done
+if [ -n "$MANY" ] && [ -n "$REQ" ]; then usage "--all と --count は、要件ファイルと一緒には使えません。"; fi
+if [ -n "$APART" ] && [ -n "$STACK" ]; then usage "--stack と --no-stack は、一緒には使えません。"; fi
+if [ -n "$APART" ] && [ -z "$MANY" ]; then usage "--no-stack は、--all か --count と一緒に使います。"; fi
 
 if ! command -v "$AI" >/dev/null 2>&1; then
   echo "エラー: $AI コマンドが見つかりません。$AI_NAME をインストールしてください。" >&2
@@ -43,9 +78,133 @@ if ! command -v "$AI" >/dev/null 2>&1; then
 fi
 
 # Settings, hooks and the rules for GUARDED only apply when the AI starts in the folder that has them.
-REQ="$(CDPATH='' cd -- "$(dirname -- "$REQ")" && pwd -P)/$(basename -- "$REQ")"
+if [ -n "$REQ" ]; then REQ="$(CDPATH='' cd -- "$(dirname -- "$REQ")" && pwd -P)/$(basename -- "$REQ")"; fi
 CDPATH='' cd -- "$(dirname -- "$0")/.."
 ROOT=$(pwd -P)
+
+id_of() { sed -nE 's/^[-*][[:space:]]*ID(:|：)[[:space:]]*([A-Za-z0-9._-]*).*/\2/p' | head -n 1; }  # of the requirement on stdin
+
+# 作業ツリーがクリーンでなければ止める（未コミット変更の巻き込み防止）
+# Requirements may be uncommitted: the loop commits its own on the work branch, and people write
+# and sort the others at any time.
+stop_if_dirty() { # [the requirement, which may be outside of requirements/]
+  DIRTY=$(git status --porcelain --untracked-files=all -- ':/' ':(exclude)requirements' ${1:+":(exclude,literal)$1"})
+  if [ -n "$DIRTY" ]; then
+    echo "エラー: 要件ファイル以外に未コミットの変更があります。コミットまたは退避してから実行してください。" >&2
+    printf '%s\n' "$DIRTY" >&2
+    exit 1
+  fi
+}
+
+# --- --all と --count -----------------------------------------------------------
+# One run of this script per requirement, so that every check and every limit holds for each of
+# them. It looks up the first one again each time: the order may have changed in the meantime.
+if [ -n "$MANY" ]; then
+  N=0
+  MADE=""
+  PATHS=""
+  FROM=$(git branch --show-current)
+  FROM="${FROM:-$(git rev-parse --short HEAD)}"
+  usual() { if git show-ref --verify -q refs/heads/main; then echo main; else echo master; fi; }
+  base_of() { # <work branch>: where it began, as written down further below. Otherwise the usual one.
+    b=$(sed -n 's/^- ベースブランチ: \(.*\)（この要件は、その変更の上に作る）$/\1/p' ".harness-logs/${1#harness/}.md" 2>/dev/null | tail -n 1)
+    echo "${b:-$(usual)}"
+  }
+  TRUNK=""  # with --no-stack: the branch that every requirement begins from
+  if [ -n "$APART" ]; then
+    case "$FROM" in harness/*) TRUNK=$(usual) ;; *) TRUNK="$FROM" ;; esac
+    if ! git show-ref --verify -q "refs/heads/$TRUNK"; then
+      echo "エラー: 起点にするブランチがありません: ${TRUNK}" >&2
+      echo "どの要件の起点にもするブランチに移ってから、もう一度始めてください。" >&2
+      exit 1
+    fi
+  fi
+  back() { # <work branch>: from there to the trunk
+    git switch -q "$TRUNK" || return 1
+    FROM="$TRUNK"
+    # Other requirements that came along with a commit are gone from the folder now, and with them
+    # from the backlog. Put them back, except for those that have a work branch themselves.
+    git -c core.quotePath=false diff --name-only --diff-filter=d --relative "$TRUNK...$1" -- requirements |
+      while IFS= read -r f; do
+        if ! git show-ref --verify -q "refs/heads/harness/$(git show "$1:./$f" | id_of)"; then
+          git restore --source="$1" -- ":(literal)$f"
+        fi
+      done
+  }
+  finish() { # <why it ends> <exit status>
+    echo
+    echo "続けて実行した結果: ${N}件が成功しました。$1"
+    if [ "$N" -gt 0 ]; then
+      echo "要件ごとの差分:"
+      printf '%s' "$MADE"
+      if [ "$N" -gt 1 ] && [ -n "$TRUNK" ]; then
+        echo "${TRUNK} から作ったものは、1件ずつ、好きな順に取り込めます。"
+        echo "テストは要件ごとに通したもので、変更を合わせては試していません。取り込んだ後に、${TRUNK} でもテストを流してください。"
+      elif [ "$N" -gt 1 ]; then
+        echo "2件目からは、前の要件の変更の上に作ってあります。上から順に確かめて、取り込んでください。"
+        echo "GitHub では「Create a merge commit」を選びます（「Squash and merge」だと、次の要件で衝突することがあります）。"
+      fi
+    fi
+    exit "$2"
+  }
+  trap 'finish "中断しました。" 130' INT
+
+  if [ "$MANY" = all ]; then echo "一番上の要件から順に、未着手が無くなるまで続けます。"; else echo "一番上の要件から順に、${MANY}件まで続けます。"; fi
+  if [ -n "$TRUNK" ]; then echo "どの要件も、${TRUNK} から作ります。"; elif [ "$MANY" != 1 ]; then echo "2件目からは、前の要件の変更の上に作ります。"; fi
+  if [ "$AI" = claude ]; then echo "ターン数と予算の上限は、1件ごとにかかります。"; fi
+  if [ -n "$TRUNK" ] && [ "$FROM" != "$TRUNK" ]; then
+    # On a work branch. Stay there only if its requirement is the one to go on with.
+    RC=0
+    NEXT=$(sh scripts/dashboard.sh --next 2>/dev/null) || RC=$?
+    if [ "$RC" -eq 2 ] || { [ "$RC" -eq 0 ] && [ "$FROM" != "harness/$(id_of < "$NEXT")" ]; }; then
+      stop_if_dirty
+      back "$FROM"
+    fi
+  fi
+  while [ "$MANY" = all ] || [ "$N" -lt "$MANY" ]; do
+    RC=0
+    NEXT=$(sh scripts/dashboard.sh --next) || RC=$?
+    if [ "$N" -eq 0 ] && [ "$RC" -ne 0 ]; then exit 1; fi
+    if [ "$RC" -eq 2 ]; then finish "" 0; fi
+    if [ "$RC" -ne 0 ]; then finish "次の要件を始められないので、止まりました。" 1; fi
+    # Never spend anything on the same requirement twice, whatever has become of its records.
+    if printf '%s\n' "$PATHS" | grep -qxF -- "$NEXT"; then finish "終わったはずの要件が、未着手のままになっています: $NEXT" 1; fi
+
+    echo
+    echo "=== $((N + 1))件目 ==="
+    set -- "$NEXT"
+    if [ "$AI" = codex ]; then set -- --codex "$@"; fi
+    if [ -n "$STACK" ]; then set -- --stack "$@"; fi
+    sh scripts/run-loop.sh "$@" || RC=$?
+    if [ "$RC" -ne 0 ]; then
+      finish "$((N + 1))件目の ${NEXT} で止まりました（理由は上のとおり）。原因を直してからもう一度実行すると、その要件から続きます。" "$RC"
+    fi
+
+    BRANCH=$(git branch --show-current)
+    if [ "$FROM" = "$BRANCH" ]; then FROM=$(base_of "$BRANCH"); fi  # it had been begun before
+    MADE="$MADE  git diff $FROM...$BRANCH
+"
+    PATHS="$PATHS
+$NEXT"
+    N=$((N + 1))
+    if [ -z "$TRUNK" ]; then
+      FROM="$BRANCH"
+      STACK=1
+    elif ! back "$BRANCH"; then
+      finish "${TRUNK} へ戻れないので、止まりました（理由は上のとおり）。" 1
+    fi
+  done
+  finish "決めた件数に達しました。" 0
+fi
+
+# --- 1件の実行 ------------------------------------------------------------------
+if [ -z "$REQ" ]; then
+  if ! REQ=$(sh scripts/dashboard.sh --next); then
+    echo "要件を選んで実行するなら、パスを付けてください: $0 requirements/<要件ファイル>.md" >&2
+    exit 1
+  fi
+  REQ="$ROOT/$REQ"
+fi
 case "$REQ" in
   "$ROOT"/*) REQ=${REQ#"$ROOT"/} ;;
   *) echo "エラー: 要件ファイルが、このスクリプトのあるプロジェクト（${ROOT}）の中にありません。" >&2; exit 1 ;;
@@ -61,32 +220,40 @@ if [ "$AI" = codex ] &&
   exit 1
 fi
 
-# 作業ツリーがクリーンでなければ止める（未コミット変更の巻き込み防止）
-# The requirement file itself may be uncommitted: the loop commits it on the work branch.
-DIRTY=$(git status --porcelain --untracked-files=all -- ':/' ":(exclude,literal)$REQ")
-if [ -n "$DIRTY" ]; then
-  echo "エラー: 要件ファイル以外に未コミットの変更があります。コミットまたは退避してから実行してください。" >&2
-  printf '%s\n' "$DIRTY" >&2
-  exit 1
-fi
+stop_if_dirty "$REQ"
+
+# The content of a requirement (from stdin) as one number. Its place in the backlog and its estimate
+# do not count: gui.html changes these two lines whenever somebody plans the work.
+content() { LC_ALL=C awk '{ sub(/\r$/, "") } !/^[-*][ \t]*(優先順位|見積)(:|：)/' | git hash-object --stdin; }
+contents() {
+  git -c core.quotePath=false ls-files -co --exclude-standard -- requirements |
+    while IFS= read -r f; do if [ -f "$f" ]; then echo "$(content < "$f") $f"; fi; done
+}
 
 # What a reported success is compared with afterwards.
 START=$(git rev-parse HEAD)
 START_BRANCH=$(git branch --show-current)
 BRANCHES=$(git for-each-ref --format='%(refname) %(objectname)' refs/heads)
-REQ_SUM=$(git hash-object -- "$REQ")
+REQ_SUM=$(content < "$REQ")
+REQ_SUMS=$(contents)
 
 # A loop ends on its work branch. Started from there, the next one would pile up on top of it.
-ID=$(sed -n 's/^- ID: *\([A-Za-z0-9._-]*\).*/\1/p' "$REQ" | head -n 1)
+ID=$(id_of < "$REQ")
 case "$START_BRANCH" in
   "harness/$ID") ;;
   harness/*)
     if ! git show-ref --verify -q "refs/heads/harness/$ID"; then
-      echo "エラー: 別の要件の作業ブランチ（${START_BRANCH}）にいます。このまま始めると、その変更の上に積み上がります。" >&2
-      echo "次のどちらかを実行してから、もう一度始めてください。" >&2
-      echo "  main から始める:       git switch main" >&2
-      echo "  今の変更に積み上げる:  git switch -c harness/${ID:-<要件ID>}" >&2
-      exit 1
+      if [ -z "$STACK" ]; then
+        echo "エラー: 別の要件の作業ブランチ（${START_BRANCH}）にいます。このまま始めると、その変更の上に積み上がります。" >&2
+        echo "次のどちらかにしてください。" >&2
+        echo "  main から始める:       git switch main を実行してから、もう一度始める" >&2
+        echo "  今の変更に積み上げる:  --stack を付けて、もう一度始める" >&2
+        exit 1
+      fi
+      git switch -q -c "harness/$ID"
+      # The review looks at what is new since the base branch, see docs/harness-loop.md.
+      mkdir -p .harness-logs
+      printf '\n- ベースブランチ: %s（この要件は、その変更の上に作る）\n' "$START_BRANCH" >> ".harness-logs/$ID.md"
     fi ;;
 esac
 
@@ -249,7 +416,7 @@ if [ -n "$START_BRANCH" ] && [ "$START_BRANCH" != "$BRANCH" ] &&
    [ "$(git rev-parse -q --verify "refs/heads/$START_BRANCH")" != "$START" ]; then
   mismatch "${START_BRANCH} に直接コミットされています。"
 fi
-LEFT=$(git status --porcelain --untracked-files=all -- ':/' ':(exclude).harness-logs')
+LEFT=$(git status --porcelain --untracked-files=all -- ':/' ':(exclude).harness-logs' ':(exclude)requirements')
 if [ -n "$LEFT" ]; then mismatch "コミットされていない変更が残っています。" "$LEFT"; fi
 # The work branch may be older than this run: then only what came on top of it counts.
 BASE=$(printf '%s\n' "$BRANCHES" | awk -v b="refs/heads/$BRANCH" '$1 == b { print $2 }')
@@ -259,11 +426,21 @@ if git diff --quiet "$BASE" HEAD -- ':/' ":(exclude,literal)$REQ"; then
 fi
 
 # Neither the agents nor a formatter that they ran may have moved the yardstick.
-if [ "$(git hash-object -- "$REQ" 2>/dev/null)" != "$REQ_SUM" ]; then
+if [ ! -f "$REQ" ] || [ "$(content < "$REQ")" != "$REQ_SUM" ]; then
   mismatch "要件ファイルが書き換わっています（フォーマットの対象なら、外してください）: ${REQ}"
 fi
+if ! git check-ignore -q -- "$REQ" && [ "$(git show "HEAD:./$REQ" 2>/dev/null | content)" != "$REQ_SUM" ]; then
+  mismatch "要件ファイルが、作業ブランチにコミットされていません: ${REQ}"
+fi
+# Another requirement may have come along with a commit, but only as it was before the run.
 # shellcheck disable=SC2086  # one word per path
-CHANGED=$(git diff --name-only "$BASE" HEAD -- $GUARDED ":(exclude,literal)$REQ")
+CHANGED=$(
+  git diff --name-only "$BASE" HEAD -- $GUARDED ':(exclude)requirements' ":(exclude,literal)$REQ"
+  git -c core.quotePath=false diff --name-only --relative "$BASE" HEAD -- requirements ":(exclude,literal)$REQ" |
+    while IFS= read -r f; do
+      printf '%s\n' "$REQ_SUMS" | grep -qxF -- "$(git show "HEAD:./$f" 2>/dev/null | content) $f" || echo "$f"
+    done
+)
 if [ -n "$CHANGED" ]; then
   mismatch "合否の基準か権限のファイルが書き換わっています（フォーマットの対象なら、外してください）。" "$CHANGED"
 fi
@@ -290,6 +467,11 @@ MANUAL=$(awk '/^- \[.\] / { c = $0 } /^ *- 検証(:|：) *手動/ { print c; pri
 if [ -n "$MANUAL" ]; then
   echo "人間が確かめる条件が残っています（要件に「手動:」と書いたもの）:"
   printf '%s\n' "$MANUAL" | sed 's/^/  /'
+fi
+OTHERS=$(contents | grep -vxF -e "$REQ_SUMS" | sed 's/^[^ ]* //' || true)
+if [ -n "$OTHERS" ]; then
+  echo "実行中に、ほかの要件ファイルが変わりました（人が書き換えたものなら、そのままでよい）:"
+  printf '%s\n' "$OTHERS" | sed 's/^/  /'
 fi
 echo "確認: git log --oneline $(git rev-parse --short "$BASE")..HEAD / git diff --stat $(git rev-parse --short "$BASE") HEAD"
 echo "プッシュは人間が diff を確認してから行ってください。"
